@@ -33,7 +33,7 @@ fun DevicesScreen(
             )
         }
         item {
-            if (uiState.isLoading) CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally), color = YellowHighlight)
+            if (uiState.isLoading) Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = YellowHighlight) }
             else Button(onClick = onRefresh, modifier = Modifier.fillMaxWidth()) { Text("Refresh List") }
         }
     }

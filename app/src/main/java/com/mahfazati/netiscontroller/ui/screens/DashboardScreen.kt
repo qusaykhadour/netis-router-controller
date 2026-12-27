@@ -27,7 +27,7 @@ fun DashboardScreen(uiState: UiState, onRefresh: () -> Unit, onLogout: () -> Uni
         item { Text("Connected Devices", style = MaterialTheme.typography.titleLarge, color = TextPrimary) }
         items(uiState.connectedDevices.take(5)) { device -> DeviceItemCard(device) }
         item {
-            if (uiState.isLoading) CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally), color = YellowHighlight)
+            if (uiState.isLoading) Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = YellowHighlight) }
             else Button(onClick = onRefresh, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Default.Refresh, null, modifier = Modifier.padding(end = 8.dp))
                 Text("Refresh Data")
