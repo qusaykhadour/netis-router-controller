@@ -1,7 +1,8 @@
 package com.qusay.netiscontroller.di
 
-import com.qusay.netiscontroller.data.api.LearnModeInterceptor
 import com.qusay.netiscontroller.data.api.NetisApiService
+import com.qusay.netiscontroller.data.router.InMemoryCookieJar
+import com.qusay.netiscontroller.data.router.NetisCgiClient
 import com.qusay.netiscontroller.data.security.SecurityManager
 import dagger.Module
 import dagger.Provides
@@ -19,28 +20,28 @@ object NetworkModule {
 
     @Provides
     @Singleton
-    fun provideOkHttpClient(
-        learnModeInterceptor: LearnModeInterceptor,
-        securityManager: SecurityManager
-    ): OkHttpClient {
+    fun provideInMemoryCookieJar(): InMemoryCookieJar = InMemoryCookieJar()
+
+    @Provides
+    @Singleton
+    fun provideOkHttpClient(cookieJar: InMemoryCookieJar): OkHttpClient {
         return OkHttpClient.Builder()
-            .connectTimeout(30, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
-            .writeTimeout(30, TimeUnit.SECONDS)
-            .addInterceptor(learnModeInterceptor)
-            .addInterceptor { chain ->
-                val original = chain.request()
-                val session = securityManager.getSession()
-                val request = if (session != null) {
-                    original.newBuilder()
-                        .header("Cookie", session)
-                        .build()
-                } else original
-                chain.proceed(request)
-            }
+            .connectTimeout(5, TimeUnit.SECONDS)
+            .readTimeout(15, TimeUnit.SECONDS)
+            .writeTimeout(15, TimeUnit.SECONDS)
+            .callTimeout(20, TimeUnit.SECONDS)
+            .cookieJar(cookieJar)
             .build()
     }
 
+    @Provides
+    @Singleton
+    fun provideNetisCgiClient(
+        okHttpClient: OkHttpClient,
+        cookieJar: InMemoryCookieJar,
+    ): NetisCgiClient = NetisCgiClient(okHttpClient, cookieJar)
+
+    // Legacy providers kept until the old virtual layer is removed in task 1.7.
     @Provides
     @Singleton
     fun provideRetrofit(okHttpClient: OkHttpClient, securityManager: SecurityManager): Retrofit {
