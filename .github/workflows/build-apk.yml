@@ -1,11 +1,11 @@
-name: Build Android APK
+name: Build and Release Android APK
 
 on:
   push:
     branches: [ "main", "master" ]
-  pull_request:
-    branches: [ "main", "master" ]
-  workflow_dispatch: # Allows manual triggering from GitHub UI
+    tags:
+      - 'v*'
+  workflow_dispatch:
 
 jobs:
   build:
@@ -26,9 +26,8 @@ jobs:
         run: chmod +x gradlew
 
       - name: Build APK
-        # Note: This builds a fully functional APK for immediate testing.
-        # To build a true signed Release APK, you will need to add your Keystore 
-        # and passwords to GitHub Repository Secrets and update this step.
+        # Note: This builds a Debug APK for immediate testing. 
+        # To build a signed Release APK, add your Keystore to GitHub Secrets.
         run: ./gradlew assembleDebug
 
       - name: Upload APK Artifact
@@ -37,3 +36,26 @@ jobs:
           name: NetisController-v1.0.0.apk
           path: app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30
+
+  release:
+    name: Create GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download APK Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: NetisController-v1.0.0.apk
+          path: ./apk
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ./apk/*.apk
+          name: Release ${{ github.ref_name }}
+          body: "🚀 الإصدار الأول من متحكم راوتر Netis WF2409E.\n\n⚠️ ملاحظة: هذا الإصدار مبني كـ Debug APK للتجربة الفورية. لبناء نسخة Release موقعة رسمياً، يرجى إضافة مفاتيح التوقيع (Keystore) إلى GitHub Secrets."
+          draft: false
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
