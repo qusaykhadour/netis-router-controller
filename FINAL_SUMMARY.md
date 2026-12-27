@@ -127,7 +127,7 @@ D:\AGENTS PROJECTS\APPS\wifi router\
 │   ├── proguard-rules.pro
 │   └── src/main/
 │       ├── AndroidManifest.xml
-│       ├── java/com/mahfazati/netiscontroller/
+│       ├── java/com/qusay/netiscontroller/
 │       │   ├── NetisApplication.kt
 │       │   ├── MainActivity.kt
 │       │   ├── data/

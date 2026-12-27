@@ -28,8 +28,8 @@
 }
 
 # Data classes for API
--keep class com.mahfazati.netiscontroller.data.api.** { *; }
--keep class com.mahfazati.netiscontroller.data.local.** { *; }
+-keep class com.qusay.netiscontroller.data.api.** { *; }
+-keep class com.qusay.netiscontroller.data.local.** { *; }
 
 # OkHttp
 -dontwarn okhttp3.**

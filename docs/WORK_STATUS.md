@@ -1,0 +1,133 @@
+# حالة العمل — Netis WF2409E Controller
+
+> **آخر تحديث:** 2026-12-28
+> **المرحلة الحالية:** انتهت المرحلة 0 (الاكتشاف والتوثيق) — **بدأت المرحلة 1**.
+> **المسح القرائي مكتمل 2026-12-28:** جُلب `diagnose.html` و`access_control.html` من المتصفح المسجَّل (قراءة فقط) وأُغلقت آخر النقاط: `diagnose_type` (`1`=Ping، `2`=Tracert)، قيم راديوهات MAC filter (`mac_filter_status`: `1`=Enable/`0`=Disable؛ `mac_filter_mode`: `0`=whitelist/`1`=blacklist)، وترميز `wpaPsk` = Base64.
+> **اسم الحزمة:** `com.qusay.netiscontroller` (namespace + applicationId + جميع مسارات الكود والاختبارات) — غُيِّر قبل المرحلة 1 بناءً على طلب المستخدم، ولا يوجد أي أثر للاسم القديم في ملفات المشروع أو التوثيق. التغييرات الحالية غير المودَعة: تغيير اسم الحزمة + `docs/design.md`, `docs/router-api.md`, `docs/IMPLEMENTATION_PLAN.md`, `docs/WORK_STATUS.md`.
+
+---
+
+## 1. الهدف والمسار
+
+- إعادة بناء تطبيق Netis WF2409E (`WF2409E-V4.0.1.4296`) ليتصل فعلياً بالراوتر عبر واجهة CGI الحقيقية: **Kotlin أصلي + Jetpack Compose**، بدون أي بيانات أو أوامر مُختلقة.
+- **المسار المختار:** Path A — البناء على المشروع الحالي مع استبدال الطبقة الوهمية والشاشات مرحلة بمرحلة (الحفاظ على Hilt/Room/Compose/الثيم/الأيقونة/CI).
+- المصدر الوحيد لأي endpoint/حقل/قيمة enum/أمر كتابة هو `docs/router-api.md` (مبني على JS الراوتر الحي + قراءات حية + HAR #1).
+- المصدر الوظيفي هو `docs/design.md` (معتمد من المستخدم، عربي).
+- الخطة التفصيلية الكاملة (6 مراحل بمهام وملفات وتواقيع واختبارات وبوابات خروج) في `docs/IMPLEMENTATION_PLAN.md`.
+- **اسم الحزمة:** `com.qusay.netiscontroller` في `app/build.gradle.kts` (namespace/applicationId) وفي `app/src/main/java/com/qusay/netiscontroller/`؛ أي مسار أو مرجع في الوثائق يستخدم هذا الاسم فقط.
+
+---
+
+## 2. قواعد غير قابلة للتفاوض
+
+1. **لا اختراع:** لا endpoint/حقل/enum/أمر كتابة إلا إذا كان مثبتاً في `docs/router-api.md`. ما ليس مدعوماً = «Unavailable» أو مخفي. أي حقيقة جديدة تُكتشف على الراوتر تُوثَّق في `router-api.md` **قبل** استخدامها في الكود.
+2. **HTTP 200 ≠ نجاح:** القراءة تنجح فقط إذا حُلّل الجسم إلى JSON متسامح صالح. الكتابة تنجح فقط إذا أعاد `skk_set.cgi` `["SUCCESS"]` أو `["SETTING"]` ثم نجح استطلاع `result.cgi` بـ `["SUCCESS"]` (1 ثانية × 60 كحد أقصى) **ثم** أكدت إعادة القراءة الحالة المطلوبة. غير ذلك = فشل/غير مؤكد.
+3. **لا أسرار:** كلمة مرور الراوتر في Android Keystore (AES-GCM) فقط. لا تُسجَّل ولا تُعرض ولا تُصدَّر ولا تُخزَّن في Room/Cache: `password`, `wpaPsk`, `wepKey*`, `wscPin`, `pppPassword`, `pppUsername`, `Cookie`, `Set-Cookie`. **لا `HttpLoggingInterceptor` إطلاقاً.** Learn Mode ينقّي المفاتيح السرية ولا يخزّن على القرص.
+4. **الشبكة:** HTTP فقط لعناوين خاصة/محلية/CGNAT/link-local/loopback عبر `StaticHostPolicy` قبل كل طلب؛ ممنوع أي طلب إنترنت عام. لا CIDR غير صالح في `network_security_config.xml`.
+5. **الكتابة:** لا كتابة بدون شاشة تأكيد (الحالة الحالية ← الجديدة، الأسرار مقنّعة) + تأكيد صريح. كل كتابة عبر `OperationExecutor` (single-flight). لا حالة «محجوب» إلا من قراءة `app=filter` ناجحة. لا كتابة على الراوتر قبل المرحلة 3.
+6. **الحجب المؤقت:** الراوتر لا يملك مؤقت فك حجب؛ الفك يعتمد على WorkManager في الهاتف. الإفصاح إلزامي في نافذة التأكيد. لا يُسجَّل الفك ناجحاً إلا بعد تأكيد القراءة.
+7. **البيانات:** لا `fallbackToDestructiveMigration`. ترحيل Room صريح v1→v2 + اختبار ترحيل. البيانات المحلية تنجو من الترقية. لا تُعرض البيانات الوهمية القديمة كحقيقة.
+8. **TDD + تحقق حي:** اختبارات وحدة/أداة تفشل أولاً ثم تنجح. الاختبارات الآلية لا تكتب على الراوتر الحقيقي؛ الكتابة الحقيقية اختبار يدوي موثق في بوابات المراحل فقط.
+9. **الصدق في التوثيق:** لا يُقال إن ميزة «تعمل» قبل اختبارها على الراوتر الحقيقي. تُحدَّث قائمة «مختبر/غير مختبر» و`docs/TEST_REPORT.md` بعد كل مرحلة.
+10. **حدود النطاق:** المرحلة 1 قراءة فقط؛ لا تُضاف ميزة من مرحلة لاحقة قبل موعدها؛ لا ملفات `.opencode` في المستودع؛ لا Mock/Simulated في كود الإنتاج.
+
+---
+
+## 3. حالة المراحل
+
+| المرحلة | الحالة | ملاحظات |
+|---|---|---|
+| 0 — الاكتشاف والتوثيق | ✅ مكتملة | `router-api.md` + `design.md` + الخطة + هذا الملف. لم تُودَع في git بعد. لا نقاط مسح قرائي متبقية. |
+| 1 — الأساس والقراءة الحقيقية (بدون كتابة) | 🔄 جارية | المهمة 1.1 مكتملة؛ التالية: 1.2 |
+| 2 — الأجهزة/Wi‑Fi قراءة/استهلاك تقديري/تصدير | ⬜ لاحقاً | |
+| 3 — الحجب/فك + مؤقت + Wi‑Fi كتابة | ⬜ لاحقاً | تتطلب تحققاً حياً من صيغ الكتابة أولاً |
+| 4 — خلفية/إشعارات/إضافات متحققة/Learn Mode/نسخ احتياطي/AR-EN | ⬜ لاحقاً | |
+| 5 — صقل/أمان/أداء/APK نهائي/توثيق | ⬜ لاحقاً | |
+
+### المهام بالتفصيل (انظر `docs/IMPLEMENTATION_PLAN.md` لكل خطوة واختبار)
+
+- **المرحلة 1:** 1.1 تبعيات الاختبار وإصلاح إعداد الشبكة · 1.2 `StaticHostPolicy`+`LenientJson`+`Base64Codec` · 1.3 `NetisCgiClient`+نماذج القراءة+`RouterApi` · 1.4 `SecurityManager`+`CredentialStore`+`RouterPreferences`+`GatewayDiscovery`+`SessionManager` · 1.5 Room v2 + `MIGRATION_1_2` + DAOs · 1.6 `RouterRepository` كاش-أولاً + `PollingPolicy` + `NetworkUtils` · 1.7 شاشة الدخول + تبويبات ثلاثية + لوحة القيادة + حذف الطبقة الوهمية · **بوابة خروج على الراوتر الحي**.
+- **المرحلة 2:** 2.1 `DeviceMerger`+`DeviceStatusCalculator` · 2.2 `DeviceRepository`+إشعار جديد · 2.3 قراءات wlan/wan_lan/time/filter/qos/sys_log + `WifiEnums` · 2.4 شاشات معلومات الراوتر/Wi‑Fi/الشبكة (قراءة) · 2.5 قائمة الأجهزة وتفاصيلها + اللوحة + صلاحية الإشعارات · 2.6 `UsageIntegrator`+`BillingCycle`+`UsageRepository` · 2.7 شاشة الاستهلاك والمخططات · 2.8 تصدير CSV/PDF · **بوابة خروج**.
+- **المرحلة 3:** 3.1 `OperationExecutor` · 3.2 حجب MAC filter + حماية الجهاز المُدار (خطوة 0 تحقق حي إلزامية) · 3.3 الحجب المؤقت WorkManager + استعادة · 3.4 واجهة الحجب + حوار التأكيد + سجل العمليات · 3.5 تعديل Wi‑Fi + تحقق/مصالحة بعد إعادة الاتصال · **بوابة خروج**.
+- **المرحلة 4:** 4.1 تحديث خلفي دوري بلا تقدير استهلاك · 4.2 إعدادات الإشعارات/الخلفية · 4.3 QoS (gate) · 4.4 إعادة تشغيل/وقت/NTP/سجل/وضع الفلتر (gate) · 4.5 WPS/ضيف/تشخيص (gate) · 4.6 Learn Mode آمن في قسم المتقدمين · 4.7 نسخ احتياطي/استعادة JSON + مسح سجل بتأكيد · 4.8 AR/EN كامل + RTL + تبديل اللغة · **بوابة خروج**.
+- **المرحلة 5:** 5.1 صقل UI/UX ووصولية · 5.2 أداء/دورة حياة/مرونة VPN · 5.3 تدقيق أمني (Manifest/نسخ احتياطي/R8) · 5.4 وثائق نهائية (README, TEST_REPORT, SUPPORTED_FEATURES, KNOWN_LIMITATIONS, INSTALL) · 5.5 APK نهائي + CI + اختبار ترقية · **بوابة خروج نهائية**.
+
+---
+
+## 4. ما أُنجز فعلياً حتى الآن
+
+### git
+- `6751ddc` على `main` (ووسم `v1.0.0`): إصلاحات Compose + `.gitignore` + أيقونات Netis + صلاحية `contents: write` لمهمة الإصدار في CI.
+- غُيِّر اسم الحزمة إلى `com.qusay.netiscontroller` قبل المرحلة 1 (بناء `assembleDebug` ناجح بعده)؛ `docs/` أعلاه غير متتبعة بعد في git.
+
+### التوثيق (المرحلة 0)
+- `docs/router-api.md`: البروتوكول، القراءات الحية، أوامر الكتابة من JS، مصفوفة القدرات، البنود المفتوحة.
+- `docs/design.md`: التصميم المعتمد (عربي) — §1–16.
+- `docs/IMPLEMENTATION_PLAN.md`: الخطة التفصيلية للست مراحل.
+- `docs/WORK_STATUS.md`: هذا الملف.
+
+### حقائق الراوتر المؤكدة (حيّة)
+- الراوتر: `http://192.168.1.1`، الشبكة المنزلية (PC: `192.168.1.105`)، `vender=NETIS`, `model=WF2409E`, `version=WF2409E-V4.0.1.4296`, `ax_support=0`.
+- قراءة CGI: `POST /cgi-bin/skk_get.cgi` form `mode_name=skk_get&wl_link=0&app=<app>` مع `X-Requested-With: XMLHttpRequest` و`Referer: http://<router>/index.html`. التطبيقات المتحققة (مسح عميق حي 2026-12-28، 33 قيمة `app=`): `routerState`, `routerInfo`, `wlan`, `wan_lan`, `filter`, `qos`, `time`, `mode`, `sys_log`, `base`, `diagnostic` (خامل: `{"result":"The Router is ready."}`), `dhcpInfo`, `iptv`, `pingWatchdog`, `portMapping`, `ddns` (يحتوي كلمة مرور — سر، لا يُكاش)، `remoteACL`, `vpn`, `igmp`, `tr069` (وحدة مخفية؛ القراءة فيها أسرار — لا تُكاش)، `rebootSchedule`, `upgrade`. GET فارغ الجسم: `easymesh`, `multiple_ssid`, `advance`, `upnp`, `remote_access`, `ovpn`, `schedule`, `address_reservation`, `wan`, `lan`, `modem`, `status` (set-only أو تحتاج معاملات — القراءة من تطبيقات أخرى). جرد الوحدات الحي من `module_list.js`: `single_freq=true`, `reboot_time=90`, `model=WF2409E`؛ وحدة `restart` مخفية في القائمة (`display:false`) رغم وجود صفحتها.
+- كتابة: `POST /cgi-bin/skk_set.cgi` (`mode_name=skk_set&wl_link=0&app=...`)، ثم متابعة `POST /cgi-bin/result.cgi` (جسم فارغ) 1 ثانية × 60 عند `["SETTING"]`. `["LOCK"]` = مشغول. استجابة HTML تعني جلسة منتهية/غير مُصادَق.
+- تسجيل الدخول: `POST /cgi-bin/login.cgi` بحقل `password=<Base64>` فقط (لا اسم مستخدم)؛ النجاح = العنصر الأول `"SUCCESS"` + قراءة `routerState` ناجحة + `passwd != "0"`. `passwd=0` = كلمة مرور أولية تُعيَّن من واجهة الراوتر (لا تنفيذ تلقائي حالياً).
+- الاستجابات تحتوي فواصل JSON زائدة؛ حقول كثيرة Base64 (ssid, wpaPsk, arp_host_name, comment, pppUsername, pppPassword, ntpTimeZone)؛ `"Kg=="` = `*` (اسم غير مسمى).
+- `wpaPsk` في استجابة `app=wlan` **مؤكد Base64 حياً (2026-12-28)**: الفتحة 0 الرئيسية ترجع قيمة Base64 طولها 20 حرفاً تفك إلى 15 بايت مطبوعة؛ الفتحات الضيف المعطلة ترجع فارغاً.
+- `diagnose.html` (جلب 2026-12-28 مع جلسة المتصفح): `diagnose_type` راديو `id=ping value=1` (محدد افتراضياً) = Ping، و`id=trace_router value=2` = Tracert؛ النموذج `#diagnose_frm`، حقل الهدف `#ip` (`maxlength=31`).
+- `access_control.html` (جلب 2026-12-28 مع جلسة المتصفح): `mac_filter_status` `value=1` (id `mac_filter_enable`) = Enable و`value=0` (id `mac_filter_disable`) = Disable؛ `mac_filter_mode` `value=0` (id `mac_filter_mode_deny` — رفض افتراضي = Whitelist) و`value=1` (id `mac_filter_mode_permit` — سماح افتراضي = Blacklist)؛ نفس الزوجين 0/1 مستخدم في `ip_filter_mode`/`dns_filter_mode`/`ipv6_filter_mode`.
+- نسخ الصفحتين المحميتين محفوظة في أدلة PC المؤقتة: `...\Temp\opencode\router_web\access_control.html` و`diagnose.html` (لا تحتوي أسراراً).
+- لقطة حية: WAN `172.20.0.194/32` عبر `172.20.0.1`، DNS `8.8.8.8`/`8.8.4.4`، WAN MAC `30:07:5c:49:1b:c8`، `connected=1`، LAN `192.168.1.1/24`، DHCP `192.168.1.100–200`، lease 86400؛ `routerInfo`: CPU/RAM (`cpu`/`mem`)، `deviceName=Netis-WF2409E`، uptime ~392,114 ثانية.
+- `wlan`: 6 فتحات؛ slot 0 رئيسية `Elia110` (b64 `RWxpYTExMA==`) WPA2-PSK(4)، b/g/n(11)، channel=0(تلقائي؛ الفعلي `st_channel=3`)، width=1(40M)، `broadSSID=0` مرئي، `wlanEnabled=1`، `wscEnabled=1`؛ الفتحات 1–4 ضيف `netis-VIP` معطلة؛ الفتحة 5 (راديو ثانٍ) معطلة → لا 5GHz. 4 عملاء في `apLinkList` (RSSI + tx/rx packets + host + ssid b64).
+- `filter`: `macFilterEnabled=1`, `macFilterMode=1`, عنصران deny (`rule=0`, `day=127`, `time=all`). تعيين الوضع مُثبت بالأدلة (ترتيب تسميات اللغة `[Enable,Disable,Whitelist,Blacklist]` + منطق JS + الحالة الحية): ‏`enabled`: ‏1=Enable/0=Disable؛ ‏`mode`: ‏0=Whitelist/1=Blacklist؛ وقيم القاعدة `0`=Prohibit/‏1=Allow من قوائم اللغة. المتبقي: تأكيد `value=` الحرفي من HTML المحمي بعد تسجيل دخول المتصفح.
+- `qos`: مفعّل، 5 قواعد (ceil ‏50/100 و50/50). **الوحدات Mbps مؤكدة حياً** (تسمية `"(Mbps)"` في ملف لغة صفحة QoS + إرسال خام بلا تحويل + قيم القواعد الحية). الإجماليان العالميان `qosSpeed_up/down=0` حالياً.
+- `conn_speed`: تقدير لحظي مشترك لسرعة WAN بالبايت/ثانية (لا تفريق رفع/تنزيل، لا عدادات بايتات).
+- غير مدعوم/غير موجود: الحرارة، DSL/ألياف، استهلاك/سرعة/مدة لكل جهاز (فقط حزم Wi-Fi tx/rx)، مؤقت حجب على الراوتر، WPA3.
+- تسجيل الخروج **محلول حياً** من `header.js` ‏(`signOut`): ‏`POST /cgi-bin/login_exit.cgi` بحقلين فقط `app=exit&wl_link=0`، والنجاح = العنصر الأول `"SUCCESS"` (لم يُنفَّذ أثناء المسح القرائي).
+
+---
+
+## 5. غير مُتحقق / يحتاج قراراً أو اختباراً حياً (لن يُبنى عليه كود قبل إثباته)
+
+- [ ] **صيغ الكتابة كلها:** لم يُنفَّذ أي `skk_set.cgi` بعد. يجب في المرحلة 3 (خطوة 0 من 3.2) إثبات: `macFilterMode` (1=blacklist؟)، شكل استجابة `skk_set` (`SUCCESS` مباشرة أم `SETTING` ثم `result.cgi`)، `id=macFilterNum` عند الإضافة، صيغة `del`.
+- [x] **ترميز `wpaPsk`** في استجابة `app=wlan`: **مؤكد Base64** (قراءة حية 2026-12-28: قيمة Base64 طولها 20 حرفاً → 15 بايت مطبوعة؛ الفتحات المعطلة فارغة). موثّق في `router-api.md` §1.
+- [x] **حقول `login_exit.cgi`**: محلولة من `header.js` (POST `login_exit.cgi` بحقلَي `app=exit&wl_link=0`، النجاح `data[0]=="SUCCESS"`) — §1 في `router-api.md`. لم تُنفَّذ أثناء المسح القرائي.
+- [x] **`js_time_setting.js`**: قائمة حقول `app=sys_time` الكاملة وصيغة المنطقة الزمنية مستخرجة وموثّقة في `router-api.md` §3.13.
+- [x] **`diagnose_type`** (ping/tracert/...): **محلولة** — `1`=Ping، `2`=Tracert من `diagnose.html` المسجَّلة (قراءة فقط 2026-12-28) — `router-api.md` §2.11/§3.11.
+- [x] **قيم `value=` الحرفية** لراديوهات `mac_filter_status`/`mac_filter_mode`: **مؤكدة** من `access_control.html` المسجَّلة (`1`=Enable/`0`=Disable؛ `0`=whitelist/`1`=blacklist) — §3.5. لا ترجيح متبقٍ.
+- [ ] **WPS/الضيف/الـ QoS:** صيغ `app=` وبوابات التحقق غير مثبتة بعد → `VerificationGate` = false افتراضياً وتُخفى الميزة إن لم تُثبت.
+- [x] **وحدات QoS**: مؤكدة حياً = Mbps (`router-api.md` §2.6).
+- [ ] **جلسة `login.cgi` والكوكيز:** فعلياً GET CGI من PC نجح بدون كوكيز؛ التطبيق سيطبّق بروتوكول تسجيل دخول/انتهاء جلسة كامل احتياطاً (يُختبر حياً في بوابة 1).
+- [ ] **HAR #2** غير مطلوب حالياً (قرار المستخدم: المتابعة بما لدينا واختبار الكتابة على الراوتر في المرحلة 3).
+
+---
+
+## 6. بيئة البناء والاختبار
+
+- المسار: `D:\AGENTS PROJECTS\APPS\wifi router`
+- JDK 17: `C:\Users\qusay\.gradle\jdks\eclipse_adoptium-17-amd64-windows.2`
+- `ANDROID_HOME=%LOCALAPPDATA%\Android\Sdk`
+- Gradle wrapper 8.2، AGP 8.2.2، Kotlin 1.9.22، compileSdk 34، minSdk 26، Compose BOM 2024.02.00 (compiler 1.5.8)، Hilt 2.50، Room 2.6.1، DataStore 1.0.0، WorkManager 2.9.0، OkHttp 4.12.0.
+- لا توجد بعد مجلدات `src/test` أو `src/androidTest`.
+- أمر البناء:
+```powershell
+$env:JAVA_HOME = "C:\Users\qusay\.gradle\jdks\eclipse_adoptium-17-amd64-windows.2"
+$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+.\gradlew.bat testDebugUnitTest assembleDebug --console=plain
+```
+- أدلة مؤقتة على PC (ليست في المستودع): `C:\Users\qusay\AppData\Local\Temp\opencode\router_web\` (JS/HTML الراوتر)، `...\har_out\` (استخراج HAR #1)، `...\router_reads\*.txt` (قراءات حية **تحتوي أسراراً — لا تُشارك/لا تُرفع**).
+
+---
+
+## 7. الخطوة التالية فوراً (لأي جلسة جديدة)
+
+1. اقرأ هذا الملف ثم `docs/IMPLEMENTATION_PLAN.md` ثم `docs/router-api.md` (عند الحاجة `docs/design.md`).
+2. انتقل إلى **المهمة 1.1** في `docs/IMPLEMENTATION_PLAN.md` ونفّذها حرفياً (TDD حيث ينطبق).
+3. بعد كل مهمة: `git commit` + تحديث هذا الملف (قسم الحالة + آخر مهمة مكتملة).
+4. بعد المهمة 1.7 نفّذ **بوابة خروج المرحلة 1** على الراوتر الحي `192.168.1.1` (تفاصيلها في الخطة) وأنشئ `docs/TEST_REPORT.md` بأول نتائج حقيقية + حدّث قائمة «مختبر/غير مختبر» في `README.md`، ثم أبلغ المستخدم وانتظر موافقته على المرحلة 2.
+5. **لا تبدأ المرحلة 3 (أي كتابة) قبل إثبات صيغ الكتابة على الجهاز وتسجيلها في `router-api.md`.**
+
+### آخر مهمة مكتملة
+- **1.1 — اعتماديات الاختبار وإصلاح إعداد الشبكة** (`app/build.gradle.kts`, `network_security_config.xml`, `NetworkModule.kt`): أُضيفت اعتماديات الاختبار و`testOptions` و`ksp room.schemaLocation`، واستُبدل `network_security_config.xml` بسياسة base-config تسمح بـ cleartext (السياسة الفعلية في `StaticHostPolicy`)، وأُزيل `HttpLoggingInterceptor` واعتماديته من `NetworkModule`. المرحلة 0 مكتملة: `docs/router-api.md`, `docs/design.md`, `docs/IMPLEMENTATION_PLAN.md`, `docs/WORK_STATUS.md`.
+
+### المهمة التالية
+- **1.2 — `StaticHostPolicy` + `LenientJson` + `Base64Codec`** (TDD).
