@@ -9,7 +9,7 @@ on:
 
 jobs:
   build:
-    name: Build APK
+    name: Build APK (Diagnostic Mode)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -25,12 +25,51 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Build APK
-        # Note: This builds a Debug APK for immediate testing. 
-        # To build a signed Release APK, add your Keystore to GitHub Secrets.
-        run: ./gradlew assembleDebug
+      - name: Check project structure
+        run: |
+          echo "=== Project Structure ==="
+          ls -la
+          echo "=== Gradle Wrapper Files ==="
+          ls -la gradle/wrapper/ || echo "No wrapper directory!"
+          echo "=== Gradle Properties ==="
+          cat gradle.properties || echo "No gradle.properties!"
+
+      - name: Build APK with Detailed Logging
+        id: build
+        run: |
+          echo "Starting Gradle build with full diagnostics..."
+          ./gradlew assembleDebug --stacktrace --info --no-daemon 2>&1 | tee build-output.log
+          echo "Build exit code: $?"
+        continue-on-error: true
+
+      - name: Upload Build Log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-output-log
+          path: build-output.log
+          retention-days: 7
+
+      - name: Upload Gradle Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gradle-reports
+          path: |
+            app/build/reports/
+            build/reports/
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Check Build Result
+        if: steps.build.outcome == 'failure'
+        run: |
+          echo "❌ BUILD FAILED - Check the uploaded artifacts for detailed logs"
+          echo "📥 Download 'build-output-log' artifact to see the full error"
+          exit 1
 
       - name: Upload APK Artifact
+        if: steps.build.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: NetisController-v1.0.0.apk
@@ -54,7 +93,7 @@ jobs:
         with:
           files: ./apk/*.apk
           name: Release ${{ github.ref_name }}
-          body: "🚀 الإصدار الأول من متحكم راوتر Netis WF2409E.\n\n⚠️ ملاحظة: هذا الإصدار مبني كـ Debug APK للتجربة الفورية. لبناء نسخة Release موقعة رسمياً، يرجى إضافة مفاتيح التوقيع (Keystore) إلى GitHub Secrets."
+          body: "🚀 الإصدار الأول من متحكم راوتر Netis WF2409E."
           draft: false
           prerelease: false
         env:
