@@ -9,7 +9,7 @@ on:
 
 jobs:
   build:
-    name: Build APK (Diagnostic Mode)
+    name: Build APK
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -25,55 +25,22 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Check project structure
+      - name: Verify Gradle Wrapper
         run: |
-          echo "=== Project Structure ==="
-          ls -la
-          echo "=== Gradle Wrapper Files ==="
-          ls -la gradle/wrapper/ || echo "No wrapper directory!"
-          echo "=== Gradle Properties ==="
-          cat gradle.properties || echo "No gradle.properties!"
+          echo "=== Wrapper files ==="
+          ls -la gradle/wrapper/
+          echo "=== Wrapper version ==="
+          ./gradlew --version
 
-      - name: Build APK with Detailed Logging
-        id: build
-        run: |
-          echo "Starting Gradle build with full diagnostics..."
-          ./gradlew assembleDebug --stacktrace --info --no-daemon 2>&1 | tee build-output.log
-          echo "Build exit code: $?"
-        continue-on-error: true
-
-      - name: Upload Build Log
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: build-output-log
-          path: build-output.log
-          retention-days: 7
-
-      - name: Upload Gradle Reports
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: gradle-reports
-          path: |
-            app/build/reports/
-            build/reports/
-          retention-days: 7
-          if-no-files-found: ignore
-
-      - name: Check Build Result
-        if: steps.build.outcome == 'failure'
-        run: |
-          echo "❌ BUILD FAILED - Check the uploaded artifacts for detailed logs"
-          echo "📥 Download 'build-output-log' artifact to see the full error"
-          exit 1
+      - name: Build APK
+        run: ./gradlew assembleDebug --stacktrace --no-daemon
 
       - name: Upload APK Artifact
-        if: steps.build.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: NetisController-v1.0.0.apk
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
           retention-days: 30
 
   release:
