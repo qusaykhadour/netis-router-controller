@@ -49,6 +49,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.time.ZoneOffset
 import java.util.concurrent.TimeUnit
 
 class FakeRouterSnapshotDao : RouterSnapshotDao {
@@ -95,6 +96,8 @@ class RouterRepositoryTest {
     private lateinit var store: RouterSnapshotStore
     private lateinit var scope: CoroutineScope
     private var now: Long = 1_000L
+    private lateinit var usageStore: FakeUsageStore
+    private lateinit var usageRepository: UsageRepository
     private lateinit var repository: RouterRepository
 
     @Before
@@ -141,7 +144,9 @@ class RouterRepositoryTest {
         val deviceRepository = DeviceRepository(
             FakeDeviceDao(), FakeDeviceObservationDao(), store, Clock { now }, FakeDeviceEventNotifier(), scope,
         )
-        repository = RouterRepository(session, api, store, deviceRepository, Clock { now }, scope)
+        usageStore = FakeUsageStore()
+        usageRepository = UsageRepository(usageStore, Clock { now }, ZoneOffset.UTC, prefs)
+        repository = RouterRepository(session, api, store, deviceRepository, usageRepository, Clock { now }, scope)
     }
 
     @After

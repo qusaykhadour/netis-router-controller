@@ -28,6 +28,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.time.ZoneOffset
 
 class RouterRepositoryDevicesTest {
 
@@ -62,7 +63,15 @@ class RouterRepositoryDevicesTest {
             notifier = notifier,
             scope = scope,
         )
-        repository = RouterRepository(session, api, store, deviceRepository, Clock { 1_000L }, scope)
+        val usageRepository = UsageRepository(
+            FakeUsageStore(),
+            Clock { 1_000L },
+            ZoneOffset.UTC,
+            prefs,
+        )
+        repository = RouterRepository(
+            session, api, store, deviceRepository, usageRepository, Clock { 1_000L }, scope,
+        )
     }
 
     @After

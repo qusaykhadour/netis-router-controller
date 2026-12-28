@@ -10,6 +10,8 @@ import com.qusay.netiscontroller.data.local.OperationDao
 import com.qusay.netiscontroller.data.local.RouterSnapshotDao
 import com.qusay.netiscontroller.data.local.ScheduledUnblockDao
 import com.qusay.netiscontroller.data.local.UsageDao
+import com.qusay.netiscontroller.data.repository.RoomUsageStore
+import com.qusay.netiscontroller.data.repository.UsageStore
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -44,6 +46,11 @@ object DatabaseModule {
 
     @Provides
     fun provideUsageDao(database: AppDatabase): UsageDao = database.usageDao()
+
+    @Provides
+    @Singleton
+    fun provideUsageStore(database: AppDatabase, usageDao: UsageDao): UsageStore =
+        RoomUsageStore(database, usageDao)
 
     @Provides
     fun provideOperationDao(database: AppDatabase): OperationDao = database.operationDao()

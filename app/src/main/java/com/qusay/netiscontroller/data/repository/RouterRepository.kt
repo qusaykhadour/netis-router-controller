@@ -40,6 +40,7 @@ class RouterRepository @Inject constructor(
     private val api: RouterApi,
     private val snapshotStore: RouterSnapshotStore,
     private val deviceRepository: DeviceRepository,
+    private val usageRepository: UsageRepository,
     private val clock: Clock,
     @ApplicationScope private val scope: CoroutineScope,
 ) {
@@ -123,6 +124,7 @@ class RouterRepository @Inject constructor(
             val stateResult = session.authorized { api.readRouterState() }
             if (stateResult is ApiResult.Failure) {
                 val failure = stateResult.failure
+                usageRepository.breakSession()
                 val connection = if (
                     failure == ApiFailure.SessionExpired || failure == ApiFailure.NotAuthenticated
                 ) {
@@ -242,6 +244,7 @@ class RouterRepository @Inject constructor(
             }
 
             syncDevices(routerState, now)
+            usageRepository.recordSpeedReading(dashboard.connSpeedBytesPerSec, now)
             snapshotStore.put(SnapshotKey.DASHBOARD, dashboard, now)
             _state.update {
                 it.copy(
@@ -314,6 +317,7 @@ class RouterRepository @Inject constructor(
 
     suspend fun logout(clearSavedPassword: Boolean) {
         session.logout(clearSavedPassword)
+        usageRepository.breakSession()
         _state.update { it.copy(connection = ConnectionStatus.AUTH_REQUIRED) }
     }
 }

@@ -54,4 +54,24 @@ class RouterPreferencesTest {
         prefs.setNewDeviceNotifications(true)
         assertTrue(prefs.settings.first().newDeviceNotifications)
     }
+
+    @Test
+    fun `billing cycle start day defaults to 1 and rejects values outside 1 to 31`() = runBlocking {
+        val store = InMemoryPreferencesDataStore()
+        val prefs = RouterPreferences(store)
+        assertEquals(1, prefs.settings.first().billingCycleStartDay)
+
+        prefs.setBillingCycleStartDay(15)
+        assertEquals(15, prefs.settings.first().billingCycleStartDay)
+
+        prefs.setBillingCycleStartDay(0)
+        assertEquals(15, prefs.settings.first().billingCycleStartDay)
+        prefs.setBillingCycleStartDay(32)
+        assertEquals(15, prefs.settings.first().billingCycleStartDay)
+        prefs.setBillingCycleStartDay(-1)
+        assertEquals(15, RouterPreferences(store).settings.first().billingCycleStartDay)
+
+        prefs.setBillingCycleStartDay(31)
+        assertEquals(31, prefs.settings.first().billingCycleStartDay)
+    }
 }

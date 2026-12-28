@@ -35,6 +35,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.time.ZoneOffset
 
 class RouterRepositoryReadsTest {
 
@@ -46,6 +47,7 @@ class RouterRepositoryReadsTest {
     private lateinit var api: NetisRouterApi
     private lateinit var scope: CoroutineScope
     private lateinit var deviceRepository: DeviceRepository
+    private lateinit var usageRepository: UsageRepository
 
     @Before
     fun setUp() {
@@ -64,6 +66,12 @@ class RouterRepositoryReadsTest {
         deviceRepository = DeviceRepository(
             FakeDeviceDao(), FakeDeviceObservationDao(), store, Clock { 0L }, FakeDeviceEventNotifier(), scope,
         )
+        usageRepository = UsageRepository(
+            FakeUsageStore(),
+            Clock { 0L },
+            ZoneOffset.UTC,
+            RouterPreferences(InMemoryPreferencesDataStore()),
+        )
     }
 
     @After
@@ -73,7 +81,7 @@ class RouterRepositoryReadsTest {
     }
 
     private fun newRepository(clockNow: () -> Long = { 0L }): RouterRepository =
-        RouterRepository(session, api, store, deviceRepository, Clock { clockNow() }, scope)
+        RouterRepository(session, api, store, deviceRepository, usageRepository, Clock { clockNow() }, scope)
 
     private fun fixture(name: String): String =
         javaClass.classLoader!!.getResourceAsStream("fixtures/$name.json")!!
