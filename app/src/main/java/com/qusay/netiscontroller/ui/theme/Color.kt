@@ -11,4 +11,7 @@ val successAccent: Color
 val warningAccent: Color
     @Composable get() = if (MaterialTheme.colorScheme.background == NightBackground) Color(0xFFFFC487) else Color(0xFF874500)
 
+internal val latencyCautionAccent: Color
+    @Composable get() = if (MaterialTheme.colorScheme.background == NightBackground) Color(0xFFF8D879) else Color(0xFF765500)
+
 internal val NightBackground = Color(0xFF0D1D2A)

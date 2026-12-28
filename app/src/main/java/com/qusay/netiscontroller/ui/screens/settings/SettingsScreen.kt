@@ -12,14 +12,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lan
+import androidx.compose.material.icons.outlined.MonitorHeart
 import androidx.compose.material.icons.outlined.Router
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -28,6 +29,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.qusay.netiscontroller.domain.usage.DateRange
 import com.qusay.netiscontroller.R
+import com.qusay.netiscontroller.ui.components.NetisPanel
 import com.qusay.netiscontroller.ui.screens.export.ExportAction
 import com.qusay.netiscontroller.ui.screens.export.ExportMessage
 import com.qusay.netiscontroller.ui.screens.export.ExportSection
@@ -41,6 +43,7 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     exportMessage: ExportMessage? = null,
     onExport: (ExportAction, Uri, DateRange?) -> Unit = { _, _, _ -> },
+    onOpenTools: (() -> Unit)? = null,
 ) {
     Column(
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -50,11 +53,12 @@ fun SettingsScreen(
             text = stringResource(R.string.settings),
             style = MaterialTheme.typography.headlineMedium,
         )
-        Surface(shape = MaterialTheme.shapes.medium) {
+        NetisPanel {
             Column {
                 SettingsLink(R.string.settings_router_info, Icons.Outlined.Router, onOpenRouterInfo)
                 SettingsLink(R.string.settings_wifi, Icons.Outlined.Wifi, onOpenWifi)
                 SettingsLink(R.string.settings_network, Icons.Outlined.Lan, onOpenNetwork)
+                if (onOpenTools != null) SettingsLink(R.string.tools_title, Icons.Outlined.MonitorHeart, onOpenTools)
             }
         }
         ExportSection(onExport = onExport, message = exportMessage)
@@ -77,6 +81,7 @@ fun SettingsScreen(
 private fun SettingsLink(label: Int, icon: ImageVector, onClick: () -> Unit) {
     ListItem(
         modifier = Modifier.clickable(onClick = onClick),
+        colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
         leadingContent = { Icon(icon, null, tint = MaterialTheme.colorScheme.secondary) },
         headlineContent = { Text(stringResource(label)) },
         trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },

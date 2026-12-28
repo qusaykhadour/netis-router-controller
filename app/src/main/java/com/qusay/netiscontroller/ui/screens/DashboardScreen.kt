@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ShowChart
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Refresh
@@ -13,7 +14,6 @@ import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.MonitorHeart
 import androidx.compose.material.icons.outlined.Router
 import androidx.compose.material.icons.outlined.Wifi
-import androidx.compose.material.icons.outlined.ShowChart
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -40,6 +40,7 @@ import com.qusay.netiscontroller.domain.model.RouterRepositoryState
 import com.qusay.netiscontroller.domain.usage.UsageSummary
 import com.qusay.netiscontroller.ui.components.InfoCard
 import com.qusay.netiscontroller.ui.components.InfoRow
+import com.qusay.netiscontroller.ui.components.NetisPanel
 import com.qusay.netiscontroller.ui.components.StatusBanner
 import com.qusay.netiscontroller.ui.theme.successAccent
 import com.qusay.netiscontroller.ui.theme.warningAccent
@@ -77,11 +78,10 @@ fun DashboardSection(
         if (snapshot == null) {
             Text(stringResource(R.string.dashboard_no_data), color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
-            Surface(
+            NetisPanel(
                 modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.large,
                 color = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                featured = true,
             ) {
                 Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -123,7 +123,7 @@ fun DashboardSection(
                     DashboardShortcut(stringResource(R.string.wifi_settings), Icons.Outlined.Wifi, onOpenWifi, Modifier.weight(1f))
                 }
                 if (onOpenUsage != null) {
-                    DashboardShortcut(stringResource(R.string.usage_title), Icons.Outlined.ShowChart, onOpenUsage, Modifier.weight(1f))
+                    DashboardShortcut(stringResource(R.string.usage_title), Icons.AutoMirrored.Outlined.ShowChart, onOpenUsage, Modifier.weight(1f))
                 }
             }
         }

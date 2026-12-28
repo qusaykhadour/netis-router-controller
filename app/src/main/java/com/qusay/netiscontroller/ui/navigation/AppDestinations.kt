@@ -7,6 +7,7 @@ object AppRoutes {
     const val ROUTER_INFO = "settings/router-info"
     const val WIFI = "settings/wifi"
     const val NETWORK = "settings/network"
+    const val ROUTER_TOOLS = "settings/router-tools"
     const val DEVICE_DETAIL = "device/{mac}"
 
     fun deviceDetail(mac: String): String = "device/$mac"

@@ -1,6 +1,7 @@
 package com.qusay.netiscontroller.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -49,6 +51,8 @@ import com.qusay.netiscontroller.data.router.AuthState
 import com.qusay.netiscontroller.data.router.StaticHostPolicy
 import com.qusay.netiscontroller.R
 import com.qusay.netiscontroller.ui.components.InfoCard
+import com.qusay.netiscontroller.ui.components.NetisPanel
+import com.qusay.netiscontroller.ui.theme.successAccent
 
 enum class LoginFailure {
     WRONG_CREDENTIALS,
@@ -77,10 +81,13 @@ fun LoginScreen(
     var showHostDialog by remember { mutableStateOf(false) }
     var hostInput by remember { mutableStateOf(detectedHost.orEmpty()) }
     var hostError by remember { mutableStateOf(false) }
+    val colors = MaterialTheme.colorScheme
+    val discovered = !detectedModel.isNullOrBlank() && failure != LoginFailure.NETWORK && auth !is AuthState.Failed
 
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(Brush.verticalGradient(listOf(colors.primaryContainer, colors.background, colors.background)))
             .safeDrawingPadding()
             .imePadding()
             .verticalScroll(rememberScrollState())
@@ -88,20 +95,36 @@ fun LoginScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.secondaryContainer) {
+        NetisPanel(color = colors.surface, featured = true) {
             Icon(
                 imageVector = Icons.Default.Router,
                 contentDescription = null,
-                modifier = Modifier.padding(18.dp).size(42.dp),
-                tint = MaterialTheme.colorScheme.secondary,
+                modifier = Modifier.padding(18.dp).size(40.dp),
+                tint = colors.primary,
             )
         }
         Spacer(Modifier.height(16.dp))
         Text(
             text = stringResource(R.string.app_name),
-            style = MaterialTheme.typography.headlineMedium,
+            style = MaterialTheme.typography.headlineLarge,
+            color = colors.onBackground,
             textAlign = TextAlign.Center,
         )
+        Text(stringResource(R.string.login_local_access), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+        Spacer(Modifier.height(12.dp))
+        Surface(
+            shape = MaterialTheme.shapes.extraLarge,
+            color = if (discovered) successAccent.copy(alpha = 0.10f) else colors.surfaceVariant,
+        ) {
+            Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Surface(Modifier.size(8.dp), shape = androidx.compose.foundation.shape.CircleShape, color = if (discovered) successAccent else colors.outline) {}
+                Text(
+                    stringResource(if (discovered) R.string.login_router_detected else R.string.login_router_pending),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (discovered) successAccent else colors.onSurfaceVariant,
+                )
+            }
+        }
         Spacer(Modifier.height(12.dp))
         val host = when (auth) {
             is AuthState.LoggedIn -> auth.host
@@ -147,10 +170,9 @@ fun LoginScreen(
                 }
             }
         } else {
-            Surface(
+            NetisPanel(
                 modifier = Modifier.widthIn(max = 440.dp).fillMaxWidth(),
-                shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.surfaceVariant,
+                featured = true,
             ) {
                 Column(
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
@@ -227,6 +249,7 @@ fun LoginScreen(
                     Button(
                         onClick = { onLogin(password, rememberPassword) },
                         modifier = Modifier.fillMaxWidth().height(56.dp),
+                        shape = MaterialTheme.shapes.medium,
                         enabled = !isLoggingIn && password.isNotBlank(),
                     ) {
                         if (isLoggingIn) {

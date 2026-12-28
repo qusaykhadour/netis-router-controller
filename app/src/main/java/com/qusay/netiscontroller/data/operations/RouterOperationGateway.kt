@@ -175,6 +175,7 @@ object OperationValidator {
 
 interface RouterOperationGateway {
     suspend fun execute(request: OperationRequest): OperationResult
+    suspend fun execute(request: OperationRequest, onRebootTick: (Int) -> Unit): OperationResult = execute(request)
 }
 
 class DisabledRouterOperationGateway : RouterOperationGateway {
@@ -187,5 +188,9 @@ class OperationExecutor(private val gateway: RouterOperationGateway) {
 
     suspend fun run(request: OperationRequest): OperationResult = mutex.withLock {
         gateway.execute(request)
+    }
+
+    suspend fun run(request: OperationRequest, onRebootTick: (Int) -> Unit): OperationResult = mutex.withLock {
+        gateway.execute(request, onRebootTick)
     }
 }

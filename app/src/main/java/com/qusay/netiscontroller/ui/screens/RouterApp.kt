@@ -1,23 +1,38 @@
 package com.qusay.netiscontroller.ui.screens
 
 import android.net.Uri
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ShowChart
+import androidx.compose.material.icons.automirrored.outlined.ShowChart
 import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.ShowChart
+import androidx.compose.material.icons.outlined.Devices
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.compose.ui.platform.LocalLifecycleOwner
@@ -52,6 +67,7 @@ import com.qusay.netiscontroller.ui.screens.export.ExportViewModel
 import com.qusay.netiscontroller.ui.screens.settings.NetworkScreen
 import com.qusay.netiscontroller.ui.screens.settings.RouterInfoScreen
 import com.qusay.netiscontroller.ui.screens.settings.SettingsScreen
+import com.qusay.netiscontroller.ui.screens.tools.RouterToolsScreen
 import com.qusay.netiscontroller.ui.screens.usage.EmptyUsageScreen
 import com.qusay.netiscontroller.ui.screens.usage.UsageScreen
 import com.qusay.netiscontroller.ui.screens.wifi.WifiScreen
@@ -183,28 +199,43 @@ private fun LoggedInScaffold(
     }
 
     Scaffold(
-        containerColor = androidx.compose.material3.MaterialTheme.colorScheme.background,
+        containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
             if (currentRoute != AppRoutes.DEVICE_DETAIL) {
-                NavigationBar {
-                NavigationBarItem(
-                    selected = currentRoute == AppRoutes.DEVICES,
-                    onClick = { openTab(AppRoutes.DEVICES) },
-                    icon = { Icon(Icons.Default.Devices, contentDescription = null) },
-                    label = { Text(stringResource(R.string.devices)) },
-                )
-                NavigationBarItem(
-                    selected = currentRoute == AppRoutes.USAGE,
-                    onClick = { openTab(AppRoutes.USAGE) },
-                    icon = { Icon(Icons.Default.ShowChart, contentDescription = null) },
-                    label = { Text(stringResource(R.string.usage)) },
-                )
-                NavigationBarItem(
-                    selected = currentRoute == AppRoutes.SETTINGS,
-                    onClick = { openTab(AppRoutes.SETTINGS) },
-                    icon = { Icon(Icons.Default.Settings, contentDescription = null) },
-                    label = { Text(stringResource(R.string.settings)) },
-                )
+                val colors = MaterialTheme.colorScheme
+                val shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
+                NavigationBar(
+                    modifier = Modifier.clip(shape).border(1.dp, colors.outlineVariant, shape),
+                    containerColor = colors.surface,
+                    tonalElevation = 4.dp,
+                ) {
+                    val tabs = listOf(
+                        NetisTab(AppRoutes.DEVICES, R.string.devices, Icons.Outlined.Devices, Icons.Filled.Devices),
+                        NetisTab(AppRoutes.USAGE, R.string.usage, Icons.AutoMirrored.Outlined.ShowChart, Icons.AutoMirrored.Filled.ShowChart),
+                        NetisTab(AppRoutes.SETTINGS, R.string.settings, Icons.Outlined.Settings, Icons.Filled.Settings),
+                    )
+                    tabs.forEach { tab ->
+                        val selected = currentRoute == tab.route || currentRoute.startsWith("${tab.route}/")
+                        NavigationBarItem(
+                            selected = selected,
+                            onClick = { if (!selected || currentRoute != tab.route) openTab(tab.route) },
+                            label = { Text(stringResource(tab.label)) },
+                            icon = {
+                                AnimatedContent(
+                                    targetState = selected,
+                                    transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(110)) },
+                                    label = "Tab icon",
+                                ) { active -> Icon(if (active) tab.filled else tab.outlined, null) }
+                            },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = colors.onPrimaryContainer,
+                                indicatorColor = colors.primaryContainer,
+                                selectedTextColor = colors.primary,
+                                unselectedIconColor = colors.onSurfaceVariant,
+                                unselectedTextColor = colors.onSurfaceVariant,
+                            ),
+                        )
+                    }
                 }
             }
         },
@@ -221,6 +252,8 @@ private fun LoggedInScaffold(
                 navController = navController,
                 startDestination = AppRoutes.DEVICES,
                 modifier = Modifier.weight(1f),
+                enterTransition = { fadeIn(tween(180)) },
+                exitTransition = { fadeOut(tween(120)) },
             ) {
                 composable(AppRoutes.DEVICES) {
                     DevicesTabContent(
@@ -250,6 +283,7 @@ private fun LoggedInScaffold(
                         onOpenRouterInfo = { navController.navigate(AppRoutes.ROUTER_INFO) },
                         onOpenWifi = { navController.navigate(AppRoutes.WIFI) },
                         onOpenNetwork = { navController.navigate(AppRoutes.NETWORK) },
+                        onOpenTools = { navController.navigate(AppRoutes.ROUTER_TOOLS) { launchSingleTop = true } },
                         onLogout = onLogout,
                         exportMessage = exportMessage,
                         onExport = onExport,
@@ -264,7 +298,12 @@ private fun LoggedInScaffold(
                 composable(AppRoutes.NETWORK) {
                     NetworkScreen(onBack = { navController.popBackStack() })
                 }
+                composable(AppRoutes.ROUTER_TOOLS) {
+                    RouterToolsScreen(onBack = { navController.popBackStack() })
+                }
             }
         }
     }
 }
+
+private data class NetisTab(val route: String, val label: Int, val outlined: ImageVector, val filled: ImageVector)
