@@ -49,7 +49,6 @@ import com.qusay.netiscontroller.ui.components.StatusBanner
 import com.qusay.netiscontroller.ui.screens.export.ExportAction
 import com.qusay.netiscontroller.ui.screens.export.ExportMessage
 import com.qusay.netiscontroller.ui.screens.export.ExportSection
-import com.qusay.netiscontroller.ui.theme.TextSecondary
 import com.qusay.netiscontroller.util.Formatters
 import java.time.Instant
 import java.time.ZoneOffset
@@ -170,7 +169,7 @@ fun UsageContent(
                 Text(
                     text = stringResource(R.string.usage_no_samples),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = TextSecondary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         } else {
@@ -292,7 +291,7 @@ private fun DailyRow(day: DailyUsage) {
         Text(
             text = day.date.toString(),
             style = MaterialTheme.typography.bodyMedium,
-            color = TextSecondary,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         val bytes = day.estimatedBytes
         Text(
@@ -302,7 +301,7 @@ private fun DailyRow(day: DailyUsage) {
                 Formatters.bytes(bytes) ?: stringResource(R.string.unavailable)
             },
             style = MaterialTheme.typography.bodyMedium,
-            color = if (bytes == null) TextSecondary else MaterialTheme.colorScheme.onSurface,
+            color = if (bytes == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
         )
     }
 }

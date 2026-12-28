@@ -165,43 +165,34 @@ private fun LoggedInScaffold(
     val currentRoute = backStackEntry?.destination?.route ?: AppRoutes.DEVICES
     NotificationPermissionEffect(enabled = true)
 
+    fun openTab(route: String) {
+        navController.navigate(route) {
+            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+
     Scaffold(
+        containerColor = androidx.compose.material3.MaterialTheme.colorScheme.background,
         bottomBar = {
             if (currentRoute != AppRoutes.DEVICE_DETAIL) {
                 NavigationBar {
                 NavigationBarItem(
                     selected = currentRoute == AppRoutes.DEVICES,
-                    onClick = {
-                        navController.navigate(AppRoutes.DEVICES) {
-                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    },
+                    onClick = { openTab(AppRoutes.DEVICES) },
                     icon = { Icon(Icons.Default.Devices, contentDescription = null) },
                     label = { Text(stringResource(R.string.devices)) },
                 )
                 NavigationBarItem(
                     selected = currentRoute == AppRoutes.USAGE,
-                    onClick = {
-                        navController.navigate(AppRoutes.USAGE) {
-                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    },
+                    onClick = { openTab(AppRoutes.USAGE) },
                     icon = { Icon(Icons.Default.ShowChart, contentDescription = null) },
                     label = { Text(stringResource(R.string.usage)) },
                 )
                 NavigationBarItem(
                     selected = currentRoute == AppRoutes.SETTINGS,
-                    onClick = {
-                        navController.navigate(AppRoutes.SETTINGS) {
-                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    },
+                    onClick = { openTab(AppRoutes.SETTINGS) },
                     icon = { Icon(Icons.Default.Settings, contentDescription = null) },
                     label = { Text(stringResource(R.string.settings)) },
                 )
@@ -230,6 +221,8 @@ private fun LoggedInScaffold(
                         onRefresh = onRetry,
                         todayUsage = todayUsage,
                         lastSampleAt = lastSampleAt,
+                        onOpenWifi = { navController.navigate(AppRoutes.WIFI) { launchSingleTop = true } },
+                        onOpenUsage = { openTab(AppRoutes.USAGE) },
                     )
                 }
                 composable(

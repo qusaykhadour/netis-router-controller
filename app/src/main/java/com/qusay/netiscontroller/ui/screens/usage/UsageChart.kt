@@ -3,6 +3,7 @@ package com.qusay.netiscontroller.ui.screens.usage
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -17,13 +18,12 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.qusay.netiscontroller.R
 import com.qusay.netiscontroller.domain.usage.DailyUsage
-import com.qusay.netiscontroller.ui.theme.TextSecondary
-import com.qusay.netiscontroller.ui.theme.YellowHighlight
 
 @Composable
 fun UsageChart(daily: List<DailyUsage>, modifier: Modifier = Modifier) {
     val description = stringResource(R.string.usage_chart_description)
-    val gapColor = TextSecondary.copy(alpha = 0.25f)
+    val barColor = MaterialTheme.colorScheme.primary
+    val gapColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.25f)
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Canvas(
             modifier = modifier
@@ -44,7 +44,7 @@ fun UsageChart(daily: List<DailyUsage>, modifier: Modifier = Modifier) {
                     val ratio = (bytes.toDouble() / maxBytes.toDouble()).coerceIn(0.0, 1.0).toFloat()
                     val barHeight = (ratio * size.height * 0.85f).coerceAtLeast(2f)
                     drawRect(
-                        color = YellowHighlight,
+                        color = barColor,
                         topLeft = Offset(x, size.height - barHeight),
                         size = Size(barWidth, barHeight),
                     )

@@ -26,7 +26,6 @@ import com.qusay.netiscontroller.R
 import com.qusay.netiscontroller.ui.components.InfoCard
 import com.qusay.netiscontroller.ui.components.InfoRow
 import com.qusay.netiscontroller.ui.components.ScreenHeader
-import com.qusay.netiscontroller.ui.theme.TextSecondary
 import com.qusay.netiscontroller.util.Formatters
 
 @Composable
@@ -100,7 +99,7 @@ fun RouterInfoContent(
         Text(
             text = stringResource(R.string.unsupported_note),
             style = MaterialTheme.typography.bodySmall,
-            color = TextSecondary,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }

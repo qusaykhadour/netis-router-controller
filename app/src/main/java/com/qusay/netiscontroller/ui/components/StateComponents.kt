@@ -28,7 +28,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.LayoutDirection
 import com.qusay.netiscontroller.R
-import com.qusay.netiscontroller.ui.theme.WarningOrange
+import com.qusay.netiscontroller.ui.theme.warningAccent
 
 @Composable
 fun StatusBanner(
@@ -38,7 +38,7 @@ fun StatusBanner(
     onAction: (() -> Unit)? = null,
     informational: Boolean = false,
 ) {
-    val accent = if (informational) MaterialTheme.colorScheme.secondary else WarningOrange
+    val accent = if (informational) MaterialTheme.colorScheme.secondary else warningAccent
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.small,

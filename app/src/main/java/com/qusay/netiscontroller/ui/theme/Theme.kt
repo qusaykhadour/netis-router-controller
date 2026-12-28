@@ -1,34 +1,41 @@
 package com.qusay.netiscontroller.ui.theme
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-private val DarkColorScheme = darkColorScheme(
-    primary = YellowHighlight,
-    onPrimary = Color(0xFF392D07),
-    primaryContainer = Color(0xFF564415),
-    onPrimaryContainer = Color(0xFFFFE5A0),
-    secondary = Color(0xFF86D9D0),
-    onSecondary = Color(0xFF003734),
-    secondaryContainer = Color(0xFF174744),
-    onSecondaryContainer = Color(0xFFB8F4ED),
-    tertiary = Color(0xFFA6CCFF),
-    background = SurfaceDark,
-    onBackground = TextPrimary,
-    surface = SurfaceDarkVariant,
-    onSurface = TextPrimary,
-    surfaceVariant = SurfaceCard,
-    onSurfaceVariant = TextSecondary,
-    error = ErrorRed,
-    onError = Color(0xFF690005),
-    outline = Color(0xFF82999E),
-    outlineVariant = Color(0xFF31464D),
+private val DayScheme = lightColorScheme(
+    primary = Color(0xFF006D9E), onPrimary = Color.White,
+    primaryContainer = Color(0xFFCBEAFF), onPrimaryContainer = Color(0xFF002E47),
+    secondary = Color(0xFF006A70), onSecondary = Color.White,
+    secondaryContainer = Color(0xFFCCEFF0), onSecondaryContainer = Color(0xFF00363A),
+    background = Color(0xFFF2F8FC), onBackground = Color(0xFF132C3A),
+    surface = Color.White, onSurface = Color(0xFF132C3A),
+    surfaceVariant = Color(0xFFE4F0F7), onSurfaceVariant = Color(0xFF3D5563),
+    surfaceContainer = Color(0xFFEAF4FA), surfaceContainerHigh = Color(0xFFE4F0F7),
+    outline = Color(0xFF607A89), outlineVariant = Color(0xFFC2D7E4),
 )
+
+private val NightScheme = darkColorScheme(
+    primary = Color(0xFF82D2FF), onPrimary = Color(0xFF00344E),
+    primaryContainer = Color(0xFF153F57), onPrimaryContainer = Color(0xFFD1EEFF),
+    secondary = Color(0xFF87D9DD), onSecondary = Color(0xFF00373B),
+    secondaryContainer = Color(0xFF15494D), onSecondaryContainer = Color(0xFFBCF1F2),
+    background = NightBackground, onBackground = Color(0xFFEDF6FC),
+    surface = Color(0xFF162A3A), onSurface = Color(0xFFEDF6FC),
+    surfaceVariant = Color(0xFF1E3547), onSurfaceVariant = Color(0xFFB7CAD6),
+    surfaceContainer = Color(0xFF162A3A), surfaceContainerHigh = Color(0xFF1E3547),
+    outline = Color(0xFF8BA5B6), outlineVariant = Color(0xFF3E5869),
+)
+
+internal fun netisColorScheme(darkTheme: Boolean): ColorScheme = if (darkTheme) NightScheme else DayScheme
 
 private val RouterShapes = Shapes(
     small = RoundedCornerShape(12.dp),
@@ -38,5 +45,10 @@ private val RouterShapes = Shapes(
 
 @Composable
 fun NetisRouterTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = DarkColorScheme, typography = Typography, shapes = RouterShapes, content = content)
+    MaterialTheme(
+        colorScheme = netisColorScheme(isSystemInDarkTheme()),
+        typography = Typography,
+        shapes = RouterShapes,
+        content = content,
+    )
 }

@@ -38,7 +38,6 @@ import com.qusay.netiscontroller.ui.components.InfoCard
 import com.qusay.netiscontroller.ui.components.InfoRow
 import com.qusay.netiscontroller.ui.components.ScreenHeader
 import com.qusay.netiscontroller.ui.screens.settings.SettingsViewModel
-import com.qusay.netiscontroller.ui.theme.TextSecondary
 
 @Composable
 fun WifiScreen(
@@ -78,7 +77,7 @@ fun WifiContent(
             Text(
                 text = stringResource(R.string.wifi_no_data),
                 style = MaterialTheme.typography.bodyLarge,
-                color = TextSecondary,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else {
             InfoCard(title = stringResource(R.string.wifi_main_network), icon = Icons.Outlined.Wifi) {
@@ -134,7 +133,7 @@ fun WifiContent(
                         Text(
                             text = client.rssi?.let { "$it" } ?: stringResource(R.string.unavailable),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = TextSecondary,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
@@ -147,7 +146,7 @@ fun WifiContent(
                 Text(
                     text = stringResource(R.string.wifi_read_only_note),
                     style = MaterialTheme.typography.bodySmall,
-                    color = TextSecondary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
                 )
                 IconButton(onClick = onRefresh) {
@@ -165,13 +164,13 @@ private fun GuestRow(guest: WlanSlot) {
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(text = stringResource(R.string.wifi_slot, guest.index + 1), style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+            Text(text = stringResource(R.string.wifi_slot, guest.index + 1), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(text = guest.ssid ?: stringResource(R.string.unavailable), style = MaterialTheme.typography.bodyMedium)
         }
         Text(
             text = if (guest.enabled) stringResource(R.string.value_enabled) else stringResource(R.string.value_disabled),
             style = MaterialTheme.typography.bodyMedium,
-            color = TextSecondary,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }

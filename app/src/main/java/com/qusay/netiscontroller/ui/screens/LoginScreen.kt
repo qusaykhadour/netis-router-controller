@@ -49,9 +49,6 @@ import com.qusay.netiscontroller.data.router.AuthState
 import com.qusay.netiscontroller.data.router.StaticHostPolicy
 import com.qusay.netiscontroller.R
 import com.qusay.netiscontroller.ui.components.InfoCard
-import com.qusay.netiscontroller.ui.theme.ErrorRed
-import com.qusay.netiscontroller.ui.theme.TextSecondary
-import com.qusay.netiscontroller.ui.theme.YellowHighlight
 
 enum class LoginFailure {
     WRONG_CREDENTIALS,
@@ -124,14 +121,14 @@ fun LoginScreen(
             Text(
                 text = stringResource(R.string.login_detected_model, detectedModel),
                 style = MaterialTheme.typography.bodyMedium,
-                color = TextSecondary,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         if (!detectedVersion.isNullOrBlank()) {
             Text(
                 text = stringResource(R.string.login_detected_version, detectedVersion),
                 style = MaterialTheme.typography.bodyMedium,
-                color = TextSecondary,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
 
@@ -163,7 +160,7 @@ fun LoginScreen(
                         Text(
                             text = stringResource(R.string.session_expired_notice),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = YellowHighlight,
+                            color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.padding(bottom = 12.dp),
                         )
                     }
@@ -220,7 +217,7 @@ fun LoginScreen(
                         Spacer(Modifier.height(8.dp))
                         Text(
                             text = failureMessage,
-                            color = ErrorRed,
+                            color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
@@ -277,7 +274,7 @@ fun LoginScreen(
                         Spacer(Modifier.height(4.dp))
                         Text(
                             text = stringResource(R.string.host_invalid),
-                            color = ErrorRed,
+                            color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }

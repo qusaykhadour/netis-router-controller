@@ -46,9 +46,8 @@ import com.qusay.netiscontroller.domain.model.RouterRepositoryState
 import com.qusay.netiscontroller.domain.usage.UsageSummary
 import com.qusay.netiscontroller.R
 import com.qusay.netiscontroller.ui.screens.DashboardSection
-import com.qusay.netiscontroller.ui.theme.SuccessGreen
-import com.qusay.netiscontroller.ui.theme.TextSecondary
-import com.qusay.netiscontroller.ui.theme.WarningOrange
+import com.qusay.netiscontroller.ui.theme.successAccent
+import com.qusay.netiscontroller.ui.theme.warningAccent
 
 @Composable
 fun DevicesTabScreen(
@@ -79,6 +78,8 @@ fun DevicesTabContent(
     modifier: Modifier = Modifier,
     todayUsage: UsageSummary? = null,
     lastSampleAt: Long? = null,
+    onOpenWifi: (() -> Unit)? = null,
+    onOpenUsage: (() -> Unit)? = null,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     val needle = query.trim().lowercase()
@@ -98,6 +99,8 @@ fun DevicesTabContent(
                 onRefresh = onRefresh,
                 todayUsage = todayUsage,
                 lastSampleAt = lastSampleAt,
+                onOpenWifi = onOpenWifi,
+                onOpenUsage = onOpenUsage,
             )
         }
         item(key = "search") {
@@ -123,7 +126,7 @@ fun DevicesTabContent(
                 Text(
                     text = stringResource(if (devices.isEmpty()) R.string.devices_empty else R.string.devices_no_matches),
                     style = MaterialTheme.typography.bodyLarge,
-                    color = TextSecondary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(16.dp),
                 )
             }
@@ -138,9 +141,9 @@ fun DevicesTabContent(
 @Composable
 private fun DeviceRow(device: KnownDeviceView, onClick: () -> Unit) {
     val accent = when (device.status) {
-        DeviceStatus.ONLINE -> SuccessGreen
-        DeviceStatus.OFFLINE -> TextSecondary
-        DeviceStatus.STALE -> WarningOrange
+        DeviceStatus.ONLINE -> successAccent
+        DeviceStatus.OFFLINE -> MaterialTheme.colorScheme.onSurfaceVariant
+        DeviceStatus.STALE -> warningAccent
     }
     val icon = when (device.icon) {
         "PHONE" -> Icons.Outlined.PhoneAndroid
@@ -177,7 +180,7 @@ private fun DeviceRow(device: KnownDeviceView, onClick: () -> Unit) {
                     Text(statusLabel(device.status), style = MaterialTheme.typography.labelMedium, color = accent)
                 }
                 Text(device.ip ?: stringResource(R.string.unavailable), style = MaterialTheme.typography.bodyMedium)
-                Text(device.mac, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                Text(device.mac, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (device.isRandomMac) {
                     Text(stringResource(R.string.random_mac_badge), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
                 }

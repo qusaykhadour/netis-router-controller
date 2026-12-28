@@ -12,6 +12,8 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.MonitorHeart
 import androidx.compose.material.icons.outlined.Router
+import androidx.compose.material.icons.outlined.Wifi
+import androidx.compose.material.icons.outlined.ShowChart
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -39,8 +41,8 @@ import com.qusay.netiscontroller.domain.usage.UsageSummary
 import com.qusay.netiscontroller.ui.components.InfoCard
 import com.qusay.netiscontroller.ui.components.InfoRow
 import com.qusay.netiscontroller.ui.components.StatusBanner
-import com.qusay.netiscontroller.ui.theme.SuccessGreen
-import com.qusay.netiscontroller.ui.theme.WarningOrange
+import com.qusay.netiscontroller.ui.theme.successAccent
+import com.qusay.netiscontroller.ui.theme.warningAccent
 import com.qusay.netiscontroller.util.Formatters
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -54,6 +56,8 @@ fun DashboardSection(
     devices: List<KnownDeviceView> = emptyList(),
     todayUsage: UsageSummary? = null,
     lastSampleAt: Long? = null,
+    onOpenWifi: (() -> Unit)? = null,
+    onOpenUsage: (() -> Unit)? = null,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val snapshot = state.dashboard
@@ -73,7 +77,12 @@ fun DashboardSection(
         if (snapshot == null) {
             Text(stringResource(R.string.dashboard_no_data), color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
-            Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceVariant) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            ) {
                 Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(Icons.Outlined.Router, null, tint = MaterialTheme.colorScheme.secondary)
@@ -83,7 +92,7 @@ fun DashboardSection(
                         )
                         Text(
                             text = stringResource(connectionLabel(state.connection)),
-                            color = if (state.connection == ConnectionStatus.CONNECTED) SuccessGreen else WarningOrange,
+                            color = if (state.connection == ConnectionStatus.CONNECTED) successAccent else warningAccent,
                             style = MaterialTheme.typography.labelLarge,
                         )
                     }
@@ -108,10 +117,42 @@ fun DashboardSection(
             }
             if (expanded) DashboardDetails(state, snapshot, todayUsage, lastSampleAt)
         }
+        if (onOpenWifi != null || onOpenUsage != null) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (onOpenWifi != null) {
+                    DashboardShortcut(stringResource(R.string.wifi_settings), Icons.Outlined.Wifi, onOpenWifi, Modifier.weight(1f))
+                }
+                if (onOpenUsage != null) {
+                    DashboardShortcut(stringResource(R.string.usage_title), Icons.Outlined.ShowChart, onOpenUsage, Modifier.weight(1f))
+                }
+            }
+        }
         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Metric(stringResource(R.string.online), devices.count { it.status == DeviceStatus.ONLINE }.toString(), SuccessGreen, Modifier.weight(1f))
+            Metric(stringResource(R.string.online), devices.count { it.status == DeviceStatus.ONLINE }.toString(), successAccent, Modifier.weight(1f))
             Metric(stringResource(R.string.offline), devices.count { it.status == DeviceStatus.OFFLINE }.toString(), MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
-            Metric(stringResource(R.string.stale_device), devices.count { it.status == DeviceStatus.STALE }.toString(), WarningOrange, Modifier.weight(1f))
+            Metric(stringResource(R.string.stale_device), devices.count { it.status == DeviceStatus.STALE }.toString(), warningAccent, Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun DashboardShortcut(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier,
+) {
+    Surface(onClick = onClick, modifier = modifier, shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
+            Text(label, style = MaterialTheme.typography.labelLarge)
         }
     }
 }
