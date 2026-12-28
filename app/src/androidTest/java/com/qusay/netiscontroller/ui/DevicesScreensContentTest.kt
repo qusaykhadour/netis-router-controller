@@ -1,19 +1,23 @@
 package com.qusay.netiscontroller.ui
 
 import android.content.Context
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import android.content.res.Configuration
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTextClearance
-import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.qusay.netiscontroller.R
@@ -33,6 +37,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.Locale
 
 @RunWith(AndroidJUnit4::class)
 class DevicesScreensContentTest {
@@ -121,6 +126,51 @@ class DevicesScreensContentTest {
         composeRule.onAllNodesWithText(text).fetchSemanticsNodes()
 
     @Test
+    fun shortScreenScrollsFromDashboardToSearchAndLastDeviceAndBack() {
+        composeRule.setContent {
+            NetisRouterTheme {
+                DevicesTabContent(
+                    devices = listOf(phone, desktop, unnamed),
+                    routerState = routerState(),
+                    onOpenDevice = {},
+                    onRefresh = {},
+                    modifier = Modifier.height(320.dp),
+                )
+            }
+        }
+
+        val list = composeRule.onNode(hasScrollToIndexAction())
+        val heading = context.getString(R.string.dashboard)
+        composeRule.onNodeWithText(heading).assertIsDisplayed()
+        list.performScrollToNode(hasSetTextAction())
+        composeRule.onNode(hasSetTextAction()).assertIsDisplayed()
+        composeRule.onNodeWithText(heading).assertIsNotDisplayed()
+        list.performScrollToNode(hasText(unnamed.mac))
+        composeRule.onNodeWithText(unnamed.mac).assertIsDisplayed()
+        list.performScrollToNode(hasText(heading))
+        composeRule.onNodeWithText(heading).assertIsDisplayed()
+    }
+
+    @Test
+    fun emptyTabShowsShortTemperatureLabelAndReachableEmptyState() {
+        for ((locale, expected) in listOf(Locale.ENGLISH to "Not supported", Locale("ar") to "غير مدعوم")) {
+            val config = Configuration(context.resources.configuration).apply { setLocale(locale) }
+            val localized = context.createConfigurationContext(config)
+            assertEquals(expected, localized.getString(R.string.dashboard_temperature_unsupported))
+        }
+        composeRule.setContent {
+            NetisRouterTheme {
+                DevicesTabContent(emptyList(), routerState(), onOpenDevice = {}, onRefresh = {})
+            }
+        }
+        composeRule.onNodeWithText(context.getString(R.string.dashboard_temperature_unsupported))
+            .performScrollTo().assertIsDisplayed()
+        val empty = context.getString(R.string.devices_empty)
+        composeRule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(empty))
+        composeRule.onNodeWithText(empty).assertIsDisplayed()
+    }
+
+    @Test
     fun devicesTabShowsNamesStatusesRandomBadgeDenyRulesAndFiltersBySearch() {
         var openedMac: String? = null
         composeRule.setContent {
@@ -134,31 +184,35 @@ class DevicesScreensContentTest {
             }
         }
 
-        composeRule.onNodeWithText("My Phone").assertIsDisplayed()
-        assertTrue(texts("DESKTOP-U3V7ALO").isNotEmpty())
-        assertTrue(texts(context.getString(R.string.device_unnamed)).isNotEmpty())
-        assertTrue(texts(context.getString(R.string.online)).isNotEmpty())
-        assertTrue(texts(context.getString(R.string.offline)).isNotEmpty())
-        assertTrue(texts(context.getString(R.string.stale_device)).isNotEmpty())
-        assertEquals(2, texts(context.getString(R.string.random_mac_badge)).size)
-        // Deny rules count comes from filter.list rule == 0 (two rules), not a per-device block claim.
-        assertTrue(texts(context.getString(R.string.deny_rules)).isNotEmpty())
-        composeRule.onNodeWithText("2").assertExists()
+        // Check the dashboard before scrolling it out of the lazy list.
+        composeRule.onNodeWithText(context.getString(R.string.deny_rules)).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("2").assertIsDisplayed()
 
-        val search = composeRule.onNode(hasSetTextAction())
-        search.performTextInput("desktop")
-        assertTrue(texts("My Phone").isEmpty())
-        assertTrue(texts("DESKTOP-U3V7ALO").isNotEmpty())
+        val list = composeRule.onNode(hasScrollToIndexAction())
+        fun checkRow(device: KnownDeviceView, name: String, status: Int) {
+            list.performScrollToNode(hasText(device.mac))
+            val row = composeRule.onNodeWithText(device.mac).assertIsDisplayed()
+            row.assert(hasText(name) and hasText(context.getString(status)))
+            val badge = hasText(context.getString(R.string.random_mac_badge))
+            row.assert(if (device.isRandomMac) badge else !badge)
+        }
+        val unnamedLabel = context.getString(R.string.device_unnamed)
+        checkRow(phone, "My Phone", R.string.online)
+        checkRow(desktop, "DESKTOP-U3V7ALO", R.string.offline)
+        checkRow(unnamed, unnamedLabel, R.string.stale_device)
 
-        search.performTextClearance()
-        search.performTextInput("192.168.1.100")
-        assertTrue(texts("DESKTOP-U3V7ALO").isEmpty())
-        assertTrue(texts("Unnamed device").isNotEmpty())
-
-        search.performTextClearance()
-        search.performTextInput("a2:db")
-        assertTrue(texts("My Phone").isNotEmpty())
-        assertTrue(texts("DESKTOP-U3V7ALO").isEmpty())
+        fun search(query: String, result: String) {
+            list.performScrollToNode(hasSetTextAction())
+            composeRule.onNode(hasSetTextAction()).performTextReplacement(query)
+            list.performScrollToNode(hasText(result))
+            composeRule.onNodeWithText(result).assertIsDisplayed()
+        }
+        search("desktop", "DESKTOP-U3V7ALO")
+        composeRule.onNodeWithText("My Phone").assertDoesNotExist()
+        search("192.168.1.100", unnamedLabel)
+        composeRule.onNodeWithText("DESKTOP-U3V7ALO").assertDoesNotExist()
+        search("a2:db", "My Phone")
+        composeRule.onNodeWithText("DESKTOP-U3V7ALO").assertDoesNotExist()
 
         composeRule.onNodeWithText("My Phone").performClick()
         composeRule.runOnIdle { assertEquals("a2:db:84:84:0b:93", openedMac) }

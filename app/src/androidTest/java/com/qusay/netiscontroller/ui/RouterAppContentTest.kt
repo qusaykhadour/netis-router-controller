@@ -5,6 +5,8 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -130,7 +132,8 @@ class RouterAppContentTest {
             ),
         )
 
-        composeRule.onNodeWithText(context.getString(R.string.devices)).assertIsDisplayed()
+        // The dashboard can also have a Devices heading. Check the selected tab.
+        composeRule.onNode(hasText(context.getString(R.string.devices)) and isSelected()).assertIsDisplayed()
         composeRule.onNodeWithText(context.getString(R.string.usage)).assertIsDisplayed()
         composeRule.onNodeWithText(context.getString(R.string.settings)).assertIsDisplayed()
         composeRule.onNodeWithText("WF2409E").assertIsDisplayed()
