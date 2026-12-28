@@ -27,18 +27,21 @@ class NetisApplication : Application(), Configuration.Provider {
     private fun createNotificationChannels() {
         val notificationManager = getSystemService(NotificationManager::class.java)
 
-        val alertsChannel = NotificationChannel(
-            CHANNEL_DEVICE_ALERTS,
-            "Device Alerts",
-            NotificationManager.IMPORTANCE_HIGH,
+        val newDevicesChannel = NotificationChannel(
+            CHANNEL_NEW_DEVICES,
+            getString(R.string.notification_channel_new_devices),
+            NotificationManager.IMPORTANCE_DEFAULT,
         ).apply {
-            description = "Notifications for new devices and blocking actions"
+            description = getString(R.string.notification_channel_new_devices_desc)
         }
+        notificationManager.createNotificationChannel(newDevicesChannel)
 
-        notificationManager.createNotificationChannel(alertsChannel)
+        // Remove the unused Phase 1 channel; it only carried monitoring alerts.
+        notificationManager.deleteNotificationChannel(LEGACY_CHANNEL_DEVICE_ALERTS)
     }
 
     companion object {
-        const val CHANNEL_DEVICE_ALERTS = "device_alerts"
+        const val CHANNEL_NEW_DEVICES = "new_devices"
+        private const val LEGACY_CHANNEL_DEVICE_ALERTS = "device_alerts"
     }
 }

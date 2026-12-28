@@ -40,4 +40,18 @@ class RouterPreferencesTest {
         prefs.setPreferredHost(null)
         assertNull(prefs.settings.first().preferredHost)
     }
+
+    @Test
+    fun `new device notifications default to true and can be disabled`() = runBlocking {
+        val store = InMemoryPreferencesDataStore()
+        val prefs = RouterPreferences(store)
+        assertTrue(prefs.settings.first().newDeviceNotifications)
+
+        prefs.setNewDeviceNotifications(false)
+        assertEquals(false, prefs.settings.first().newDeviceNotifications)
+        assertEquals(false, RouterPreferences(store).settings.first().newDeviceNotifications)
+
+        prefs.setNewDeviceNotifications(true)
+        assertTrue(prefs.settings.first().newDeviceNotifications)
+    }
 }

@@ -54,6 +54,10 @@
     <string name="english">English</string>
     <string name="dark_theme">الوضع الداكن</string>
     <string name="notifications">الإشعارات</string>
+    <string name="notification_channel_new_devices">أجهزة جديدة</string>
+    <string name="notification_channel_new_devices_desc">إشعار عند اتصال جهاز جديد بالراوتر</string>
+    <string name="notification_new_devices_title">جهاز جديد متصل</string>
+    <string name="notification_new_devices_text">الأجهزة الجديدة: %1$s</string>
     <string name="security">الأمان</string>
     <string name="advanced">متقدم</string>
     <string name="diagnostics">التشخيص</string>

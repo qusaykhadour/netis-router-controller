@@ -14,6 +14,9 @@ interface DeviceDao {
     @Query("SELECT * FROM devices WHERE mac = :mac")
     suspend fun get(mac: String): DeviceEntity?
 
+    @Query("SELECT * FROM devices WHERE mac = :mac")
+    fun observe(mac: String): Flow<DeviceEntity?>
+
     @Query("SELECT mac FROM devices")
     suspend fun allMacs(): List<String>
 

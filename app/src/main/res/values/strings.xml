@@ -54,6 +54,10 @@
     <string name="english">English</string>
     <string name="dark_theme">Dark Theme</string>
     <string name="notifications">Notifications</string>
+    <string name="notification_channel_new_devices">New devices</string>
+    <string name="notification_channel_new_devices_desc">Notify when a new device joins the router</string>
+    <string name="notification_new_devices_title">New device connected</string>
+    <string name="notification_new_devices_text">New devices: %1$s</string>
     <string name="security">Security</string>
     <string name="advanced">Advanced</string>
     <string name="diagnostics">Diagnostics</string>

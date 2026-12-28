@@ -30,3 +30,28 @@ data class MergedClient(
     val qosIndex: Int?,
     val isRandomMac: Boolean,
 )
+
+data class KnownDeviceView(
+    val mac: String,
+    val displayName: String,
+    val routerHostname: String?,
+    val customName: String?,
+    val category: String?,
+    val icon: String?,
+    val ip: String?,
+    val connection: DeviceConnection?,
+    val ssid: String?,
+    val rssi: Int?,
+    val txPackets: Long?,
+    val rxPackets: Long?,
+    val isRandomMac: Boolean,
+    val status: DeviceStatus,
+    val firstSeen: Long,
+    val lastSeen: Long,
+    val lastSeenOnline: Long?,
+)
+
+/** Safe payload for SnapshotKey.DEVICES: no names, MACs or IPs. */
+data class DevicesSyncSnapshot(val activeCount: Int = 0)
+
+data class DeviceSyncResult(val newDevices: List<KnownDeviceView>, val totalKnown: Int)

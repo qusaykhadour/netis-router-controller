@@ -16,6 +16,7 @@ import javax.inject.Singleton
 data class AppSettings(
     val preferredHost: String? = null,
     val rememberPassword: Boolean = true,
+    val newDeviceNotifications: Boolean = true,
 )
 
 @Singleton
@@ -30,6 +31,7 @@ class RouterPreferences @Inject constructor(
             AppSettings(
                 preferredHost = prefs[KEY_PREFERRED_HOST],
                 rememberPassword = prefs[KEY_REMEMBER_PASSWORD] ?: true,
+                newDeviceNotifications = prefs[KEY_NEW_DEVICE_NOTIFICATIONS] ?: true,
             )
         }
 
@@ -43,9 +45,14 @@ class RouterPreferences @Inject constructor(
         dataStore.edit { prefs -> prefs[KEY_REMEMBER_PASSWORD] = enabled }
     }
 
+    suspend fun setNewDeviceNotifications(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[KEY_NEW_DEVICE_NOTIFICATIONS] = enabled }
+    }
+
     companion object {
         const val DATA_STORE_NAME = "router_prefs"
         private val KEY_PREFERRED_HOST = stringPreferencesKey("preferred_host")
         private val KEY_REMEMBER_PASSWORD = booleanPreferencesKey("remember_password")
+        private val KEY_NEW_DEVICE_NOTIFICATIONS = booleanPreferencesKey("new_device_notifications")
     }
 }
