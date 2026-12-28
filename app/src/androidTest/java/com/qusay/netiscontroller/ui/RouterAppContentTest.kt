@@ -1,0 +1,150 @@
+package com.qusay.netiscontroller.ui
+
+import android.content.Context
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.qusay.netiscontroller.R
+import com.qusay.netiscontroller.data.router.AuthState
+import com.qusay.netiscontroller.data.router.RouterIdentity
+import com.qusay.netiscontroller.domain.model.ConnectionStatus
+import com.qusay.netiscontroller.domain.model.DashboardSnapshot
+import com.qusay.netiscontroller.domain.model.RefreshResult
+import com.qusay.netiscontroller.domain.model.RouterRepositoryState
+import com.qusay.netiscontroller.ui.screens.RouterAppContent
+import com.qusay.netiscontroller.ui.theme.NetisRouterTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class RouterAppContentTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val context: Context = ApplicationProvider.getApplicationContext()
+
+    private val identity = RouterIdentity(
+        vender = "NETIS",
+        model = "WF2409E",
+        version = "WF2409E-V4.0.1.4296",
+        deviceName = "Netis-WF2409E",
+        axSupport = 0,
+        wl2gIdx = 0,
+        passwdRaw = "1",
+    )
+
+    private fun setContent(
+        uiState: AppUiState,
+        onLogin: (String, Boolean) -> Unit = { _, _ -> },
+        onLogout: (Boolean) -> Unit = {},
+    ) {
+        composeRule.setContent {
+            NetisRouterTheme {
+                RouterAppContent(
+                    uiState = uiState,
+                    onLogin = onLogin,
+                    onConnectHost = {},
+                    onRetry = {},
+                    onLogout = onLogout,
+                    onPoll = { RefreshResult.Busy },
+                )
+            }
+        }
+    }
+
+    @Test
+    fun loggedOutShowsOnlyPasswordFieldAndDisabledLogin() {
+        setContent(AppUiState(auth = AuthState.LoggedOut))
+
+        composeRule.onAllNodes(hasSetTextAction()).assertCountEquals(1)
+        composeRule.onAllNodesWithText("Username").assertCountEquals(0)
+        composeRule.onAllNodesWithText("اسم المستخدم").assertCountEquals(0)
+        composeRule.onAllNodesWithText("192.168.1.1").assertCountEquals(0)
+        composeRule.onNodeWithText(context.getString(R.string.login)).assertIsNotEnabled()
+    }
+
+    @Test
+    fun needsInitialPasswordShowsGuidanceAndSendsNoRequest() {
+        var loginCalls = 0
+        setContent(
+            AppUiState(
+                auth = AuthState.NeedsInitialPassword("192.168.1.1", identity),
+            ),
+            onLogin = { _, _ -> loginCalls++ },
+        )
+
+        composeRule.onNodeWithText(
+            context.getString(R.string.initial_password_message, "192.168.1.1"),
+        ).assertIsDisplayed()
+        composeRule.onAllNodes(hasSetTextAction()).assertCountEquals(0)
+        composeRule.waitForIdle()
+        assertEquals(0, loginCalls)
+    }
+
+    @Test
+    fun loggedInShowsThreeTabsDashboardAndSwitchesScreens() {
+        val snapshot = DashboardSnapshot(
+            model = "WF2409E",
+            version = "WF2409E-V4.0.1.4296",
+            cpuPercent = 14,
+            memPercent = 56,
+        )
+        setContent(
+            AppUiState(
+                auth = AuthState.LoggedIn(identity, "192.168.1.1"),
+                repository = RouterRepositoryState(
+                    connection = ConnectionStatus.CONNECTED,
+                    dashboard = snapshot,
+                    dashboardUpdatedAt = 1_000L,
+                ),
+            ),
+        )
+
+        composeRule.onNodeWithText(context.getString(R.string.devices)).assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.usage)).assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.settings)).assertIsDisplayed()
+        composeRule.onNodeWithText("WF2409E").assertIsDisplayed()
+
+        composeRule.onNodeWithText(context.getString(R.string.usage)).performClick()
+        composeRule.onNodeWithText(context.getString(R.string.usage_placeholder)).assertIsDisplayed()
+
+        composeRule.onNodeWithText(context.getString(R.string.settings)).performClick()
+        composeRule.onNodeWithText(context.getString(R.string.settings_logout_forget)).assertIsDisplayed()
+    }
+
+    @Test
+    fun partialSnapshotShowsUnavailableAndOfflineKeepsDataWithWarning() {
+        val partial = DashboardSnapshot(model = "WF2409E")
+        setContent(
+            AppUiState(
+                auth = AuthState.LoggedIn(identity, "192.168.1.1"),
+                repository = RouterRepositoryState(
+                    connection = ConnectionStatus.OFFLINE,
+                    dashboard = partial,
+                    dashboardUpdatedAt = 1_000L,
+                ),
+            ),
+        )
+
+        val unavailable = composeRule.onAllNodesWithText(context.getString(R.string.unavailable))
+            .fetchSemanticsNodes()
+        assertTrue(unavailable.isNotEmpty())
+        composeRule.onAllNodesWithText("0%").assertCountEquals(0)
+        composeRule.onAllNodesWithText("0 B/s").assertCountEquals(0)
+        val warnings = composeRule.onAllNodesWithText(context.getString(R.string.stale_warning))
+            .fetchSemanticsNodes()
+        assertTrue(warnings.isNotEmpty())
+        composeRule.onNodeWithText("WF2409E").assertIsDisplayed()
+    }
+}

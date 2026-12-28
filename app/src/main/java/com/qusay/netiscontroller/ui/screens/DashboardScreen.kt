@@ -1,105 +1,175 @@
 package com.qusay.netiscontroller.ui.screens
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.qusay.netiscontroller.data.api.ConnectedDevice
-import com.qusay.netiscontroller.ui.theme.*
+import com.qusay.netiscontroller.R
+import com.qusay.netiscontroller.domain.model.ConnectionStatus
+import com.qusay.netiscontroller.domain.model.DashboardSnapshot
+import com.qusay.netiscontroller.domain.model.RouterRepositoryState
+import com.qusay.netiscontroller.ui.components.InfoCard
+import com.qusay.netiscontroller.ui.components.StatusBanner
+import com.qusay.netiscontroller.ui.theme.TextSecondary
+import com.qusay.netiscontroller.ui.theme.YellowHighlight
+import com.qusay.netiscontroller.util.Formatters
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
-fun DashboardScreen(uiState: UiState, onRefresh: () -> Unit, onLogout: () -> Unit) {
-    LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        item {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Dashboard", style = MaterialTheme.typography.headlineMedium, color = YellowHighlight)
-                IconButton(onClick = onLogout) { Icon(Icons.Default.ExitToApp, "Logout", tint = MaterialTheme.colorScheme.error) }
+fun DashboardSection(
+    state: RouterRepositoryState,
+    onRefresh: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier.fillMaxWidth().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.dashboard),
+                style = MaterialTheme.typography.headlineMedium,
+                color = YellowHighlight,
+            )
+            IconButton(onClick = onRefresh) {
+                Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.dashboard_refresh))
             }
         }
-        item { RouterHealthCard(uiState) }
-        item { QuickStatsCard(uiState) }
-        item { Text("Connected Devices", style = MaterialTheme.typography.titleLarge, color = TextPrimary) }
-        items(uiState.connectedDevices.take(5)) { device -> DeviceItemCard(device) }
-        item {
-            if (uiState.isLoading) Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = YellowHighlight) }
-            else Button(onClick = onRefresh, modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.Default.Refresh, null, modifier = Modifier.padding(end = 8.dp))
-                Text("Refresh Data")
-            }
+
+        if (state.connection == ConnectionStatus.OFFLINE || state.connection == ConnectionStatus.RECONNECTING) {
+            StatusBanner(text = stringResource(R.string.stale_warning))
+        }
+
+        val snapshot = state.dashboard
+        if (snapshot == null) {
+            Text(
+                text = stringResource(R.string.dashboard_no_data),
+                style = MaterialTheme.typography.bodyLarge,
+                color = TextSecondary,
+            )
+            return@Column
+        }
+
+        ConnectionCard(state, snapshot)
+        RouterCard(snapshot)
+        NetworkCard(snapshot)
+        HealthCard(snapshot)
+    }
+}
+
+@Composable
+private fun ConnectionCard(state: RouterRepositoryState, snapshot: DashboardSnapshot) {
+    InfoCard(title = stringResource(R.string.dashboard_status)) {
+        Spacer(Modifier.height(8.dp))
+        FieldRow(
+            label = stringResource(R.string.connected),
+            value = when (snapshot.connected) {
+                true -> stringResource(R.string.connected)
+                false -> stringResource(R.string.offline)
+                null -> null
+            },
+        )
+        FieldRow(
+            label = stringResource(R.string.uptime),
+            value = Formatters.uptime(snapshot.uptimeSeconds),
+        )
+        FieldRow(
+            label = stringResource(R.string.dashboard_status),
+            value = when (state.connection) {
+                ConnectionStatus.CONNECTED -> stringResource(R.string.connected)
+                ConnectionStatus.RECONNECTING -> stringResource(R.string.status_reconnecting)
+                ConnectionStatus.OFFLINE -> stringResource(R.string.offline)
+                ConnectionStatus.SESSION_EXPIRED -> stringResource(R.string.status_session_expired)
+                ConnectionStatus.AUTH_REQUIRED -> stringResource(R.string.status_auth_required)
+            },
+        )
+        state.dashboardUpdatedAt?.let { timestamp ->
+            val formatted = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(timestamp))
+            FieldRow(
+                label = stringResource(R.string.dashboard),
+                value = stringResource(R.string.dashboard_last_updated, formatted),
+            )
         }
     }
 }
 
 @Composable
-fun RouterHealthCard(uiState: UiState) {
-    Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = SurfaceCard)) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text("Router Health", style = MaterialTheme.typography.titleMedium, color = YellowHighlight)
-            Spacer(modifier = Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                HealthIndicator("CPU", "${uiState.routerInfo?.cpuUsage ?: 0}%", Icons.Default.Memory)
-                HealthIndicator("RAM", "${uiState.routerInfo?.ramUsage ?: 0}%", Icons.Default.Storage)
-                HealthIndicator("Temp", "${uiState.routerInfo?.temperature ?: "N/A"}", Icons.Default.Thermostat)
-            }
-        }
+private fun RouterCard(snapshot: DashboardSnapshot) {
+    InfoCard(title = stringResource(R.string.dashboard_router)) {
+        Spacer(Modifier.height(8.dp))
+        FieldRow(stringResource(R.string.dashboard_model), snapshot.model)
+        FieldRow(stringResource(R.string.dashboard_version), snapshot.version)
+        FieldRow(stringResource(R.string.dashboard_device_name), snapshot.deviceName)
     }
 }
 
 @Composable
-fun HealthIndicator(label: String, value: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Icon(icon, null, tint = YellowHighlight, modifier = Modifier.size(24.dp))
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(value, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-        Text(label, style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+private fun NetworkCard(snapshot: DashboardSnapshot) {
+    InfoCard(title = stringResource(R.string.dashboard_wan)) {
+        Spacer(Modifier.height(8.dp))
+        FieldRow(stringResource(R.string.wan_ip), snapshot.wanIp)
+        FieldRow(stringResource(R.string.dashboard_gateway), snapshot.wanGateway)
+        FieldRow(stringResource(R.string.mac_address), snapshot.wanMac)
+        FieldRow(
+            label = stringResource(R.string.dashboard_dns),
+            value = listOfNotNull(snapshot.dns1, snapshot.dns2).takeIf { it.isNotEmpty() }?.joinToString(", "),
+        )
+        FieldRow(
+            label = stringResource(R.string.dashboard_lan),
+            value = listOfNotNull(snapshot.lanIp, snapshot.lanSubnetMask).takeIf { it.isNotEmpty() }?.joinToString(" / "),
+        )
+        FieldRow(
+            label = stringResource(R.string.dashboard_speed),
+            value = Formatters.bytesPerSecond(snapshot.connSpeedBytesPerSec),
+        )
     }
 }
 
 @Composable
-fun QuickStatsCard(uiState: UiState) {
-    Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = DarkTeal)) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text("Quick Stats", style = MaterialTheme.typography.titleMedium, color = YellowHighlight)
-            Spacer(modifier = Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                StatItem("Devices", "${uiState.connectedDevices.size}", Icons.Default.Devices)
-                StatItem("Blocked", "${uiState.blockedDevices.size}", Icons.Default.Block)
-                StatItem("WAN", uiState.wanInfo?.wanIp ?: "N/A", Icons.Default.Public)
-            }
-        }
+private fun HealthCard(snapshot: DashboardSnapshot) {
+    InfoCard(title = stringResource(R.string.router_info)) {
+        Spacer(Modifier.height(8.dp))
+        FieldRow(stringResource(R.string.dashboard_cpu), Formatters.percent(snapshot.cpuPercent))
+        FieldRow(stringResource(R.string.dashboard_ram), Formatters.percent(snapshot.memPercent))
+        FieldRow(
+            label = stringResource(R.string.dashboard_temperature),
+            value = stringResource(R.string.dashboard_temperature_unsupported),
+        )
     }
 }
 
 @Composable
-fun StatItem(label: String, value: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(100.dp)) {
-        Icon(icon, null, tint = YellowHighlight, modifier = Modifier.size(24.dp))
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(value, style = MaterialTheme.typography.titleMedium, color = TextPrimary, maxLines = 1)
-        Text(label, style = MaterialTheme.typography.labelMedium, color = TextSecondary)
-    }
-}
-
-@Composable
-fun DeviceItemCard(device: ConnectedDevice) {
-    Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = SurfaceCard)) {
-        Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.Devices, null, tint = Wifi5GColor, modifier = Modifier.size(32.dp))
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(device.name ?: "Unknown Device", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-                Text(device.mac, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
-                Text(device.ip, style = MaterialTheme.typography.labelMedium, color = TextTertiary)
-            }
-            Surface(shape = MaterialTheme.shapes.small, color = if (device.isOnline) SuccessGreen else ErrorRed) {
-                Text(if (device.isOnline) "Online" else "Offline", modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium, color = DarkTealDark)
-            }
-        }
+private fun FieldRow(label: String, value: String?) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(text = label, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+        Text(
+            text = value ?: stringResource(R.string.unavailable),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(start = 12.dp),
+        )
     }
 }

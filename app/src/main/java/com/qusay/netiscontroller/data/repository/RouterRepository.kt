@@ -1,234 +1,172 @@
 package com.qusay.netiscontroller.data.repository
 
-import com.qusay.netiscontroller.data.api.*
-import com.qusay.netiscontroller.data.security.SecurityManager
+import com.qusay.netiscontroller.data.router.ApiFailure
+import com.qusay.netiscontroller.data.router.ApiResult
+import com.qusay.netiscontroller.data.router.DiscoveredRouter
+import com.qusay.netiscontroller.data.router.RouterApi
+import com.qusay.netiscontroller.data.router.RouterIdentity
+import com.qusay.netiscontroller.data.router.SessionManager
+import com.qusay.netiscontroller.di.ApplicationScope
+import com.qusay.netiscontroller.domain.model.ConnectionStatus
+import com.qusay.netiscontroller.domain.model.DashboardSnapshot
+import com.qusay.netiscontroller.domain.model.RefreshResult
+import com.qusay.netiscontroller.domain.model.RouterRepositoryState
+import com.qusay.netiscontroller.domain.model.SnapshotKey
+import com.qusay.netiscontroller.domain.net.PollingPolicy
+import com.qusay.netiscontroller.util.Clock
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/**
- * Router Repository - Central data access layer
- * Implements the Verification Workflow:
- * 1. Execute command
- * 2. Read router state again
- * 3. Compare actual result with requested change
- * 4. Return success/failure with proof
- */
 @Singleton
 class RouterRepository @Inject constructor(
-    private val api: NetisApiService,
-    private val securityManager: SecurityManager
+    private val session: SessionManager,
+    private val api: RouterApi,
+    private val snapshotStore: RouterSnapshotStore,
+    private val clock: Clock,
+    @ApplicationScope private val scope: CoroutineScope,
 ) {
-    private var sessionCookie: String? = null
+    private val _state = MutableStateFlow(RouterRepositoryState())
+    val state: StateFlow<RouterRepositoryState> = _state.asStateFlow()
 
-    // ===== Authentication =====
-    suspend fun login(username: String, password: String, routerIp: String): Result<LoginResponse> {
-        return try {
-            securityManager.saveRouterIp(routerIp)
-            val response = api.login(LoginRequest(username = username, password = password))
-            if (response.isSuccessful && response.body()?.code == 0) {
-                val body = response.body()!!
-                body.token?.let { token ->
-                    sessionCookie = "admin_id=$token"
-                    securityManager.saveSession(sessionCookie!!)
-                }
-                securityManager.saveCredentials(username, password)
-                Result.success(body)
-            } else {
-                Result.failure(Exception(response.body()?.message ?: "Login failed"))
-            }
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
-    }
+    private val refreshMutex = Mutex()
+    private var started = false
+    private var lastInfoAttemptAt: Long? = null
 
-    suspend fun restoreSession(): Boolean {
-        sessionCookie = securityManager.getSession()
-        return sessionCookie != null
-    }
-
-    suspend fun logout(): Result<Unit> {
-        return try {
-            val cookie = sessionCookie ?: return Result.failure(Exception("No session"))
-            api.logout(cookie, mapOf("method" to "logout"))
-            securityManager.clearSession()
-            sessionCookie = null
-            Result.success(Unit)
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
-    }
-
-    private fun requireSession(): String {
-        return sessionCookie ?: throw IllegalStateException("Not authenticated")
-    }
-
-    // ===== Router Info =====
-    suspend fun getRouterInfo(): Result<RouterInfoResponse> {
-        return try {
-            val response = api.getRouterInfo(requireSession(), RouterInfoRequest())
-            if (response.isSuccessful && response.body()?.code == 0) {
-                Result.success(response.body()!!)
-            } else {
-                Result.failure(Exception("Failed to get router info"))
-            }
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
-    }
-
-    // ===== Connected Devices =====
-    suspend fun getConnectedDevices(): Result<List<ConnectedDevice>> {
-        return try {
-            val response = api.getConnectedDevices(requireSession(), GetDevicesRequest())
-            if (response.isSuccessful && response.body()?.code == 0) {
-                val devices = response.body()?.clients ?: emptyList()
-                // Filter out WAN interfaces and merge duplicates by MAC
-                val filtered = devices.filter { it.mac.isNotBlank() && it.ip != "0.0.0.0" }
-                val merged = filtered.groupBy { it.mac.uppercase() }
-                    .map { (_, group) ->
-                        group.maxByOrNull { if (it.isOnline) 1 else 0 } ?: group.first()
+    init {
+        scope.launch {
+            snapshotStore.observe(SnapshotKey.DASHBOARD, DashboardSnapshot::class.java).collect { cached ->
+                if (cached != null) {
+                    _state.update { current ->
+                        current.copy(
+                            dashboard = cached.value,
+                            dashboardUpdatedAt = cached.updatedAt,
+                        )
                     }
-                Result.success(merged)
-            } else {
-                Result.failure(Exception("Failed to get devices"))
-            }
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
-    }
-
-    // ===== Device Blocking with Verification =====
-    suspend fun blockDevice(macAddress: String): Result<Boolean> {
-        return try {
-            val cookie = requireSession()
-            // 1. Execute block command
-            val response = api.setMacFilter(
-                cookie,
-                MacFilterRequest(method = "add_mac_filter", mac = macAddress, action = "block")
-            )
-            if (response.isSuccessful && response.body()?.code == 0) {
-                // 2. Verify by reading the filter list
-                val verifyResponse = api.getMacFilterList(cookie, GetMacFilterRequest())
-                val isActuallyBlocked = verifyResponse.body()?.list?.any {
-                    it.mac.equals(macAddress, ignoreCase = true) && it.action == "block"
-                } ?: false
-
-                if (isActuallyBlocked) Result.success(true)
-                else Result.failure(Exception("Verification failed: Router did not confirm block"))
-            } else {
-                Result.failure(Exception("Block command failed: ${response.body()?.message}"))
-            }
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
-    }
-
-    suspend fun unblockDevice(macAddress: String): Result<Boolean> {
-        return try {
-            val cookie = requireSession()
-            val response = api.setMacFilter(
-                cookie,
-                MacFilterRequest(method = "remove_mac_filter", mac = macAddress, action = "allow")
-            )
-            if (response.isSuccessful && response.body()?.code == 0) {
-                // Verify
-                val verifyResponse = api.getMacFilterList(cookie, GetMacFilterRequest())
-                val isStillBlocked = verifyResponse.body()?.list?.any {
-                    it.mac.equals(macAddress, ignoreCase = true) && it.action == "block"
-                } ?: false
-
-                if (!isStillBlocked) Result.success(true)
-                else Result.failure(Exception("Verification failed: Device still blocked"))
-            } else {
-                Result.failure(Exception("Unblock failed: ${response.body()?.message}"))
-            }
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
-    }
-
-    suspend fun getBlockedDevices(): Result<List<MacFilterEntry>> {
-        return try {
-            val response = api.getMacFilterList(requireSession(), GetMacFilterRequest())
-            if (response.isSuccessful && response.body()?.code == 0) {
-                val blocked = response.body()?.list?.filter { it.action == "block" } ?: emptyList()
-                Result.success(blocked)
-            } else {
-                Result.failure(Exception("Failed to get blocked list"))
-            }
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
-    }
-
-    // ===== Wi-Fi Settings =====
-    suspend fun getWifiSettings(): Result<List<WifiSettings>> {
-        return try {
-            val response = api.getWifiSettings(requireSession(), GetWifiRequest())
-            if (response.isSuccessful && response.body()?.code == 0) {
-                Result.success(response.body()?.wifiList ?: emptyList())
-            } else {
-                Result.failure(Exception("Failed to get Wi-Fi settings"))
-            }
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
-    }
-
-    suspend fun setWifiSettings(settings: WifiSettings): Result<Boolean> {
-        return try {
-            val cookie = requireSession()
-            val response = api.setWifiSettings(
-                cookie,
-                SetWifiRequest(
-                    band = settings.band ?: "2.4G",
-                    ssid = settings.ssid,
-                    password = settings.password,
-                    security = settings.security,
-                    channel = settings.channel,
-                    hidden = settings.hidden
-                )
-            )
-            if (response.isSuccessful && response.body()?.code == 0) {
-                // Verify by reading settings again
-                val verifyResponse = api.getWifiSettings(cookie, GetWifiRequest())
-                val updated = verifyResponse.body()?.wifiList?.find {
-                    it.band == settings.band
                 }
-                if (updated?.ssid == settings.ssid) Result.success(true)
-                else Result.failure(Exception("Verification failed: SSID not updated"))
-            } else {
-                Result.failure(Exception("Failed to update Wi-Fi: ${response.body()?.message}"))
             }
-        } catch (e: Exception) {
-            Result.failure(e)
         }
     }
 
-    // ===== WAN Info =====
-    suspend fun getWanInfo(): Result<WanInfoResponse> {
-        return try {
-            val response = api.getWanInfo(requireSession(), WanInfoRequest())
-            if (response.isSuccessful && response.body()?.code == 0) {
-                Result.success(response.body()!!)
-            } else {
-                Result.failure(Exception("Failed to get WAN info"))
-            }
-        } catch (e: Exception) {
-            Result.failure(e)
+    /** Idempotent: loads the cache, runs discovery/bootstrap, then refreshes when logged in. */
+    suspend fun start() {
+        if (started) return
+        started = true
+        val boot = session.bootstrap()
+        if (boot is ApiResult.Failure) return
+        if (session.authState.value is com.qusay.netiscontroller.data.router.AuthState.LoggedIn) {
+            refreshCore()
         }
     }
 
-    // ===== Router Reboot =====
-    suspend fun rebootRouter(): Result<Boolean> {
-        return try {
-            val response = api.rebootRouter(
-                requireSession(),
-                mapOf("method" to "reboot")
+    suspend fun refreshCore(now: Long = clock.now()): RefreshResult {
+        if (!refreshMutex.tryLock()) return RefreshResult.Busy
+        try {
+            _state.update { it.copy(isRefreshing = true) }
+            val stateResult = session.authorized { api.readRouterState() }
+            if (stateResult is ApiResult.Failure) {
+                val failure = stateResult.failure
+                val connection = if (
+                    failure == ApiFailure.SessionExpired || failure == ApiFailure.NotAuthenticated
+                ) {
+                    ConnectionStatus.SESSION_EXPIRED
+                } else {
+                    ConnectionStatus.OFFLINE
+                }
+                _state.update {
+                    it.copy(
+                        isRefreshing = false,
+                        connection = connection,
+                        consecutiveFailures = it.consecutiveFailures + 1,
+                        lastError = failure,
+                    )
+                }
+                return RefreshResult.Failed(failure)
+            }
+
+            val routerState = (stateResult as ApiResult.Success).value
+            val identity = routerState.identity
+            val cached = _state.value.dashboard
+
+            var dashboard = DashboardSnapshot(
+                model = identity.model,
+                version = identity.version,
+                vendor = identity.vender,
+                deviceName = identity.deviceName,
+                uptimeSeconds = routerState.uptimeSeconds,
+                connected = routerState.connected,
+                wanIp = routerState.stWanIpAddr,
+                wanGateway = routerState.stWanDefGw,
+                wanMac = routerState.stWanMacAddr,
+                dns1 = routerState.stDns1,
+                dns2 = routerState.stDns2,
+                connSpeedBytesPerSec = routerState.connSpeedBytesPerSec,
+                cpuPercent = cached?.cpuPercent,
+                memPercent = cached?.memPercent,
+                lanIp = cached?.lanIp,
+                lanSubnetMask = cached?.lanSubnetMask,
             )
-            Result.success(response.isSuccessful && response.body()?.code == 0)
-        } catch (e: Exception) {
-            Result.failure(e)
+
+            val hasCpuMem = cached?.cpuPercent != null && cached?.memPercent != null
+            val lastAttempt = lastInfoAttemptAt
+            val shouldReadInfo = !hasCpuMem || lastAttempt == null || (now - lastAttempt) >= PollingPolicy.INFO_MS
+            if (shouldReadInfo) {
+                lastInfoAttemptAt = now
+                val infoResult = session.authorized { api.readRouterInfo() }
+                if (infoResult is ApiResult.Success) {
+                    val info = infoResult.value
+                    dashboard = dashboard.copy(
+                        cpuPercent = info.cpuPercent ?: cached?.cpuPercent,
+                        memPercent = info.memPercent ?: cached?.memPercent,
+                        lanIp = info.lanIp ?: cached?.lanIp,
+                        lanSubnetMask = info.lanSubnetMask ?: cached?.lanSubnetMask,
+                        deviceName = dashboard.deviceName ?: info.deviceName,
+                        wanIp = dashboard.wanIp ?: info.wanIp,
+                        wanGateway = dashboard.wanGateway ?: info.wanGateway,
+                        dns1 = dashboard.dns1 ?: info.dns1,
+                        dns2 = dashboard.dns2 ?: info.dns2,
+                        connSpeedBytesPerSec = dashboard.connSpeedBytesPerSec ?: info.connSpeedBytesPerSec,
+                        connected = dashboard.connected ?: info.connected,
+                        uptimeSeconds = dashboard.uptimeSeconds ?: info.uptimeSeconds,
+                    )
+                }
+            }
+
+            snapshotStore.put(SnapshotKey.DASHBOARD, dashboard, now)
+            _state.update {
+                it.copy(
+                    connection = ConnectionStatus.CONNECTED,
+                    dashboard = dashboard,
+                    dashboardUpdatedAt = now,
+                    isRefreshing = false,
+                    consecutiveFailures = 0,
+                    lastError = null,
+                )
+            }
+            return RefreshResult.Updated(now, routerState)
+        } finally {
+            refreshMutex.unlock()
         }
+    }
+
+    suspend fun login(password: String, remember: Boolean): ApiResult<RouterIdentity> {
+        val result = session.login(password, remember)
+        if (result is ApiResult.Success) {
+            refreshCore()
+        }
+        return result
+    }
+
+    suspend fun connect(manualHost: String?): ApiResult<DiscoveredRouter> = session.connect(manualHost)
+
+    suspend fun logout(clearSavedPassword: Boolean) {
+        session.logout(clearSavedPassword)
+        _state.update { it.copy(connection = ConnectionStatus.AUTH_REQUIRED) }
     }
 }

@@ -94,40 +94,7 @@ class SecurityManager @Inject constructor(
 
     fun clearAll() {
         prefs.edit().clear().apply()
-        legacySession = null
-        legacyRouterIp = null
     }
-
-    // ===== Legacy in-memory compatibility for the old virtual layer (removed in task 1.7) =====
-    private var legacySession: String? = null
-    private var legacyRouterIp: String? = null
-
-    @Deprecated("Legacy virtual layer only")
-    fun saveCredentials(username: String, password: String) = Unit
-
-    @Deprecated("Legacy virtual layer only")
-    fun getCredentials(): Pair<String?, String?> = null to null
-
-    @Deprecated("Legacy virtual layer only")
-    fun saveSession(sessionCookie: String) {
-        legacySession = sessionCookie
-    }
-
-    @Deprecated("Legacy virtual layer only")
-    fun getSession(): String? = legacySession
-
-    @Deprecated("Legacy virtual layer only")
-    fun clearSession() {
-        legacySession = null
-    }
-
-    @Deprecated("Legacy virtual layer only")
-    fun saveRouterIp(ip: String) {
-        legacyRouterIp = ip
-    }
-
-    @Deprecated("Legacy virtual layer only")
-    fun getRouterIp(): String? = legacyRouterIp
 
     companion object {
         private const val KEYSTORE_PROVIDER = "AndroidKeyStore"

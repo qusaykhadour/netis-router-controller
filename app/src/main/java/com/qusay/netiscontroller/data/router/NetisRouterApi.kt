@@ -3,12 +3,15 @@ package com.qusay.netiscontroller.data.router
 import com.google.gson.JsonArray
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /**
  * Real router API: builds requests only from paths and apps verified in docs/router-api.md.
  * Every failure mode is explicit; HTTP 200 with HTML or unparsable JSON is never success.
  */
-class NetisRouterApi(
+@Singleton
+class NetisRouterApi @Inject constructor(
     private val client: NetisCgiClient,
 ) : RouterApi {
 

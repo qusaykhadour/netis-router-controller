@@ -1,0 +1,141 @@
+package com.qusay.netiscontroller.ui
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.qusay.netiscontroller.data.prefs.RouterPreferences
+import com.qusay.netiscontroller.data.router.ApiFailure
+import com.qusay.netiscontroller.data.router.ApiResult
+import com.qusay.netiscontroller.data.router.AuthState
+import com.qusay.netiscontroller.data.router.SessionManager
+import com.qusay.netiscontroller.data.router.StaticHostPolicy
+import com.qusay.netiscontroller.data.repository.RouterRepository
+import com.qusay.netiscontroller.domain.model.RefreshResult
+import com.qusay.netiscontroller.domain.model.RouterRepositoryState
+import com.qusay.netiscontroller.ui.screens.LoginFailure
+import com.qusay.netiscontroller.utils.NetworkUtils
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+data class AppUiState(
+    val auth: AuthState = AuthState.LoggedOut,
+    val repository: RouterRepositoryState = RouterRepositoryState(),
+    val isLoggingIn: Boolean = false,
+    val loginFailure: LoginFailure? = null,
+    val detectedHost: String? = null,
+    val rememberPassword: Boolean = true,
+)
+
+@HiltViewModel
+class AppViewModel @Inject constructor(
+    private val repo: RouterRepository,
+    private val session: SessionManager,
+    private val prefs: RouterPreferences,
+    private val networkUtils: NetworkUtils,
+) : ViewModel() {
+
+    private val isLoggingIn = MutableStateFlow(false)
+    private val loginFailure = MutableStateFlow<LoginFailure?>(null)
+    private val detectedHost = MutableStateFlow<String?>(null)
+
+    val uiState: StateFlow<AppUiState> = combine(
+        combine(session.authState, repo.state) { auth, repository -> auth to repository },
+        combine(prefs.settings, isLoggingIn, loginFailure, detectedHost) { settings, loggingIn, failure, host ->
+            LocalState(loggingIn, failure, host, settings.rememberPassword)
+        },
+    ) { (auth, repository), local ->
+        val host = hostFromAuth(auth) ?: local.detectedHost
+        AppUiState(
+            auth = auth,
+            repository = repository,
+            isLoggingIn = local.isLoggingIn,
+            loginFailure = local.loginFailure,
+            detectedHost = host,
+            rememberPassword = local.rememberPassword,
+        )
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, AppUiState())
+
+    private data class LocalState(
+        val isLoggingIn: Boolean,
+        val loginFailure: LoginFailure?,
+        val detectedHost: String?,
+        val rememberPassword: Boolean,
+    )
+
+    init {
+        viewModelScope.launch { repo.start() }
+        viewModelScope.launch {
+            networkUtils.observeNetworkChanges().collect {
+                if (session.authState.value is AuthState.LoggedIn) refreshNow()
+            }
+        }
+    }
+
+    fun login(password: String, remember: Boolean = true) {
+        viewModelScope.launch {
+            isLoggingIn.value = true
+            loginFailure.value = null
+            val result = repo.login(password, remember)
+            if (result is ApiResult.Failure) {
+                loginFailure.value = if (session.authState.value is AuthState.NeedsInitialPassword) {
+                    LoginFailure.INITIAL_PASSWORD_REQUIRED
+                } else {
+                    mapFailure(result.failure)
+                }
+            }
+            isLoggingIn.value = false
+        }
+    }
+
+    fun connectToHost(host: String) {
+        val normalized = StaticHostPolicy.normalizeHost(host)
+        if (normalized == null || !StaticHostPolicy.isAllowedHost(normalized)) {
+            loginFailure.value = LoginFailure.INVALID_HOST
+            return
+        }
+        viewModelScope.launch {
+            loginFailure.value = null
+            when (val result = repo.connect(normalized)) {
+                is ApiResult.Success -> detectedHost.value = result.value.candidate.host
+                is ApiResult.Failure -> loginFailure.value = mapFailure(result.failure)
+            }
+        }
+    }
+
+    fun retry() {
+        refreshNow()
+    }
+
+    suspend fun pollOnce(): RefreshResult = repo.refreshCore()
+
+    fun refreshNow() {
+        viewModelScope.launch { repo.refreshCore() }
+    }
+
+    fun logout(clearSavedPassword: Boolean) {
+        viewModelScope.launch {
+            repo.logout(clearSavedPassword)
+            loginFailure.value = null
+        }
+    }
+
+    private fun mapFailure(failure: ApiFailure): LoginFailure = when (failure) {
+        ApiFailure.LoginRejected -> LoginFailure.WRONG_CREDENTIALS
+        ApiFailure.RejectedHost -> LoginFailure.INVALID_HOST
+        ApiFailure.InvalidResponse -> LoginFailure.UNSUPPORTED_ROUTER
+        ApiFailure.SessionExpired, ApiFailure.NotAuthenticated -> LoginFailure.UNKNOWN
+        is ApiFailure.Network, is ApiFailure.Http -> LoginFailure.NETWORK
+    }
+
+    private fun hostFromAuth(auth: AuthState): String? = when (auth) {
+        is AuthState.LoggedIn -> auth.host
+        is AuthState.NeedsInitialPassword -> auth.host
+        is AuthState.SessionExpired -> auth.host
+        else -> null
+    }
+}
