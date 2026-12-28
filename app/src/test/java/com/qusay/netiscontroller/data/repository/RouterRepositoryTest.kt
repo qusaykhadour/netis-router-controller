@@ -138,7 +138,10 @@ class RouterRepositoryTest {
         gson = Gson()
         store = RouterSnapshotStore(dao, gson)
         scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
-        repository = RouterRepository(session, api, store, Clock { now }, scope)
+        val deviceRepository = DeviceRepository(
+            FakeDeviceDao(), FakeDeviceObservationDao(), store, Clock { now }, FakeDeviceEventNotifier(), scope,
+        )
+        repository = RouterRepository(session, api, store, deviceRepository, Clock { now }, scope)
     }
 
     @After

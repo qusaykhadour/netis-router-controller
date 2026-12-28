@@ -19,6 +19,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.qusay.netiscontroller.R
+import com.qusay.netiscontroller.domain.devices.DeviceStatus
+import com.qusay.netiscontroller.domain.devices.KnownDeviceView
 import com.qusay.netiscontroller.domain.model.ConnectionStatus
 import com.qusay.netiscontroller.domain.model.DashboardSnapshot
 import com.qusay.netiscontroller.domain.model.RouterRepositoryState
@@ -36,6 +38,7 @@ fun DashboardSection(
     state: RouterRepositoryState,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
+    devices: List<KnownDeviceView> = emptyList(),
 ) {
     Column(
         modifier = modifier.fillMaxWidth().padding(16.dp),
@@ -72,7 +75,31 @@ fun DashboardSection(
             RouterCard(snapshot)
             NetworkCard(snapshot)
             HealthCard(snapshot)
+            DeviceCountsCard(state, devices)
         }
+    }
+}
+
+@Composable
+private fun DeviceCountsCard(state: RouterRepositoryState, devices: List<KnownDeviceView>) {
+    InfoCard(title = stringResource(R.string.devices)) {
+        Spacer(Modifier.height(8.dp))
+        FieldRow(
+            label = stringResource(R.string.online),
+            value = devices.count { it.status == DeviceStatus.ONLINE }.toString(),
+        )
+        FieldRow(
+            label = stringResource(R.string.offline),
+            value = devices.count { it.status == DeviceStatus.OFFLINE }.toString(),
+        )
+        FieldRow(
+            label = stringResource(R.string.stale_device),
+            value = devices.count { it.status == DeviceStatus.STALE }.toString(),
+        )
+        FieldRow(
+            label = stringResource(R.string.deny_rules),
+            value = state.filter?.list?.count { it.rule == 0 }?.toString(),
+        )
     }
 }
 

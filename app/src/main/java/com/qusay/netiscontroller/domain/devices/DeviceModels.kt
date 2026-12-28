@@ -2,6 +2,11 @@ package com.qusay.netiscontroller.domain.devices
 
 enum class DeviceConnection { WIFI, ETHERNET_OR_OTHER }
 
+/** Local-only device labels chosen by the user; never sent to the router. */
+enum class DeviceCategory { PHONE, COMPUTER, TV, IOT, CONSOLE, OTHER }
+
+enum class DeviceIcon { PHONE, LAPTOP, TV, IOT, GAME, UNKNOWN }
+
 data class WifiClient(
     val mac: String,
     val host: String?,
@@ -33,7 +38,7 @@ data class MergedClient(
 
 data class KnownDeviceView(
     val mac: String,
-    val displayName: String,
+    val displayName: String?,
     val routerHostname: String?,
     val customName: String?,
     val category: String?,

@@ -8,12 +8,15 @@ import com.qusay.netiscontroller.data.router.QosData
 import com.qusay.netiscontroller.data.router.RouterApi
 import com.qusay.netiscontroller.data.router.RouterIdentity
 import com.qusay.netiscontroller.data.router.RouterInfo
+import com.qusay.netiscontroller.data.router.RouterState
 import com.qusay.netiscontroller.data.router.SessionManager
 import com.qusay.netiscontroller.data.router.SysLogData
 import com.qusay.netiscontroller.data.router.TimeData
 import com.qusay.netiscontroller.data.router.WanLanData
 import com.qusay.netiscontroller.data.router.WlanData
 import com.qusay.netiscontroller.di.ApplicationScope
+import com.qusay.netiscontroller.domain.devices.DeviceMerger
+import com.qusay.netiscontroller.domain.devices.RouterOwned
 import com.qusay.netiscontroller.domain.model.ConnectionStatus
 import com.qusay.netiscontroller.domain.model.DashboardSnapshot
 import com.qusay.netiscontroller.domain.model.RefreshResult
@@ -36,6 +39,7 @@ class RouterRepository @Inject constructor(
     private val session: SessionManager,
     private val api: RouterApi,
     private val snapshotStore: RouterSnapshotStore,
+    private val deviceRepository: DeviceRepository,
     private val clock: Clock,
     @ApplicationScope private val scope: CoroutineScope,
 ) {
@@ -237,6 +241,7 @@ class RouterRepository @Inject constructor(
                 }
             }
 
+            syncDevices(routerState, now)
             snapshotStore.put(SnapshotKey.DASHBOARD, dashboard, now)
             _state.update {
                 it.copy(
@@ -253,6 +258,30 @@ class RouterRepository @Inject constructor(
         } finally {
             refreshMutex.unlock()
         }
+    }
+
+    /** Merges ARP + Wi-Fi clients from the latest known reads, excludes the router itself and syncs locally. */
+    private suspend fun syncDevices(routerState: RouterState, now: Long) {
+        val current = _state.value
+        val wlan = current.wlan
+        val wanLan = current.wanLan
+        val owned = RouterOwned(
+            macs = (
+                listOfNotNull(routerState.stWanMacAddr, wanLan?.wanMac, wanLan?.nic0Addr, wanLan?.nic1Addr)
+                    .mapNotNull { DeviceMerger.normalizeMac(it) } +
+                    wlan?.slots.orEmpty().mapNotNull { slot -> slot.wlanMacAddr?.let { DeviceMerger.normalizeMac(it) } }
+                ).toSet(),
+            ips = listOfNotNull(wanLan?.lanIpAddr, routerState.stWanDefGw, routerState.stWanIpAddr)
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .toSet(),
+        )
+        val merged = DeviceMerger.merge(
+            arp = routerState.arpList,
+            wifi = wlan?.radio?.clients.orEmpty(),
+            owned = owned,
+        )
+        deviceRepository.sync(merged, now)
     }
 
     /** On-demand QoS read (used when opening QoS and after Phase 3 operations). Stores snapshot QOS. */

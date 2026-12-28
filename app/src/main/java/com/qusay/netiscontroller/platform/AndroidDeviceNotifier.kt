@@ -36,7 +36,8 @@ class AndroidDeviceNotifier @Inject constructor(
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         if (manager.getNotificationChannel(NetisApplication.CHANNEL_NEW_DEVICES) == null) return
 
-        val names = devices.joinToString(", ") { it.displayName }
+        val unnamed = context.getString(R.string.device_unnamed)
+        val names = devices.joinToString(", ") { it.displayName ?: unnamed }
         val text = context.getString(R.string.notification_new_devices_text, names)
         val notification = NotificationCompat.Builder(context, NetisApplication.CHANNEL_NEW_DEVICES)
             .setSmallIcon(R.drawable.ic_stat_new_device)

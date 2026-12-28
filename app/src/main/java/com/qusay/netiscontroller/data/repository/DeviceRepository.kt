@@ -43,7 +43,7 @@ class DeviceRepository @Inject constructor(
     ) { entities, cached ->
         entities
             .map { toView(it, cached?.updatedAt, clock.now()) }
-            .sortedWith(compareBy({ it.displayName.lowercase() }, { it.mac }))
+            .sortedWith(compareBy({ it.displayName?.lowercase() ?: "\uFFFF" }, { it.mac }))
     }.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     fun observeDevice(mac: String): Flow<KnownDeviceView?> = combine(
@@ -133,7 +133,7 @@ class DeviceRepository @Inject constructor(
         }
         return KnownDeviceView(
             mac = entity.mac,
-            displayName = entity.customName ?: entity.lastHostname ?: UNNAMED_DISPLAY,
+            displayName = entity.customName ?: entity.lastHostname,
             routerHostname = entity.lastHostname,
             customName = entity.customName,
             category = entity.category,
@@ -155,6 +155,5 @@ class DeviceRepository @Inject constructor(
     companion object {
         const val OBSERVATION_INTERVAL_MS = 300_000L
         const val OBSERVATION_RETENTION_MS = 7L * 24 * 60 * 60 * 1000
-        const val UNNAMED_DISPLAY = "device_unnamed"
     }
 }

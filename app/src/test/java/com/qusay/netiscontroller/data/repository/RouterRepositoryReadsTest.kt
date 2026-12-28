@@ -45,6 +45,7 @@ class RouterRepositoryReadsTest {
     private lateinit var store: RouterSnapshotStore
     private lateinit var api: NetisRouterApi
     private lateinit var scope: CoroutineScope
+    private lateinit var deviceRepository: DeviceRepository
 
     @Before
     fun setUp() {
@@ -60,6 +61,9 @@ class RouterRepositoryReadsTest {
         gson = Gson()
         store = RouterSnapshotStore(dao, gson)
         scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
+        deviceRepository = DeviceRepository(
+            FakeDeviceDao(), FakeDeviceObservationDao(), store, Clock { 0L }, FakeDeviceEventNotifier(), scope,
+        )
     }
 
     @After
@@ -69,7 +73,7 @@ class RouterRepositoryReadsTest {
     }
 
     private fun newRepository(clockNow: () -> Long = { 0L }): RouterRepository =
-        RouterRepository(session, api, store, Clock { clockNow() }, scope)
+        RouterRepository(session, api, store, deviceRepository, Clock { clockNow() }, scope)
 
     private fun fixture(name: String): String =
         javaClass.classLoader!!.getResourceAsStream("fixtures/$name.json")!!

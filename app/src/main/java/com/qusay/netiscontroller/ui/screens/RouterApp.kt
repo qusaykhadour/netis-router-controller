@@ -1,11 +1,8 @@
 package com.qusay.netiscontroller.ui.screens
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.Settings
@@ -20,7 +17,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.compose.ui.platform.LocalLifecycleOwner
@@ -32,15 +28,21 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.qusay.netiscontroller.R
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
 import com.qusay.netiscontroller.data.router.AuthState
+import com.qusay.netiscontroller.domain.devices.KnownDeviceView
 import com.qusay.netiscontroller.domain.model.RefreshResult
 import com.qusay.netiscontroller.domain.model.RouterRepositoryState
 import com.qusay.netiscontroller.domain.net.PollingPolicy
 import com.qusay.netiscontroller.ui.AppUiState
 import com.qusay.netiscontroller.ui.AppViewModel
-import com.qusay.netiscontroller.ui.components.PlaceholderText
+import com.qusay.netiscontroller.ui.components.NotificationPermissionEffect
 import com.qusay.netiscontroller.ui.components.StatusBanner
 import com.qusay.netiscontroller.ui.navigation.AppRoutes
+import com.qusay.netiscontroller.ui.screens.devices.DeviceDetailScreen
+import com.qusay.netiscontroller.ui.screens.devices.DevicesTabContent
+import com.qusay.netiscontroller.ui.screens.devices.DevicesTabViewModel
 import com.qusay.netiscontroller.ui.screens.settings.NetworkScreen
 import com.qusay.netiscontroller.ui.screens.settings.RouterInfoScreen
 import com.qusay.netiscontroller.ui.screens.settings.SettingsScreen
@@ -53,6 +55,8 @@ fun RouterApp(viewModel: AppViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
     val loggedIn = uiState.auth is AuthState.LoggedIn
+    val devicesViewModel: DevicesTabViewModel = hiltViewModel()
+    val devices by devicesViewModel.devices.collectAsStateWithLifecycle()
 
     LaunchedEffect(loggedIn) {
         if (!loggedIn) return@LaunchedEffect
@@ -76,6 +80,7 @@ fun RouterApp(viewModel: AppViewModel = hiltViewModel()) {
         onRetry = viewModel::retry,
         onLogout = viewModel::logout,
         onPoll = viewModel::pollOnce,
+        devices = if (loggedIn) devices else emptyList(),
     )
 }
 
@@ -87,10 +92,12 @@ fun RouterAppContent(
     onRetry: () -> Unit,
     onLogout: (Boolean) -> Unit,
     onPoll: suspend () -> RefreshResult,
+    devices: List<KnownDeviceView> = emptyList(),
 ) {
     if (uiState.auth is AuthState.LoggedIn) {
         LoggedInScaffold(
             repository = uiState.repository,
+            devices = devices,
             onRetry = onRetry,
             onLogout = onLogout,
         )
@@ -111,16 +118,19 @@ fun RouterAppContent(
 @Composable
 private fun LoggedInScaffold(
     repository: RouterRepositoryState,
+    devices: List<KnownDeviceView>,
     onRetry: () -> Unit,
     onLogout: (Boolean) -> Unit,
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: AppRoutes.DEVICES
+    NotificationPermissionEffect(enabled = true)
 
     Scaffold(
         bottomBar = {
-            NavigationBar {
+            if (currentRoute != AppRoutes.DEVICE_DETAIL) {
+                NavigationBar {
                 NavigationBarItem(
                     selected = currentRoute == AppRoutes.DEVICES,
                     onClick = {
@@ -157,6 +167,7 @@ private fun LoggedInScaffold(
                     icon = { Icon(Icons.Default.Settings, contentDescription = null) },
                     label = { Text(stringResource(R.string.settings)) },
                 )
+                }
             }
         },
     ) { paddingValues ->
@@ -174,14 +185,18 @@ private fun LoggedInScaffold(
                 modifier = Modifier.weight(1f),
             ) {
                 composable(AppRoutes.DEVICES) {
-                    Column(
-                        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-                    ) {
-                        DashboardSection(state = repository, onRefresh = onRetry)
-                        Box(modifier = Modifier.padding(vertical = 8.dp)) {
-                            PlaceholderText(text = stringResource(R.string.devices_placeholder))
-                        }
-                    }
+                    DevicesTabContent(
+                        devices = devices,
+                        routerState = repository,
+                        onOpenDevice = { mac -> navController.navigate(AppRoutes.deviceDetail(mac)) },
+                        onRefresh = onRetry,
+                    )
+                }
+                composable(
+                    route = AppRoutes.DEVICE_DETAIL,
+                    arguments = listOf(navArgument("mac") { type = NavType.StringType }),
+                ) {
+                    DeviceDetailScreen(onBack = { navController.popBackStack() })
                 }
                 composable(AppRoutes.USAGE) {
                     UsageScreen()

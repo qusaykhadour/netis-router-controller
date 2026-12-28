@@ -256,7 +256,7 @@ class DeviceRepositoryTest {
         assertNull(c.icon)
         val cView = repository.devices.value.first { it.mac == deviceC.mac }
         assertNull(cView.routerHostname)
-        assertEquals("device_unnamed", cView.displayName)
+        assertNull(cView.displayName)
 
         repository.updateMetadata(deviceC.mac, "Living Room TV", "TV", "TV")
         assertEquals("Living Room TV", repository.devices.value.first { it.mac == deviceC.mac }.displayName)
