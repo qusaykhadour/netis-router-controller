@@ -126,10 +126,10 @@ class AppViewModel @Inject constructor(
         refreshNow()
     }
 
-    suspend fun pollOnce(): RefreshResult = repo.refreshCore()
+    suspend fun pollOnce(): RefreshResult = repo.refreshTick()
 
     fun refreshNow() {
-        viewModelScope.launch { repo.refreshCore() }
+        viewModelScope.launch { repo.refreshTick(force = true) }
     }
 
     fun logout(clearSavedPassword: Boolean) {

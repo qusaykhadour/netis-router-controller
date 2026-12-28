@@ -4,4 +4,7 @@ object AppRoutes {
     const val DEVICES = "devices"
     const val USAGE = "usage"
     const val SETTINGS = "settings"
+    const val ROUTER_INFO = "settings/router-info"
+    const val WIFI = "settings/wifi"
+    const val NETWORK = "settings/network"
 }

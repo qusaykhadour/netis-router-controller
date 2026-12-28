@@ -117,23 +117,17 @@ class RouterRepositoryTest {
             override suspend fun readRouterInfo(): ApiResult<RouterInfo> =
                 if (failNetwork) ApiResult.Failure(ApiFailure.Network()) else delegate.readRouterInfo()
 
-            override suspend fun readWlan(): ApiResult<WlanData> =
-                if (failNetwork) ApiResult.Failure(ApiFailure.Network()) else delegate.readWlan()
+            override suspend fun readWlan(): ApiResult<WlanData> = ApiResult.Failure(ApiFailure.Network())
 
-            override suspend fun readWanLan(): ApiResult<WanLanData> =
-                if (failNetwork) ApiResult.Failure(ApiFailure.Network()) else delegate.readWanLan()
+            override suspend fun readWanLan(): ApiResult<WanLanData> = ApiResult.Failure(ApiFailure.Network())
 
-            override suspend fun readTime(): ApiResult<TimeData> =
-                if (failNetwork) ApiResult.Failure(ApiFailure.Network()) else delegate.readTime()
+            override suspend fun readTime(): ApiResult<TimeData> = ApiResult.Failure(ApiFailure.Network())
 
-            override suspend fun readFilter(): ApiResult<FilterData> =
-                if (failNetwork) ApiResult.Failure(ApiFailure.Network()) else delegate.readFilter()
+            override suspend fun readFilter(): ApiResult<FilterData> = ApiResult.Failure(ApiFailure.Network())
 
-            override suspend fun readQos(): ApiResult<QosData> =
-                if (failNetwork) ApiResult.Failure(ApiFailure.Network()) else delegate.readQos()
+            override suspend fun readQos(): ApiResult<QosData> = ApiResult.Failure(ApiFailure.Network())
 
-            override suspend fun readSysLog(): ApiResult<SysLogData> =
-                if (failNetwork) ApiResult.Failure(ApiFailure.Network()) else delegate.readSysLog()
+            override suspend fun readSysLog(): ApiResult<SysLogData> = ApiResult.Failure(ApiFailure.Network())
         }
         creds = FakeCredentialStore()
         prefs = RouterPreferences(InMemoryPreferencesDataStore())

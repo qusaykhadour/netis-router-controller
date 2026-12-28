@@ -3,6 +3,9 @@ package com.qusay.netiscontroller.domain.net
 object PollingPolicy {
     const val TICK_MS = 5_000L
     const val INFO_MS = 30_000L
+    const val WLAN_MS = 15_000L
+    const val FILTER_MS = 15_000L
+    const val SETTINGS_MS = 60_000L
     const val BACKOFF_MIN_MS = 2_000L
     const val BACKOFF_MAX_MS = 60_000L
 

@@ -41,7 +41,10 @@ import com.qusay.netiscontroller.ui.AppViewModel
 import com.qusay.netiscontroller.ui.components.PlaceholderText
 import com.qusay.netiscontroller.ui.components.StatusBanner
 import com.qusay.netiscontroller.ui.navigation.AppRoutes
+import com.qusay.netiscontroller.ui.screens.settings.NetworkScreen
+import com.qusay.netiscontroller.ui.screens.settings.RouterInfoScreen
 import com.qusay.netiscontroller.ui.screens.settings.SettingsScreen
+import com.qusay.netiscontroller.ui.screens.wifi.WifiScreen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
@@ -184,7 +187,21 @@ private fun LoggedInScaffold(
                     UsageScreen()
                 }
                 composable(AppRoutes.SETTINGS) {
-                    SettingsScreen(onLogout = onLogout)
+                    SettingsScreen(
+                        onOpenRouterInfo = { navController.navigate(AppRoutes.ROUTER_INFO) },
+                        onOpenWifi = { navController.navigate(AppRoutes.WIFI) },
+                        onOpenNetwork = { navController.navigate(AppRoutes.NETWORK) },
+                        onLogout = onLogout,
+                    )
+                }
+                composable(AppRoutes.ROUTER_INFO) {
+                    RouterInfoScreen(onBack = { navController.popBackStack() })
+                }
+                composable(AppRoutes.WIFI) {
+                    WifiScreen(onBack = { navController.popBackStack() })
+                }
+                composable(AppRoutes.NETWORK) {
+                    NetworkScreen(onBack = { navController.popBackStack() })
                 }
             }
         }
