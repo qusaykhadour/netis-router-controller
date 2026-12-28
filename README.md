@@ -1,40 +1,60 @@
 # 📡 Netis Router Controller (WF2409E)
 
-تطبيق أندرويد أصلي (Native Android) متكامل لإدارة والتحكم في راوتر **Netis WF2409E** (إصدار البرنامج الثابت V4.0.1.4296).
+تطبيق أندرويد أصلي (Kotlin + Jetpack Compose) للتحكم براوتر **Netis WF2409E** (إصدار البرنامج الثابت `WF2409E-V4.0.1.4296`) عبر واجهة CGI الحقيقية الخاصة به.
 
-## ✨ المميزات الرئيسية
-- **أمان عالي**: تشفير بيانات الدخول والجلسات باستخدام `Android Keystore` (AES/GCM). لا يوجد تخزين نصي واضح لكلمات المرور.
-- **سير عمل التحقق (Verification Workflow)**: كل أمر (مثل حظر جهاز) يتم التحقق منه فعلياً بقراءة حالة الراوتر بعد التنفيذ.
-- **وضع التعلم (Learn Mode)**: أداة مطورين مدمجة لالتقاط وتحليل طلبات API للراوتر مع إخفاء تلقائي للبيانات الحساسة.
-- **واجهة عصرية**: تصميم Material 3 بألوان Dark Teal و Yellow Highlights، مع دعم كامل للغة العربية (RTL).
-- **مهام خلفية**: استخدام `WorkManager` لجدولة إلغاء الحظر المؤقت، و `Foreground Service` للمراقبة المستمرة.
+## الحالة الحالية
 
-## 🛠️ متطلبات التشغيل
-- Android Studio Ladybug أو أحدث.
-- JDK 17.
-- جهاز أندرويد فعلي (يفضل) متصل بشبكة Wi-Fi الخاصة بالراوتر Netis.
+- **المرحلة 1 (قراءة فقط) — الكود مكتمل، بوابة الاختبار الحي معلّقة.**
+- التطبيق يتصل حالياً بالراوتر عبر `http://<gateway>` المحلي فقط، باكتشاف تلقائي للبوابة، وتسجيل دخول بكلمة المرور فقط (بدون اسم مستخدم).
+- **الكتابة على الراوتر غير مفعّلة في هذه المرحلة** (الحجب/فك الحجب، إعدادات Wi‑Fi، QoS، إلخ تأتي في المراحل 3–4).
 
-## 🚀 خطوات البناء والتشغيل
-1. افتح المجلد `D:\AGENTS PROJECTS\APPS\wifi router` في Android Studio.
-2. انتظر حتى يكتمل مزامنة ملفات Gradle.
-3. تأكد من أن هاتفك متصل بشبكة Wi-Fi الخاصة بالراوتر Netis WF2409E.
-4. اضغط على زر **Run** (أو `Shift + F10`) لبناء وتثبيت التطبيق.
-5. في شاشة الدخول، أدخل:
-   - **Router IP**: `192.168.1.1` (أو العنوان الفعلي لراوترك).
-   - **Username**: `admin` (الافتراضي).
-   - **Password**: كلمة مرور لوحة تحكم الراوتر.
+## المختبر / غير المختبر
 
-## ⚠️ ملاحظات أمان هامة
-- التطبيق يسمح بحركة مرور HTTP (Cleartext) **فقط** لعناوين IP المحلية المحددة في `network_security_config.xml`.
-- لا يتم فتح أي منافذ إدارة للإنترنت الخارجي.
-- يتم التحقق من كل تغيير في الإعدادات بقراءة الحالة الفعلية للراوتر قبل إظهار رسالة "نجاح".
+| البند | الحالة |
+|---|---|
+| 66 اختبار وحدة JVM (HostPolicy، LenientJson، Base64، CgiClient، RouterApi، Preferences، Discovery، SessionManager، Polling، Repository، Formatters) | ✅ نُفِّذت ونجحت |
+| بناء `assembleDebug` و`assembleDebugAndroidTest` | ✅ نجح |
+| خلو الكود من الطبقة الوهمية و`HttpLoggingInterceptor` | ✅ لا نتائج |
+| اختبارات androidTest (SecurityManager، Migration v1→v2، DAO، واجهة Compose) | ⚠️ مُصرَّفة فقط — لم تُنفَّذ (لا جهاز موصول) |
+| اختبار حي على الراوتر `192.168.1.1` من الهاتف | ⬜ معلّق (بوابة خروج المرحلة 1) |
 
-## 📂 هيكل المشروع
-- `data/api/`: نماذج البيانات وواجهات Retrofit لـ `netcore_get.cgi` و `netcore_set.cgi`.
-- `data/security/`: إدارة التشفير وـ Android Keystore.
-- `data/repository/`: طبقة الوصول للبيانات مع منطق التحقق (Verification Workflow).
-- `ui/screens/`: شاشات Jetpack Compose (Dashboard, Devices, Settings).
-- `worker/`: خدمات الخلفية وـ WorkManager للمهام المجدولة.
+التفاصيل في `docs/TEST_REPORT.md` و`docs/WORK_STATUS.md`.
 
----
-تم تطوير هذا المشروع بدقة عالية ليتوافق مع بنية Netis WF2409E-V4.0.1.4296 المحددة.
+## المميزات الحالية (قراءة فقط)
+
+- **أمان**: كلمة مرور الراوتر تُخزَّن مشفّرة AES-256-GCM في Android Keystore فقط، ولا تُسجَّل في السجلات.
+- **شبكة مقيّدة**: `StaticHostPolicy` يسمح فقط بعناوين IP الرقمية الخاصة/المحلية/CGNAT/link-local/loopback، وبلا DNS؛ لا اتصال بالإنترنت العام.
+- **تسجيل دخول حقيقي**: `login.cgi` بـ Base64 فقط، والنجاح يتطلب `["SUCCESS"]` + قراءة ناجحة لـ `routerState` + `passwd != "0"`.
+- **كاش أولاً**: لوحة القيادة تُعرض من Room فوراً ثم تُحدَّث من `routerState` و`routerInfo`.
+- **ثلاثة تبويبات**: الأجهزة (مع لوحة القيادة) · الاستهلاك (نائب صادق) · الإعدادات (نائب صادق + تسجيل خروج).
+- **عربي/إنجليزي** للنصوص الحالية (RTL مدعوم).
+
+## 🛠️ البناء
+
+- JDK 17، Android SDK (compileSdk 34، minSdk 26).
+- أمر البناء:
+```
+./gradlew.bat testDebugUnitTest assembleDebug --console=plain
+```
+- اختبارات الجهاز (تحتاج جهازاً/محاكياً موصولاً):
+```
+./gradlew.bat connectedDebugAndroidTest --console=plain
+```
+
+## 📚 التوثيق
+
+- `docs/router-api.md` — المرجع الوحيد للـ endpoints والحقول (حي + JS الراوتر).
+- `docs/design.md` — التصميم المعتمد.
+- `docs/IMPLEMENTATION_PLAN.md` — خطة المراحل الست.
+- `docs/WORK_STATUS.md` — حالة العمل والخطوة التالية.
+- `docs/TEST_REPORT.md` — نتائج الاختبارات وبوابة الخروج.
+
+## 📂 هيكل الكود
+
+- `data/router/` — `StaticHostPolicy`, `LenientJson`, `Base64Codec`, `NetisCgiClient`, `NetisRouterApi`, `GatewayDiscovery`, `SessionManager`.
+- `data/security/` — `SecurityManager` (Keystore AES-GCM) و`CredentialStore`.
+- `data/prefs/` — `RouterPreferences` (DataStore).
+- `data/local/` — Room v2 (مخطط صريح + `MIGRATION_1_2`) وDAOs.
+- `data/repository/` — `RouterSnapshotStore` و`RouterRepository` (كاش أولاً + single-flight).
+- `domain/` — نماذج القراءة وسياسة polling.
+- `ui/` — Compose: `LoginScreen`, تبويبات `RouterApp`, `DashboardSection`, عناصر نائبة.

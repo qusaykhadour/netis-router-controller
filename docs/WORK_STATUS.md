@@ -1,7 +1,7 @@
 # حالة العمل — Netis WF2409E Controller
 
-> **آخر تحديث:** 2026-12-28
-> **المرحلة الحالية:** انتهت المرحلة 0 (الاكتشاف والتوثيق) — **بدأت المرحلة 1**.
+> **آخر تحديث:** 2026-12-29
+> **المرحلة الحالية:** انتهت مهام المرحلة 1 البرمجية (1.1–1.7) — **بوابة خروج المرحلة 1 (اختبار حي على الهاتف والراوتر) معلّقة**.
 > **المسح القرائي مكتمل 2026-12-28:** جُلب `diagnose.html` و`access_control.html` من المتصفح المسجَّل (قراءة فقط) وأُغلقت آخر النقاط: `diagnose_type` (`1`=Ping، `2`=Tracert)، قيم راديوهات MAC filter (`mac_filter_status`: `1`=Enable/`0`=Disable؛ `mac_filter_mode`: `0`=whitelist/`1`=blacklist)، وترميز `wpaPsk` = Base64.
 > **اسم الحزمة:** `com.qusay.netiscontroller` (namespace + applicationId + جميع مسارات الكود والاختبارات) — غُيِّر قبل المرحلة 1 بناءً على طلب المستخدم، ولا يوجد أي أثر للاسم القديم في ملفات المشروع أو التوثيق. التغييرات الحالية غير المودَعة: تغيير اسم الحزمة + `docs/design.md`, `docs/router-api.md`, `docs/IMPLEMENTATION_PLAN.md`, `docs/WORK_STATUS.md`.
 
@@ -37,8 +37,8 @@
 
 | المرحلة | الحالة | ملاحظات |
 |---|---|---|
-| 0 — الاكتشاف والتوثيق | ✅ مكتملة | `router-api.md` + `design.md` + الخطة + هذا الملف. لم تُودَع في git بعد. لا نقاط مسح قرائي متبقية. |
-| 1 — الأساس والقراءة الحقيقية (بدون كتابة) | 🔄 جارية | المهمة 1.1 مكتملة؛ التالية: 1.2 |
+| 0 — الاكتشاف والتوثيق | ✅ مكتملة | `router-api.md` + `design.md` + الخطة + هذا الملف (مودَعة في `d000d5d`). لا نقاط مسح قرائي متبقية. |
+| 1 — الأساس والقراءة الحقيقية (بدون كتابة) | 🟡 الكود مكتمل | 1.1–1.7 مودَعة؛ 66 اختبار وحدة ناجح؛ اختبارات androidTest مُصرَّفة فقط (لا جهاز)؛ بوابة الخروج الحي معلّقة (انظر `docs/TEST_REPORT.md`) |
 | 2 — الأجهزة/Wi‑Fi قراءة/استهلاك تقديري/تصدير | ⬜ لاحقاً | |
 | 3 — الحجب/فك + مؤقت + Wi‑Fi كتابة | ⬜ لاحقاً | تتطلب تحققاً حياً من صيغ الكتابة أولاً |
 | 4 — خلفية/إشعارات/إضافات متحققة/Learn Mode/نسخ احتياطي/AR-EN | ⬜ لاحقاً | |
@@ -58,7 +58,12 @@
 
 ### git
 - `6751ddc` على `main` (ووسم `v1.0.0`): إصلاحات Compose + `.gitignore` + أيقونات Netis + صلاحية `contents: write` لمهمة الإصدار في CI.
-- غُيِّر اسم الحزمة إلى `com.qusay.netiscontroller` قبل المرحلة 1 (بناء `assembleDebug` ناجح بعده)؛ `docs/` أعلاه غير متتبعة بعد في git.
+- `d000d5d`: إعادة تسمية الحزمة إلى `com.qusay.netiscontroller` + إضافة `docs/` + إتمام المهمة 1.1.
+- `920410a`: المهمة 1.2 (`StaticHostPolicy` + `LenientJson` + `Base64Codec` + الاختبارات).
+- `8a73d2c`: المهمة 1.3 (`NetisCgiClient` + `NetisRouterApi` + النماذج + fixtures حيّة منقّاة + الاختبارات).
+- `194773b`: المهمة 1.4 (`SecurityManager` AES-GCM + `CredentialsStore` + `RouterPreferences` + `GatewayDiscovery` + `SessionManager` + الاختبارات، واختبار أداة لـ `SecurityManager`).
+- `99a70d6`: المهمة 1.5 (Room v2 + `MIGRATION_1_2` + DAOs + مخططان 1/2 + `MigrationTest` و`DaoTest`).
+- `67e7409`: الممتان 1.6 + 1.7 (Repository كاش-أولاً + `PollingPolicy` + `NetworkUtils` + `AppViewModel` + شاشة الدخول + تبويبات ثلاثية + `DashboardSection` + نصوص AR/EN + حذف الطبقة الوهمية وRetrofit والخدمات القديمة).
 
 ### التوثيق (المرحلة 0)
 - `docs/router-api.md`: البروتوكول، القراءات الحية، أوامر الكتابة من JS، مصفوفة القدرات، البنود المفتوحة.
@@ -107,7 +112,7 @@
 - JDK 17: `C:\Users\qusay\.gradle\jdks\eclipse_adoptium-17-amd64-windows.2`
 - `ANDROID_HOME=%LOCALAPPDATA%\Android\Sdk`
 - Gradle wrapper 8.2، AGP 8.2.2، Kotlin 1.9.22، compileSdk 34، minSdk 26، Compose BOM 2024.02.00 (compiler 1.5.8)، Hilt 2.50، Room 2.6.1، DataStore 1.0.0، WorkManager 2.9.0، OkHttp 4.12.0.
-- لا توجد بعد مجلدات `src/test` أو `src/androidTest`.
+- توجد الآن `app/src/test` و`app/src/androidTest`؛ سكربتات الاختبار تستخدم `InMemoryPreferencesDataStore` لأن DataStore الملفّي لا يعيد تسمية ملف موجود على Windows JVM.
 - أمر البناء:
 ```powershell
 $env:JAVA_HOME = "C:\Users\qusay\.gradle\jdks\eclipse_adoptium-17-amd64-windows.2"
@@ -120,14 +125,25 @@ $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
 
 ## 7. الخطوة التالية فوراً (لأي جلسة جديدة)
 
-1. اقرأ هذا الملف ثم `docs/IMPLEMENTATION_PLAN.md` ثم `docs/router-api.md` (عند الحاجة `docs/design.md`).
-2. انتقل إلى **المهمة 1.1** في `docs/IMPLEMENTATION_PLAN.md` ونفّذها حرفياً (TDD حيث ينطبق).
+1. اقرأ هذا الملف ثم `docs/TEST_REPORT.md` ثم `docs/IMPLEMENTATION_PLAN.md` ثم `docs/router-api.md` (عند الحاجة `docs/design.md`).
+2. نفّذ **بوابة خروج المرحلة 1** على الراوتر الحي `192.168.1.1` من جهاز أندرويد موصول (تفاصيلها في `docs/IMPLEMENTATION_PLAN.md` §بوابة خروج المرحلة 1 وفي `docs/TEST_REPORT.md` §4): ثبّت `app-debug.apk`، شغّل `connectedDebugAndroidTest`، وسجّل النتائج والقيم الحية في `docs/TEST_REPORT.md` وحدّث `README.md` ثم أبلغ المستخدم وانتظر موافقته على المرحلة 2.
 3. بعد كل مهمة: `git commit` + تحديث هذا الملف (قسم الحالة + آخر مهمة مكتملة).
-4. بعد المهمة 1.7 نفّذ **بوابة خروج المرحلة 1** على الراوتر الحي `192.168.1.1` (تفاصيلها في الخطة) وأنشئ `docs/TEST_REPORT.md` بأول نتائج حقيقية + حدّث قائمة «مختبر/غير مختبر» في `README.md`، ثم أبلغ المستخدم وانتظر موافقته على المرحلة 2.
-5. **لا تبدأ المرحلة 3 (أي كتابة) قبل إثبات صيغ الكتابة على الجهاز وتسجيلها في `router-api.md`.**
+4. **لا تبدأ المرحلة 3 (أي كتابة) قبل إثبات صيغ الكتابة على الجهاز وتسجيلها في `router-api.md`.**
 
 ### آخر مهمة مكتملة
-- **1.1 — اعتماديات الاختبار وإصلاح إعداد الشبكة** (`app/build.gradle.kts`, `network_security_config.xml`, `NetworkModule.kt`): أُضيفت اعتماديات الاختبار و`testOptions` و`ksp room.schemaLocation`، واستُبدل `network_security_config.xml` بسياسة base-config تسمح بـ cleartext (السياسة الفعلية في `StaticHostPolicy`)، وأُزيل `HttpLoggingInterceptor` واعتماديته من `NetworkModule`. المرحلة 0 مكتملة: `docs/router-api.md`, `docs/design.md`, `docs/IMPLEMENTATION_PLAN.md`, `docs/WORK_STATUS.md`.
+- **1.7 — شاشة الدخول + هيكل التبويبات الثلاثة + لوحة القيادة + حذف الطبقة الوهمية** (commit `67e7409`): `AppViewModel`، `RouterApp`/`RouterAppContent`، `LoginScreen` (حقل كلمة مرور واحد + تذكرني + حوار تغيير العنوان + حالة `NeedsInitialPassword`)، `DashboardSection`، `UsageScreen`/`SettingsScreen` نائبان صادقان، `Formatters`، نصوص AR/EN، وحُذفت `data/api/` و`worker/` و`RouterViewModel`/`DevicesScreen` وRetrofit وأُزيلت صلاحيات/خدمة المراقبة القديمة.
+- **1.6 — `RouterRepository` كاش-أولاً + `PollingPolicy` + مراقبة الشبكة** (في `67e7409`): `Clock`/`AppModule`، `RouterSnapshotStore`، `RouterRepository` (single-flight، دمج CPU/RAM عند نجاح `routerInfo` فقط، حفظ snapshot آمن بلا أسرار)، `NetworkUtils.observeNetworkChanges`، اختبارات `PollingPolicyTest` و`RouterRepositoryTest`.
+- **1.5 — Room v2 + `MIGRATION_1_2` + DAOs** (`99a70d6`).
+- **1.4 — `SecurityManager` + `CredentialStore` + `RouterPreferences` + `GatewayDiscovery` + `SessionManager`** (`194773b`).
+- **1.3 — `NetisCgiClient` + نماذج القراءة + `RouterApi`** (`8a73d2c`).
+- **1.2 — `StaticHostPolicy` + `LenientJson` + `Base64Codec`** (`920410a`).
+- **1.1 — اعتماديات الاختبار وإصلاح إعداد الشبكة** (`d000d5d`).
+
+### التحقق الأخير (2026-12-29)
+- `./gradlew.bat testDebugUnitTest assembleDebug assembleDebugAndroidTest` → **BUILD SUCCESSFUL** (66 اختبار وحدة، 0 فشل).
+- اختبارات androidTest الأربعة مُصرَّفة لكن لم تُنفَّذ لأن `adb devices` فارغ (لا جهاز موصول).
+- فحص خلو الكود من `netcore_get`/`netcore_set`/`HttpLoggingInterceptor`/`Level.BODY` → لا نتائج.
+- تفاصيل النتائج في `docs/TEST_REPORT.md`، وقائمة «مختبر/غير مختبر» في `README.md`.
 
 ### المهمة التالية
-- **1.2 — `StaticHostPolicy` + `LenientJson` + `Base64Codec`** (TDD).
+- **بوابة خروج المرحلة 1 على الراوتر الحي** (جهاز أندرويد على Wi‑Fi المنزل + كلمة المرور): تثبيت `app-debug.apk`، تشغيل `connectedDebugAndroidTest`، ثم بنود البوابة في `docs/TEST_REPORT.md` §4 وتسجيل النتائج، ثم انتظار موافقة المستخدم قبل المرحلة 2.
