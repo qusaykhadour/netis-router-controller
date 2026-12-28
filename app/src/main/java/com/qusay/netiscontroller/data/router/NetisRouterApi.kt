@@ -89,15 +89,7 @@ class NetisRouterApi @Inject constructor(
         )
     }
 
-    override suspend fun readWlan(): ApiResult<WlanData> = readApp("wlan") { json ->
-        WlanData(
-            identity = json.identity(),
-            wlanNum = json.int("wlanNum"),
-            wl2gIdx = json.int("wl2g_idx"),
-            slots = json.wlanReadSlots(),
-            radio = json.wlanRadio(),
-        )
-    }
+    override suspend fun readWlan(): ApiResult<WlanData> = readApp("wlan", JsonObject::toWlanData)
 
     override suspend fun readWanLan(): ApiResult<WanLanData> = readApp("wan_lan") { json ->
         WanLanData(
@@ -256,6 +248,14 @@ private fun JsonObject.arpList(): List<ArpClient> =
         )
     }
 
+internal fun JsonObject.toWlanData() = WlanData(
+    identity = identity(),
+    wlanNum = int("wlanNum"),
+    wl2gIdx = int("wl2g_idx"),
+    slots = wlanReadSlots(),
+    radio = wlanRadio(),
+)
+
 private fun JsonObject.wlanReadSlots(): List<WlanSlot> =
     arrayOrEmpty("wlan").mapIndexedNotNull { index, element ->
         if (!element.isJsonObject) return@mapIndexedNotNull null
@@ -276,6 +276,7 @@ private fun JsonObject.wlanReadSlots(): List<WlanSlot> =
             wlanMode = json.int("wlanMode"),
             access = json.int("access"),
             rfPower = json.int("rfPower"),
+            writeFlagsKnown = json.bool01("wlanEnabled") != null && json.bool01("broadSSID") != null,
         )
     }
 

@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.qusay.netiscontroller.data.operations.OperationRequest
@@ -31,7 +32,7 @@ class WifiSettingsEditorTest {
         node("wifi-show-password").performClick()
         node("wifi-hide-password").assertIsDisplayed().performClick()
         node("wifi-channel").performClick()
-        node("wifi-channel-13").performClick()
+        node("wifi-channel-13").performScrollTo().performClick()
         node("wifi-review").assertIsEnabled().performClick()
         node("wifi-disconnect-warning").assertIsDisplayed()
         compose.onNodeWithText("Example-pass9", substring = true).assertDoesNotExist()

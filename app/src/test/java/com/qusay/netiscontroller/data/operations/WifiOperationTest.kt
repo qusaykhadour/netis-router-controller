@@ -2,9 +2,14 @@ package com.qusay.netiscontroller.data.operations
 
 import com.qusay.netiscontroller.data.router.Base64Codec
 import com.qusay.netiscontroller.data.router.CgiOutcome
+import com.qusay.netiscontroller.data.router.InMemoryCookieJar
+import com.qusay.netiscontroller.data.router.NetisCgiClient
 import com.qusay.netiscontroller.data.router.NetisPaths
 import com.qusay.netiscontroller.data.router.RouterWriteTransport
 import kotlinx.coroutines.test.runTest
+import okhttp3.OkHttpClient
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -107,6 +112,32 @@ class WifiOperationTest {
         assertFalse(gateway(transport).execute(request) is OperationResult.Success)
         assertEquals(60, transport.calls.count { it.first == NetisPaths.RESULT })
         assertEquals(1, transport.calls.count { it.first == NetisPaths.SKK_SET })
+    }
+
+    @Test fun transportNeverFollowsRedirectsOrRetriesAnExplicitWrite() = runTest {
+        listOf(
+            MockResponse().setResponseCode(307).setHeader("Location", "/cgi-bin/skk_set.cgi"),
+            MockResponse().setResponseCode(503).setHeader("Retry-After", "0"),
+        ).forEach { first ->
+            MockWebServer().use { server ->
+                server.start()
+                server.enqueue(first)
+                server.enqueue(MockResponse().setBody("[\"SUCCESS\"]"))
+                val client = NetisCgiClient(OkHttpClient(), InMemoryCookieJar())
+                assertTrue(client.setEndpoint("127.0.0.1", server.port))
+                val outcome = client.postForm(NetisPaths.SKK_SET, request.fields) as CgiOutcome.Http
+                assertEquals(first.status.split(' ')[1].toInt(), outcome.code)
+                assertEquals(1, server.requestCount)
+            }
+        }
+    }
+
+    @Test fun mainWritePermissionDoesNotOpenTheGuestGate() = runTest {
+        val guest = main.copy(slotIndex = 3, channel = null, mac = "02:00:00:00:00:04")
+        val planned = requireNotNull(guest.plan(WifiEdit("Guest", true, null, password)))
+        val transport = RecordingTransport()
+        assertEquals(OperationResult.Failure(OperationFailure.NotEnabled), gateway(transport).execute(planned))
+        assertTrue(transport.calls.isEmpty())
     }
 
     private fun gateway(transport: RecordingTransport, enabled: Boolean = true) = WifiOperationGateway(

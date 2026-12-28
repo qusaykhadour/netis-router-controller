@@ -31,6 +31,7 @@ data class OperationRequest(
     val type: OperationType,
     val fields: Map<String, String>,
     val targetMac: String? = null,
+    val wifiBaseline: WifiSettings? = null,
 ) {
     // Form fields can contain reversible Wi-Fi credentials. Never include them in logs.
     override fun toString(): String = "OperationRequest(type=$type)"
@@ -104,6 +105,7 @@ data class OperationRequest(
             band: Int,
             width: Int,
             channel: Int,
+            radioIndex: Int = 0,
         ) = OperationRequest(
             OperationType.Wifi,
             buildMap {
@@ -111,7 +113,7 @@ data class OperationRequest(
                 put("app", "base")
                 put("wl_base_set", "save")
                 put("wscConfigured", "1")
-                put("wl_idx", "0")
+                put("wl_idx", radioIndex.toString())
                 put("wlanEnabled", if (enabled) "1" else "0")
                 put("broadSSID", if (hidden) "1" else "0")
                 put("ssid", ssidB64)

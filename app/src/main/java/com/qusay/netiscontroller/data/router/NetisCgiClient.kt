@@ -8,6 +8,8 @@ import okhttp3.FormBody
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody
+import okio.BufferedSink
 import java.io.IOException
 
 /** In-memory-only cookie jar; nothing is persisted to disk. */
@@ -42,6 +44,13 @@ class NetisCgiClient(
     private val okHttpClient: OkHttpClient,
     private val cookieJar: InMemoryCookieJar,
 ) : RouterWriteTransport {
+    // A CGI save may already have applied when the client loses its response.
+    private val setClient = okHttpClient.newBuilder()
+        .retryOnConnectionFailure(false)
+        .followRedirects(false)
+        .followSslRedirects(false)
+        .build()
+
     @Volatile
     private var baseUrl: HttpUrl? = null
 
@@ -74,17 +83,23 @@ class NetisCgiClient(
         val url = base.resolve(path) ?: return@withContext CgiOutcome.RejectedHost(base.host)
         if (url.host != base.host) return@withContext CgiOutcome.RejectedHost(url.host)
 
-        val form = FormBody.Builder()
-        fields.forEach { (name, value) -> form.add(name, value) }
+        val form = FormBody.Builder().apply { fields.forEach { (name, value) -> add(name, value) } }.build()
+        val isSet = url.encodedPath == NetisPaths.SKK_SET
+        val body = if (isSet) object : RequestBody() {
+            override fun contentType() = form.contentType()
+            override fun contentLength() = form.contentLength()
+            override fun writeTo(sink: BufferedSink) = form.writeTo(sink)
+            override fun isOneShot() = true
+        } else form
         val request = Request.Builder()
             .url(url)
-            .post(form.build())
+            .post(body)
             .header("X-Requested-With", "XMLHttpRequest")
             .header("Referer", "http://${base.host}/index.html")
             .build()
 
         try {
-            okHttpClient.newCall(request).execute().use { response ->
+            (if (isSet) setClient else okHttpClient).newCall(request).execute().use { response ->
                 CgiOutcome.Http(response.code, response.body?.string().orEmpty())
             }
         } catch (e: IOException) {

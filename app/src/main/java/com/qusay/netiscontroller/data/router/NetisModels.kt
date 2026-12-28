@@ -101,6 +101,7 @@ data class WlanSlot(
     val wlanMode: Int?,
     val access: Int?,
     val rfPower: Int?,
+    val writeFlagsKnown: Boolean = false,
 )
 
 data class WlanRadioInfo(

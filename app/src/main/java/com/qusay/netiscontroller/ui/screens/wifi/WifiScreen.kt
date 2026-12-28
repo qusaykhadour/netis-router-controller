@@ -26,7 +26,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.qusay.netiscontroller.data.operations.OperationRequest
+import com.qusay.netiscontroller.data.operations.WifiSettings
 import com.qusay.netiscontroller.data.router.WlanSlot
+import com.qusay.netiscontroller.domain.model.ConnectionStatus
 import com.qusay.netiscontroller.domain.model.RouterRepositoryState
 import com.qusay.netiscontroller.domain.wifi.ChannelOption
 import com.qusay.netiscontroller.domain.wifi.WifiEnums
@@ -45,6 +48,8 @@ fun WifiScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val saving by viewModel.wifiSaving.collectAsStateWithLifecycle()
+    val wifiStatus by viewModel.wifiStatus.collectAsStateWithLifecycle()
     Column(modifier = Modifier.fillMaxSize()) {
         ScreenHeader(
             title = stringResource(R.string.settings_wifi),
@@ -55,7 +60,13 @@ fun WifiScreen(
                 }
             },
         )
-        WifiContent(state = state, onRefresh = { viewModel.refreshAll() })
+        WifiContent(
+            state = state,
+            onRefresh = viewModel::refreshAll,
+            onApplyWifi = viewModel::applyWifi,
+            canApplyWifi = viewModel.wifiWritesEnabled && !saving && state.connection == ConnectionStatus.CONNECTED,
+            wifiStatus = if (saving) R.string.wifi_saving else wifiStatus,
+        )
     }
 }
 
@@ -64,6 +75,9 @@ fun WifiContent(
     state: RouterRepositoryState,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
+    onApplyWifi: ((OperationRequest) -> Unit)? = null,
+    canApplyWifi: Boolean = false,
+    wifiStatus: Int? = null,
 ) {
     val wlan = state.wlan
     val radio = wlan?.radio
@@ -80,6 +94,7 @@ fun WifiContent(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else {
+            val editable = if (onApplyWifi != null) WifiSettings.from(wlan, mainIndex) else null
             InfoCard(title = stringResource(R.string.wifi_main_network), icon = Icons.Outlined.Wifi) {
                 Spacer(Modifier.height(8.dp))
                 InfoRow(stringResource(R.string.ssid), main.ssid)
@@ -105,6 +120,11 @@ fun WifiContent(
                     },
                 )
                 InfoRow(stringResource(R.string.wifi_tx_power), main.rfPower?.let { "$it%" })
+                if (editable != null && onApplyWifi != null) {
+                    Spacer(Modifier.height(12.dp))
+                    WifiSettingsEditor(editable, canApplyWifi, onApplyWifi)
+                }
+                if (wifiStatus != null) Text(stringResource(wifiStatus), style = MaterialTheme.typography.bodySmall)
             }
 
             val guests = wlan.slots.filter { it.index in GUEST_INDEX_RANGE }
@@ -144,7 +164,11 @@ fun WifiContent(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
-                    text = stringResource(R.string.wifi_read_only_note),
+                    text = stringResource(when {
+                        editable == null -> R.string.wifi_read_only_note
+                        !canApplyWifi -> R.string.wifi_write_unavailable
+                        else -> R.string.wifi_guest_read_only
+                    }),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),

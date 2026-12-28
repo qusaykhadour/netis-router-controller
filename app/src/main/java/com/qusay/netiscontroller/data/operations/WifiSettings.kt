@@ -1,0 +1,94 @@
+package com.qusay.netiscontroller.data.operations
+
+import com.qusay.netiscontroller.data.router.Base64Codec
+import com.qusay.netiscontroller.data.router.WlanData
+import com.qusay.netiscontroller.domain.devices.DeviceMerger
+
+/** No current password is retained in this snapshot or in the ordinary WLAN read model. */
+data class WifiSettings(
+    val slotIndex: Int,
+    val radioIndex: Int,
+    val ssid: String,
+    val enabled: Boolean,
+    val hidden: Boolean,
+    val encrypt: Int,
+    val band: Int?,
+    val width: Int?,
+    val channel: Int?,
+    val mac: String,
+) {
+    val isGuest: Boolean get() = slotIndex != radioIndex
+    val secured: Boolean get() = encrypt != 0
+
+    fun plan(edit: WifiEdit): OperationRequest? {
+        if (!isSupported() || !edit.ssid.isValidSsid()) return null
+        if (isGuest && edit.channel != null || !isGuest && edit.channel?.let { it in 0..13 } != true) return null
+        if (secured && !edit.password.isValidPassphrase() || !secured && edit.password.isNotEmpty()) return null
+        if (edit.ssid == ssid && edit.enabled == enabled && edit.channel == channel && edit.password.isEmpty()) return null
+
+        val ssidB64 = Base64Codec.encodeUtf8(edit.ssid)
+        val passwordB64 = if (secured) Base64Codec.encodeUtf8(edit.password) else null
+        if (!isGuest) return OperationRequest.wifi(
+            edit.enabled, hidden, ssidB64, encrypt, passwordB64,
+            requireNotNull(band), requireNotNull(width), requireNotNull(edit.channel), radioIndex,
+        ).copy(wifiBaseline = this)
+
+        return OperationRequest(
+            type = OperationType.Wifi,
+            fields = buildMap {
+                put("mode_name", "skk_set")
+                put("app", "multiple_ssid")
+                put("multiple_ssid_set", "save")
+                put("wl_link", "0")
+                put("access", "0")
+                put("wl_idx", radioIndex.toString())
+                put("wlanMacAddr", mac)
+                put("ssid", ssidB64)
+                put("wlanEnabled", if (edit.enabled) "1" else "0")
+                put("encrypt", encrypt.toString())
+                if (passwordB64 != null) put("wpaPsk", passwordB64)
+                put("broadSSID", if (hidden) "1" else "0")
+                put("multiple_sele", "1")
+            },
+            wifiBaseline = this,
+        )
+    }
+
+    private fun isSupported(): Boolean = encrypt in setOf(0, 2, 4, 6) && radioIndex in 0..5 &&
+        DeviceMerger.normalizeMac(mac) != null && if (isGuest) {
+            slotIndex in 1..4 && channel == null
+        } else {
+            band in setOf(1, 2, 8, 3, 10, 11) && width in setOf(0, 1) && channel?.let { it in 0..13 } == true
+        }
+
+    companion object {
+        fun from(wlan: WlanData, slotIndex: Int): WifiSettings? {
+            if (wlan.wlanNum != 1 || wlan.identity.model != "WF2409E" ||
+                wlan.identity.version != "WF2409E-V4.0.1.4296") return null
+            val radioIndex = wlan.wl2gIdx ?: return null
+            val slot = wlan.slots.singleOrNull { it.index == slotIndex } ?: return null
+            if (!slot.writeFlagsKnown || (slotIndex != radioIndex && slot.access != 0)) return null
+            return WifiSettings(
+                slotIndex = slotIndex,
+                radioIndex = radioIndex,
+                ssid = slot.ssid ?: return null,
+                enabled = slot.enabled,
+                hidden = slot.hidden,
+                encrypt = slot.encrypt ?: return null,
+                band = slot.wlanBand.takeIf { slotIndex == radioIndex },
+                width = slot.channelWidth.takeIf { slotIndex == radioIndex },
+                channel = slot.channel.takeIf { slotIndex == radioIndex },
+                mac = slot.wlanMacAddr?.let(DeviceMerger::normalizeMac) ?: return null,
+            ).takeIf { it.isSupported() }
+        }
+    }
+}
+
+data class WifiEdit(val ssid: String, val enabled: Boolean, val channel: Int?, val password: String) {
+    override fun toString(): String = "WifiEdit(enabled=$enabled, channel=$channel)"
+}
+
+internal fun String.isValidSsid(): Boolean = isNotBlank() &&
+    none(Char::isISOControl) && Charsets.UTF_8.newEncoder().canEncode(this) && toByteArray(Charsets.UTF_8).size <= 32
+
+internal fun String.isValidPassphrase(): Boolean = length in 8..63 && all { it in ' '..'~' }
