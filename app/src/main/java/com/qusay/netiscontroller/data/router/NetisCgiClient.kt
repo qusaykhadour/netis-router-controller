@@ -41,7 +41,7 @@ class InMemoryCookieJar : CookieJar {
 class NetisCgiClient(
     private val okHttpClient: OkHttpClient,
     private val cookieJar: InMemoryCookieJar,
-) {
+) : RouterWriteTransport {
     @Volatile
     private var baseUrl: HttpUrl? = null
 
@@ -66,7 +66,7 @@ class NetisCgiClient(
 
     fun clearCookies() = cookieJar.clear()
 
-    suspend fun postForm(path: String, fields: Map<String, String>): CgiOutcome = withContext(Dispatchers.IO) {
+    override suspend fun postForm(path: String, fields: Map<String, String>): CgiOutcome = withContext(Dispatchers.IO) {
         val base = baseUrl ?: return@withContext CgiOutcome.RejectedHost("")
         if (!StaticHostPolicy.isAllowedHost(base.host)) {
             return@withContext CgiOutcome.RejectedHost(base.host)

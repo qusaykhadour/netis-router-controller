@@ -141,6 +141,7 @@ class NetisRouterApi @Inject constructor(
             list = json.macFilterList(),
             ipFilterEnabled = json.bool01("ipFilterEnabled"),
             urlFilterEnabled = json.bool01("urlFilterEnabled"),
+            macFilterNum = json.int("macFilterNum"),
         )
     }
 

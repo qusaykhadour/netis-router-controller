@@ -13,9 +13,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.Lan
 import androidx.compose.material.icons.outlined.Laptop
+import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.Sensors
 import androidx.compose.material.icons.outlined.SportsEsports
@@ -23,12 +25,14 @@ import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,6 +46,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.qusay.netiscontroller.domain.devices.DeviceConnection
 import com.qusay.netiscontroller.domain.devices.DeviceStatus
 import com.qusay.netiscontroller.domain.devices.KnownDeviceView
+import com.qusay.netiscontroller.domain.blocking.MacFilterInspector
+import com.qusay.netiscontroller.domain.blocking.MacFilterMode
 import com.qusay.netiscontroller.domain.model.RouterRepositoryState
 import com.qusay.netiscontroller.domain.usage.UsageSummary
 import com.qusay.netiscontroller.R
@@ -59,6 +65,7 @@ fun DevicesTabScreen(
     val routerState by viewModel.routerState.collectAsStateWithLifecycle()
     val todayUsage by viewModel.todayUsage.collectAsStateWithLifecycle()
     val lastSampleAt by viewModel.lastSampleAt.collectAsStateWithLifecycle()
+    val macFilterActionRunning by viewModel.macFilterActionRunning.collectAsStateWithLifecycle()
     DevicesTabContent(
         devices = devices,
         routerState = routerState,
@@ -66,6 +73,8 @@ fun DevicesTabScreen(
         onRefresh = onRefresh,
         todayUsage = todayUsage,
         lastSampleAt = lastSampleAt,
+        onToggleMacFilter = viewModel::toggleMacFilter,
+        macFilterActionRunning = macFilterActionRunning,
     )
 }
 
@@ -80,8 +89,11 @@ fun DevicesTabContent(
     lastSampleAt: Long? = null,
     onOpenWifi: (() -> Unit)? = null,
     onOpenUsage: (() -> Unit)? = null,
+    onToggleMacFilter: (KnownDeviceView) -> Unit = {},
+    macFilterActionRunning: Boolean = false,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
+    var pendingMacFilterMac by rememberSaveable { mutableStateOf<String?>(null) }
     val needle = query.trim().lowercase()
     val filtered = if (needle.isEmpty()) {
         devices
@@ -132,14 +144,70 @@ fun DevicesTabContent(
             }
         } else {
             items(filtered, key = { it.mac }) { device ->
-                DeviceRow(device = device, onClick = { onOpenDevice(device.mac) })
+                val canManageMac = MacFilterInspector.mode(routerState.filter) == MacFilterMode.BLACKLIST
+                DeviceRow(
+                    device = device,
+                    isBlocked = MacFilterInspector.isBlocked(device.mac, routerState.filter),
+                    canManageMac = canManageMac,
+                    actionEnabled = !macFilterActionRunning,
+                    onClick = { onOpenDevice(device.mac) },
+                    onToggleMacFilter = { pendingMacFilterMac = device.mac },
+                )
             }
         }
+    }
+
+    val pendingDevice = devices.firstOrNull { it.mac == pendingMacFilterMac }
+    if (pendingDevice != null) {
+        val isBlocked = MacFilterInspector.isBlocked(pendingDevice.mac, routerState.filter)
+        AlertDialog(
+            onDismissRequest = { pendingMacFilterMac = null },
+            title = {
+                Text(
+                    stringResource(
+                        if (isBlocked) R.string.unblock_device_confirm_title
+                        else R.string.block_device_confirm_title,
+                    ),
+                )
+            },
+            text = {
+                Text(
+                    stringResource(
+                        if (isBlocked) R.string.unblock_device_confirm_message
+                        else R.string.block_device_confirm_message,
+                        pendingDevice.displayName ?: stringResource(R.string.device_unnamed),
+                        pendingDevice.mac,
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingMacFilterMac = null
+                        onToggleMacFilter(pendingDevice)
+                    },
+                ) {
+                    Text(stringResource(if (isBlocked) R.string.unblock_device else R.string.block_device))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingMacFilterMac = null }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
     }
 }
 
 @Composable
-private fun DeviceRow(device: KnownDeviceView, onClick: () -> Unit) {
+private fun DeviceRow(
+    device: KnownDeviceView,
+    isBlocked: Boolean,
+    canManageMac: Boolean,
+    actionEnabled: Boolean,
+    onClick: () -> Unit,
+    onToggleMacFilter: () -> Unit,
+) {
     val accent = when (device.status) {
         DeviceStatus.ONLINE -> successAccent
         DeviceStatus.OFFLINE -> MaterialTheme.colorScheme.onSurfaceVariant
@@ -183,6 +251,20 @@ private fun DeviceRow(device: KnownDeviceView, onClick: () -> Unit) {
                 Text(device.mac, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (device.isRandomMac) {
                     Text(stringResource(R.string.random_mac_badge), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
+                }
+            }
+            if (canManageMac) {
+                IconButton(
+                    onClick = onToggleMacFilter,
+                    enabled = actionEnabled,
+                ) {
+                    Icon(
+                        imageVector = if (isBlocked) Icons.Outlined.LockOpen else Icons.Outlined.Block,
+                        contentDescription = stringResource(
+                            if (isBlocked) R.string.unblock_device else R.string.block_device,
+                        ),
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
                 }
             }
         }

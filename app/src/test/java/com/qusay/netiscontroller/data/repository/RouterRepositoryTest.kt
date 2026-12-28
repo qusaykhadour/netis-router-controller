@@ -88,6 +88,7 @@ class RouterRepositoryTest {
     private lateinit var client: NetisCgiClient
     private lateinit var api: RouterApi
     private var failNetwork = false
+    private var filterResponse: ApiResult<FilterData> = ApiResult.Failure(ApiFailure.Network())
     private lateinit var creds: FakeCredentialStore
     private lateinit var prefs: RouterPreferences
     private lateinit var session: SessionManager
@@ -126,7 +127,7 @@ class RouterRepositoryTest {
 
             override suspend fun readTime(): ApiResult<TimeData> = ApiResult.Failure(ApiFailure.Network())
 
-            override suspend fun readFilter(): ApiResult<FilterData> = ApiResult.Failure(ApiFailure.Network())
+            override suspend fun readFilter(): ApiResult<FilterData> = filterResponse
 
             override suspend fun readQos(): ApiResult<QosData> = ApiResult.Failure(ApiFailure.Network())
 
@@ -322,5 +323,25 @@ class RouterRepositoryTest {
 
         dao.seed(RouterSnapshotEntity(SnapshotKey.DASHBOARD.key, "{not json", 5L))
         assertEquals(null, store.get(SnapshotKey.DASHBOARD, DashboardSnapshot::class.java))
+    }
+
+    @Test
+    fun `refreshFilter updates live state and persists the safe filter snapshot`() = runBlocking {
+        val filter = FilterData(
+            enabled = true,
+            mode = 1,
+            list = emptyList(),
+            ipFilterEnabled = false,
+            urlFilterEnabled = false,
+            macFilterNum = 3,
+        )
+        filterResponse = ApiResult.Success(filter)
+
+        val result = repository.refreshFilter(now = 2_000L)
+
+        assertEquals(ApiResult.Success(filter), result)
+        assertEquals(filter, repository.state.value.filter)
+        assertEquals(2_000L, repository.state.value.filterUpdatedAt)
+        assertEquals(filter, store.get(SnapshotKey.FILTER, FilterData::class.java)?.value)
     }
 }

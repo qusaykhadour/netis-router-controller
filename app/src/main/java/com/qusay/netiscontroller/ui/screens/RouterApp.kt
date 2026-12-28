@@ -67,6 +67,7 @@ fun RouterApp(viewModel: AppViewModel = hiltViewModel()) {
     val devices by devicesViewModel.devices.collectAsStateWithLifecycle()
     val todayUsage by devicesViewModel.todayUsage.collectAsStateWithLifecycle()
     val lastSampleAt by devicesViewModel.lastSampleAt.collectAsStateWithLifecycle()
+    val macFilterActionRunning by devicesViewModel.macFilterActionRunning.collectAsStateWithLifecycle()
     val exportViewModel: ExportViewModel = hiltViewModel()
     val exportMessage by exportViewModel.message.collectAsStateWithLifecycle()
 
@@ -95,6 +96,8 @@ fun RouterApp(viewModel: AppViewModel = hiltViewModel()) {
         devices = if (loggedIn) devices else emptyList(),
         todayUsage = if (loggedIn) todayUsage else null,
         lastSampleAt = if (loggedIn) lastSampleAt else null,
+        onToggleMacFilter = devicesViewModel::toggleMacFilter,
+        macFilterActionRunning = macFilterActionRunning,
         usageScreen = {
             UsageScreen(
                 exportMessage = exportMessage,
@@ -120,6 +123,8 @@ fun RouterAppContent(
     usageScreen: (@Composable () -> Unit)? = null,
     exportMessage: ExportMessage? = null,
     onExport: (ExportAction, Uri, DateRange?) -> Unit = { _, _, _ -> },
+    onToggleMacFilter: (KnownDeviceView) -> Unit = {},
+    macFilterActionRunning: Boolean = false,
 ) {
     if (uiState.auth is AuthState.LoggedIn) {
         LoggedInScaffold(
@@ -132,6 +137,8 @@ fun RouterAppContent(
             onExport = onExport,
             onRetry = onRetry,
             onLogout = onLogout,
+            onToggleMacFilter = onToggleMacFilter,
+            macFilterActionRunning = macFilterActionRunning,
         )
     } else {
         LoginScreen(
@@ -159,6 +166,8 @@ private fun LoggedInScaffold(
     onExport: (ExportAction, Uri, DateRange?) -> Unit,
     onRetry: () -> Unit,
     onLogout: (Boolean) -> Unit,
+    onToggleMacFilter: (KnownDeviceView) -> Unit,
+    macFilterActionRunning: Boolean,
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -223,6 +232,8 @@ private fun LoggedInScaffold(
                         lastSampleAt = lastSampleAt,
                         onOpenWifi = { navController.navigate(AppRoutes.WIFI) { launchSingleTop = true } },
                         onOpenUsage = { openTab(AppRoutes.USAGE) },
+                        onToggleMacFilter = onToggleMacFilter,
+                        macFilterActionRunning = macFilterActionRunning,
                     )
                 }
                 composable(

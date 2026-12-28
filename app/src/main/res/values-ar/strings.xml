@@ -245,4 +245,8 @@
     <string name="dashboard_collapse">إخفاء التفاصيل</string>
     <string name="devices_no_matches">لا توجد أجهزة تطابق بحثك</string>
     <string name="clear_search">مسح البحث</string>
+    <string name="block_device_confirm_title">تأكيد حظر الجهاز</string>
+    <string name="block_device_confirm_message">سيُرسل هذا قاعدة منع إلى %1$s (%2$s). سيفقد الجهاز الوصول إلى الشبكة حتى تلغي حظره.</string>
+    <string name="unblock_device_confirm_title">تأكيد إلغاء حظر الجهاز</string>
+    <string name="unblock_device_confirm_message">ستُزال قاعدة المنع عن %1$s (%2$s)، وسيعود الجهاز للوصول إلى الشبكة.</string>
 </resources>

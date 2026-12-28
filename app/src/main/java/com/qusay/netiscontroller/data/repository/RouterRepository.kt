@@ -15,6 +15,7 @@ import com.qusay.netiscontroller.data.router.TimeData
 import com.qusay.netiscontroller.data.router.WanLanData
 import com.qusay.netiscontroller.data.router.WlanData
 import com.qusay.netiscontroller.di.ApplicationScope
+import com.qusay.netiscontroller.domain.blocking.ProtectedDevices
 import com.qusay.netiscontroller.domain.devices.DeviceMerger
 import com.qusay.netiscontroller.domain.devices.RouterOwned
 import com.qusay.netiscontroller.domain.model.ConnectionStatus
@@ -296,6 +297,49 @@ class RouterRepository @Inject constructor(
             _state.update { it.copy(qos = result.value, qosUpdatedAt = at) }
         }
         return result
+    }
+
+    /** Refreshes the MAC filter and updates the read-only state/snapshot. */
+    suspend fun refreshFilter(now: Long = clock.now()): ApiResult<FilterData> {
+        val result = session.authorized { api.readFilter() }
+        if (result is ApiResult.Success) {
+            snapshotStore.put(SnapshotKey.FILTER, result.value, now)
+            _state.update { it.copy(filter = result.value, filterUpdatedAt = now) }
+        }
+        return result
+    }
+
+    /** Returns router-owned addresses that must never be targeted by a MAC rule. */
+    fun protectedDevices(): ProtectedDevices {
+        val current = _state.value
+        val dashboard = current.dashboard
+        val wanLan = current.wanLan
+        val wlan = current.wlan
+        val routerMacs = listOfNotNull(
+            dashboard?.wanMac,
+            wanLan?.wanMac,
+            wanLan?.nic0Addr,
+            wanLan?.nic1Addr,
+        ).mapNotNull(DeviceMerger::normalizeMac).toMutableSet().apply {
+            wlan?.slots.orEmpty().mapNotNull { it.wlanMacAddr?.let(DeviceMerger::normalizeMac) }.forEach(::add)
+        }
+        val routerIps = listOfNotNull(
+            dashboard?.lanIp,
+            dashboard?.wanIp,
+            dashboard?.wanGateway,
+            wanLan?.lanIpAddr,
+            wanLan?.wanIp,
+            wanLan?.wanDefGw,
+        ).map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        val gatewayIps = listOfNotNull(dashboard?.wanGateway, wanLan?.wanDefGw)
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .toSet()
+        return ProtectedDevices(
+            routerMacs = routerMacs,
+            routerIps = routerIps,
+            gatewayIps = gatewayIps,
+        )
     }
 
     /** On-demand system log read. Never cached and never logged. */

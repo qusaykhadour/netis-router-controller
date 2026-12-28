@@ -153,6 +153,8 @@ data class FilterData(
     val list: List<MacFilterEntry>,
     val ipFilterEnabled: Boolean?,
     val urlFilterEnabled: Boolean?,
+    /** The router's `macFilterNum`, used verbatim as the next rule id for add. */
+    val macFilterNum: Int? = null,
 )
 
 data class QosRule(

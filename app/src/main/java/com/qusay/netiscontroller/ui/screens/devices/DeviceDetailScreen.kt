@@ -16,6 +16,8 @@ import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lan
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -33,6 +35,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.qusay.netiscontroller.domain.blocking.MacFilterInspector
+import com.qusay.netiscontroller.domain.blocking.MacFilterMode
 import com.qusay.netiscontroller.domain.devices.DeviceCategory
 import com.qusay.netiscontroller.domain.devices.DeviceConnection
 import com.qusay.netiscontroller.domain.devices.DeviceIcon
@@ -69,9 +73,14 @@ fun DeviceDetailContent(
     routerState: RouterRepositoryState,
     onBack: () -> Unit,
     onSaveMetadata: (String?, String?, String?) -> Unit,
+    onBlockDevice: (String) -> Unit = {},
+    onUnblockDevice: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var showDialog by rememberSaveable { mutableStateOf(false) }
+    var showBlockConfirmation by rememberSaveable { mutableStateOf(false) }
+    val isBlocked = device?.let { MacFilterInspector.isBlocked(it.mac, routerState.filter) } == true
+    val canManageMac = MacFilterInspector.mode(routerState.filter) == MacFilterMode.BLACKLIST
     val title = device?.displayName ?: stringResource(R.string.device_unnamed)
     Column(modifier = modifier.fillMaxSize()) {
         ScreenHeader(title = title, onBack = onBack)
@@ -128,6 +137,30 @@ fun DeviceDetailContent(
                     }
                 }
 
+                if (canManageMac) {
+                    if (isBlocked) {
+                        Button(
+                            onClick = { onUnblockDevice(device.mac) },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.secondary,
+                            ),
+                        ) {
+                            Text(stringResource(R.string.unblock_device))
+                        }
+                    } else {
+                        Button(
+                            onClick = { showBlockConfirmation = true },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                            ),
+                        ) {
+                            Text(stringResource(R.string.block_device))
+                        }
+                    }
+                }
+
                 OutlinedButton(
                     onClick = { showDialog = true },
                     modifier = Modifier.fillMaxWidth(),
@@ -144,6 +177,35 @@ fun DeviceDetailContent(
                 }
             }
         }
+    }
+
+    if (showBlockConfirmation && device != null) {
+        AlertDialog(
+            onDismissRequest = { showBlockConfirmation = false },
+            title = { Text(stringResource(R.string.block_device_confirm_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        R.string.block_device_confirm_message,
+                        device.displayName ?: stringResource(R.string.device_unnamed),
+                        device.mac,
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showBlockConfirmation = false
+                        onBlockDevice(device.mac)
+                    },
+                ) { Text(stringResource(R.string.block_device)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showBlockConfirmation = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
     }
 
     if (showDialog && device != null) {

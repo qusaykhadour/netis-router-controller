@@ -50,7 +50,7 @@
 | 0 — الاكتشاف والتوثيق | ✅ مكتملة | `router-api.md` + `design.md` + الخطة + هذا الملف (مودَعة في `d000d5d`). لا نقاط مسح قرائي متبقية. |
 | 1 — الأساس والقراءة الحقيقية (بدون كتابة) | ✅ مكتملة | 1.1–1.7 + بوابة الخروج الحية (2026-12-28): 67 اختبار وحدة ناجح، 15 اختبار أجهزة ناجح على Xiaomi 23090RA98C (Android 16/MIUI V816)، اختبار حي ناجح على الراوتر (الأدلة والقيم في `docs/TEST_REPORT.md` §3–§4 و`docs/screenshots/`) |
 | 2 — الأجهزة/Wi‑Fi قراءة/استهلاك تقديري/تصدير | 🟡 جارية (البرمجيات مكتملة) | 2.1 (`fff5e5c`) و2.2 (`aa76730`) و2.3 (`6e2816e`) و2.4 (`45cba18`) و2.5 (`104a006`) و2.6 (`fce0635`) و2.7 (`efb04c0`) و2.8 مكتملة؛ 160 اختبار وحدة إجمالاً. المتبقي: بوابة الخروج الحية |
-| 3 — الحجب/فك + مؤقت + Wi‑Fi كتابة | ⬜ لاحقاً | تتطلب تحققاً حياً من صيغ الكتابة أولاً |
+| 3 — الحجب/فك + مؤقت + Wi‑Fi كتابة | 🟡 3A مكتملة برمجياً | 3A: حظر/فك حظر MAC عبر `MacFilterPlanner`/`MacFilterOperationGateway`، زر سريع مؤكد في بطاقات الأجهزة، ربط `DevicesTabViewModel` و`RouterRepository`، واختبارات 181 وحدة. بوابة الكتابة معطّلة ولم يُنفَّذ أي أمر حي؛ التحقق الحي لصيغ `skk_set.cgi` ما زال مطلوباً قبل التفعيل. |
 | 4 — خلفية/إشعارات/إضافات متحققة/Learn Mode/نسخ احتياطي/AR-EN | ⬜ لاحقاً | |
 | 5 — صقل/أمان/أداء/APK نهائي/توثيق | ⬜ لاحقاً | |
 
@@ -67,6 +67,7 @@
 ## 4. ما أُنجز فعلياً حتى الآن
 
 ### git
+- **3A — حجب/فك حجب MAC (2026-12-28، برمجياً):** أُضيف `MacFilterOperationGateway` مع تحقق readback واستجابة `SUCCESS`/`SETTING`/`LOCK`، و`OperationsModule` مع `DisabledRouterWriteGate` (لا كتابة حيّة). أُضيفت `RouterRepository.refreshFilter` وحماية عناوين/MAC الراوتر، وربط `DevicesTabViewModel.toggleMacFilter` عبر `OperationExecutor`، وزر cyan سريع داخل `DeviceRow` مع حوار تأكيد عربي/إنجليزي. أُضيف اختبار `RouterRepositoryTest` واختبار Compose للزر، وصُحّحت fixtures/اختبارات gateway لتطابق readback الحقيقي.
 - المهمة 2.8 (تصدير CSV/PDF): `ExportModels` (`ExportData`/`ExportOperationRow`)، `CsvExporter` (RFC 4180، BOM، CRLF، تهريب الاقتباسات/الفواصل/الأسطر الجديدة، null خلية فارغة، رؤوس AR/EN حسب اللغة)، `PdfReportBuilder` (`reportLines` + `build` بـ `PdfDocument`/`StaticLayout` بدعم RTL وA4 متعدد الصفحات)، `ExportFileWriter` (SAF)، `ExportRepository.collect` (أجهزة + استهلاك تقديري + سجل عمليات + موديل/إصدار من `router_snapshots` فقط بلا لمس `SecurityManager` أو `RouterPreferences`)، `ExportViewModel` + `ExportSection` في `UsageScreen` و`SettingsScreen` عبر `CreateDocument` مع رسالتي «تم الحفظ»/«فشل الحفظ»، نصوص AR/EN، اختبارات `CsvExporterTest` (8) و`PdfReportBuilderTest` (4) و`PdfReportBuilderInstrumentedTest`، وإجمالي اختبارات الوحدة 160.
 - `efb04c0`: المهمة 2.7 (شاشة الاستهلاك التقديري: `UsageAggregator`+`DailyUsage`، `UsageViewModel`/`UsageUiState`/`UsageRangeOption`، `UsageChart` Canvas بأعمدة وفجوات، `UsageContent`/`UsageScreen` مع شرائح المجالات ودورة الفاتورة وDatePicker المخصص، بطاقة «استهلاك اليوم — تقديري» في اللوحة وربطها في `DevicesTabViewModel` و`RouterApp`، `Formatters.bytes`، نصوص AR/EN، واختبارات `UsageAggregatorTest`/`UsageViewModelTest`/`UsageScreenContentTest`، وإجمالي اختبارات الوحدة 148).
 - `fce0635`: المهمة 2.6 (محرّك الاستهلاك التقديري من `conn_speed`: `SpeedSample`/`BucketDelta`/`DateRange`/`UsageSummary` + `UsageIntegrator` + `BillingCycle` + `UsageStore`/`RoomUsageStore` + `UsageRepository` + `AppSettings.billingCycleStartDay` + ربط `UsageRepository` بـ `RouterRepository` و`ZoneId`/`UsageStore` في DI + اختبارات الوحدة `UsageIntegratorTest`/`BillingCycleTest`/`UsageRepositoryTest`/`RouterPreferencesTest`/`RouterRepositoryUsageTest`، وإجمالي اختبارات الوحدة 134).
@@ -173,6 +174,8 @@ $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
 - **1.1 — اعتماديات الاختبار وإصلاح إعداد الشبكة** (`d000d5d`).
 
 ### التحقق الأخير (2026-12-28)
+- تحقق 3A: `.\gradlew.bat testDebugUnitTest` → **BUILD SUCCESSFUL**؛ تقرير Gradle: **181 tests، 0 failures، 0 errors، 0 skipped**. لا يوجد أي اتصال أو أمر كتابة إلى `192.168.1.1`.
+- تحقق ترجمة اختبارات Android: `.\gradlew.bat assembleDebugAndroidTest` → **BUILD SUCCESSFUL**. لم يُشغَّل `connectedDebugAndroidTest` في هذه الجولة.
 - فحص تعديلات الدخول والواجهة: `testDebugUnitTest assembleDebug assembleDebugAndroidTest` نجح على Windows (164 اختبار وحدة، 0 فشل، 0 خطأ، 0 تخطٍ). بُني تطبيق التصحيح وملف APK للاختبارات؛ لم يُشغَّل أي اختبار أجهزة في هذه الجولة ولم يُرسل أي أمر كتابة للراوتر.
 - `./gradlew.bat testDebugUnitTest assembleDebug assembleDebugAndroidTest` → **BUILD SUCCESSFUL** (160 اختبار وحدة في 26 مجموعة، 0 فشل، 0 خطأ؛ `assembleDebug` و`assembleDebugAndroidTest` ناجحان).
 - ملاحظة صدق: نتائج 2.7 و2.8 أعلاه اختبارات وحدة JVM وترجمة Compose UI وبناء APK فقط؛ لم يُنفَّذ بعد اختبار حي على الراوتر لمحرّك الاستهلاك ولا تشغيل اختبارات الأجهزة الجديدة (`UsageScreenContentTest`/`PdfReportBuilderInstrumentedTest`) ولا تصدير فعلي إلى SAF على الهاتف (تأتي في بوابة خروج المرحلة 2).
@@ -182,6 +185,6 @@ $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
 - تفاصيل النتائج في `docs/TEST_REPORT.md`، وقائمة «مختبر/غير مختبر» في `README.md`.
 
 ### المهمة التالية
-1. **إكمال بوابة خروج المرحلة 2 على الهاتف والراوتر الحي** وفق `docs/IMPLEMENTATION_PLAN.md`، بدءاً بالتحقق من تصحيحي §7 وتشغيل اختبارات الجهاز والتصدير. لا تُغلق البوابة قبل توثيق النتائج في `docs/TEST_REPORT.md` وتحديث قائمة المختبر وغير المختبر.
-2. **بعد موافقة مستقلة فقط:** تنفيذ خطوة التحقق الحي لصيغ الكتابة (MAC filter/Wi‑Fi) يدوياً وبشكل قابل للاسترجاع، ثم توثيق النتائج في `docs/router-api.md`؛ لا ترسل النسخة أي كتابة تلقائياً.
-3. **بدء المرحلة 3 بالترتيب:** `3.1 OperationExecutor` → `3.2` حجب MAC وحماية جهاز الإدارة → `3.3` المؤقت والاستعادة → `3.4` واجهة التأكيد والسجل → `3.5` تعديل Wi‑Fi والمصالحة، ثم بوابة خروج المرحلة 3.
+1. **إكمال بوابة خروج المرحلة 2 على الهاتف والراوتر الحي** وفق `docs/IMPLEMENTATION_PLAN.md`، مع توثيق النتائج في `docs/TEST_REPORT.md`.
+2. **بعد موافقة مستقلة فقط:** إثبات صيغ كتابة MAC filter على الراوتر الحي بشكل قابل للاسترجاع، ثم تحديث `docs/router-api.md`؛ بعدها فقط يمكن تفعيل `RouterWriteGate`.
+3. بعد بوابة التحقق الحي، متابعة 3.3 (المؤقت والاستعادة) ثم 3.4/3.5 وبوابة خروج المرحلة 3.

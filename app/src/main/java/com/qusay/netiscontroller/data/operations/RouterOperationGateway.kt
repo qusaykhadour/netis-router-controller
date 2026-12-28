@@ -6,6 +6,9 @@ import kotlinx.coroutines.sync.withLock
 
 sealed interface OperationFailure {
     data object NotEnabled : OperationFailure
+    data object VerificationFailed : OperationFailure
+    data object Busy : OperationFailure
+    data class Rejected(val raw: String? = null) : OperationFailure
 }
 
 data class OperationReceipt(val operationId: String)

@@ -12,6 +12,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -223,6 +224,27 @@ class DevicesScreensContentTest {
 
         composeRule.onNodeWithText("My Phone").performClick()
         composeRule.runOnIdle { assertEquals("a2:db:84:84:0b:93", openedMac) }
+    }
+
+    @Test
+    fun quickMacFilterButtonShowsConfirmationAndInvokesCallback() {
+        var toggledMac: String? = null
+        composeRule.setContent {
+            NetisRouterTheme {
+                DevicesTabContent(
+                    devices = listOf(phone),
+                    routerState = routerState(),
+                    onOpenDevice = {},
+                    onRefresh = {},
+                    onToggleMacFilter = { toggledMac = it.mac },
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription(context.getString(R.string.block_device)).performClick()
+        composeRule.onNodeWithText(context.getString(R.string.block_device_confirm_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.block_device)).performClick()
+        composeRule.runOnIdle { assertEquals(phone.mac, toggledMac) }
     }
 
     @Test

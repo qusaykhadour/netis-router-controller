@@ -245,4 +245,8 @@
     <string name="dashboard_collapse">Hide details</string>
     <string name="devices_no_matches">No devices match your search</string>
     <string name="clear_search">Clear search</string>
+    <string name="block_device_confirm_title">Confirm device block</string>
+    <string name="block_device_confirm_message">This sends a deny rule to %1$s (%2$s). The device will lose network access until you unblock it.</string>
+    <string name="unblock_device_confirm_title">Confirm device unblock</string>
+    <string name="unblock_device_confirm_message">This removes the deny rule from %1$s (%2$s). The device can access the network again.</string>
 </resources>
