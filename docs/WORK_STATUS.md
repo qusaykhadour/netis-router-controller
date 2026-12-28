@@ -1,9 +1,9 @@
 # حالة العمل — Netis WF2409E Controller
 
 > **آخر تحديث:** 2026-12-28
-> **المرحلة الحالية:** 🟡 **المرحلة 2 جارية** — المرحلة 1 مكتملة وبوابتها اجتازت (2026-12-28)؛ المهام 2.1–2.5 مكتملة، التالية 2.6.
+> **المرحلة الحالية:** 🟡 **المرحلة 2 جارية** — المرحلة 1 مكتملة وبوابتها اجتازت (2026-12-28)؛ المهام 2.1–2.6 مكتملة برمجياً، التالية 2.7 (المتبقي قبل بوابة خروج المرحلة 2: 2.7 و2.8 ثم الاختبار الحي على الراوتر).
 > **المسح القرائي مكتمل 2026-12-28:** جُلب `diagnose.html` و`access_control.html` من المتصفح المسجَّل (قراءة فقط) وأُغلقت آخر النقاط: `diagnose_type` (`1`=Ping، `2`=Tracert)، قيم راديوهات MAC filter (`mac_filter_status`: `1`=Enable/`0`=Disable؛ `mac_filter_mode`: `0`=whitelist/`1`=blacklist)، وترميز `wpaPsk` = Base64.
-> **اسم الحزمة:** `com.qusay.netiscontroller` (namespace + applicationId + جميع مسارات الكود والاختبارات) — غُيِّر قبل المرحلة 1 بناءً على طلب المستخدم، ولا يوجد أي أثر للاسم القديم في ملفات المشروع أو التوثيق. كل التغييرات مودَعة في git (آخر commit: بوابة خروج المرحلة 1)؛ لم يُدفع push.
+> **اسم الحزمة:** `com.qusay.netiscontroller` (namespace + applicationId + جميع مسارات الكود والاختبارات) — غُيِّر قبل المرحلة 1 بناءً على طلب المستخدم، ولا يوجد أي أثر للاسم القديم في ملفات المشروع أو التوثيق. كل التغييرات مودَعة في git (آخر commit: توثيق المهمة 2.6).
 
 ---
 
@@ -39,7 +39,7 @@
 |---|---|---|
 | 0 — الاكتشاف والتوثيق | ✅ مكتملة | `router-api.md` + `design.md` + الخطة + هذا الملف (مودَعة في `d000d5d`). لا نقاط مسح قرائي متبقية. |
 | 1 — الأساس والقراءة الحقيقية (بدون كتابة) | ✅ مكتملة | 1.1–1.7 + بوابة الخروج الحية (2026-12-28): 67 اختبار وحدة ناجح، 15 اختبار أجهزة ناجح على Xiaomi 23090RA98C (Android 16/MIUI V816)، اختبار حي ناجح على الراوتر (الأدلة والقيم في `docs/TEST_REPORT.md` §3–§4 و`docs/screenshots/`) |
-| 2 — الأجهزة/Wi‑Fi قراءة/استهلاك تقديري/تصدير | 🟡 جارية | 2.1 (`fff5e5c`) و2.2 (`aa76730`) و2.3 (`6e2816e`) و2.4 (`45cba18`) و2.5 (`104a006`) مكتملة؛ 112 اختبار وحدة إجمالاً |
+| 2 — الأجهزة/Wi‑Fi قراءة/استهلاك تقديري/تصدير | 🟡 جارية | 2.1 (`fff5e5c`) و2.2 (`aa76730`) و2.3 (`6e2816e`) و2.4 (`45cba18`) و2.5 (`104a006`) و2.6 (`fce0635`) مكتملة؛ 134 اختبار وحدة إجمالاً |
 | 3 — الحجب/فك + مؤقت + Wi‑Fi كتابة | ⬜ لاحقاً | تتطلب تحققاً حياً من صيغ الكتابة أولاً |
 | 4 — خلفية/إشعارات/إضافات متحققة/Learn Mode/نسخ احتياطي/AR-EN | ⬜ لاحقاً | |
 | 5 — صقل/أمان/أداء/APK نهائي/توثيق | ⬜ لاحقاً | |
@@ -57,6 +57,7 @@
 ## 4. ما أُنجز فعلياً حتى الآن
 
 ### git
+- `fce0635`: المهمة 2.6 (محرّك الاستهلاك التقديري من `conn_speed`: `SpeedSample`/`BucketDelta`/`DateRange`/`UsageSummary` + `UsageIntegrator` + `BillingCycle` + `UsageStore`/`RoomUsageStore` + `UsageRepository` + `AppSettings.billingCycleStartDay` + ربط `UsageRepository` بـ `RouterRepository` و`ZoneId`/`UsageStore` في DI + اختبارات الوحدة `UsageIntegratorTest`/`BillingCycleTest`/`UsageRepositoryTest`/`RouterPreferencesTest`/`RouterRepositoryUsageTest`، وإجمالي اختبارات الوحدة 134).
 - `6751ddc` على `main` (ووسم `v1.0.0`): إصلاحات Compose + `.gitignore` + أيقونات Netis + صلاحية `contents: write` لمهمة الإصدار في CI.
 - `d000d5d`: إعادة تسمية الحزمة إلى `com.qusay.netiscontroller` + إضافة `docs/` + إتمام المهمة 1.1.
 - `920410a`: المهمة 1.2 (`StaticHostPolicy` + `LenientJson` + `Base64Codec` + الاختبارات).
@@ -133,12 +134,13 @@ $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
 ## 7. الخطوة التالية فوراً (لأي جلسة جديدة)
 
 1. اقرأ هذا الملف ثم `docs/TEST_REPORT.md` ثم `docs/IMPLEMENTATION_PLAN.md` ثم `docs/router-api.md` (عند الحاجة `docs/design.md`).
-2. **المرحلة 1 مكتملة وبوابتها اجتازت** (2026-12-28). **بانتظار موافقة المستخدم** ثم ابدأ المرحلة 2 (المهمة 2.1 TDD) وفق `docs/IMPLEMENTATION_PLAN.md`.
+2. **المرحلة 2:** المهام البرمجية 2.1–2.6 مكتملة. ابدأ المهمة 2.7 (شاشة الاستهلاك التقديري والمخططات والمجالات ودورة الفاتورة) ثم 2.8 (تصدير CSV/PDF) ثم بوابة خروج المرحلة 2 على الراوتر الحي وفق `docs/IMPLEMENTATION_PLAN.md`.
 3. بعد كل مهمة: `git commit` + تحديث هذا الملف (قسم الحالة + آخر مهمة مكتملة).
 4. **لا تبدأ المرحلة 3 (أي كتابة) قبل إثبات صيغ الكتابة على الجهاز وتسجيلها في `router-api.md`.**
 5. ملاحظة بيئة اختبار الأجهزة: على MIUI `V816` يجب منح `adb shell cmd appops set com.qusay.netiscontroller 10021 allow` بعد كل إعادة تثبيت لتشغيل اختبارات Compose UI، و`connectedDebugAndroidTest` يُزيل التطبيق بعد الجولة (تفاصيل في `docs/TEST_REPORT.md` §3).
 
 ### آخر مهمة مكتملة
+- **2.6 — محرّك الاستهلاك التقديري من `conn_speed` + دورة الفاتورة** (`fce0635`): `UsageModels` (`SpeedSample`/`BucketDelta`/`DateRange`/`UsageSummary`)؛ `UsageIntegrator` يدمج القراءات المتتالية داخل `1_000`..`10_000ms` (فجوة أكبر = تُهمَل لا تُحسب صفراً) ويقسّم عند حدود الساعة المحلية بالمنطقة الزمنية ويقرّب البايتات كعدد صحيح ويدمج الأجزاء في نفس الدلو؛ `BillingCycle` (`cycleRange` بقصّ اليوم لآخر الشهر وبداية الشهر التالي، و`lastDaysRange` 7 أيام شاملة اليوم)؛ `UsageStore`/`RoomUsageStore` (قراءة الدلاء `[from, to)` عبر `observeBuckets(from, toExclusive - 1)` وحفظ `upsertBucket` داخل معاملة)؛ `UsageRepository` (`recordSpeedReading`: يمسح الجلسة عند عدم توفر قراءة أو قيمة سالبة، ويحسب الدلتا من العينة السابقة ويحفظ العينة الجديدة؛ `breakSession`؛ `observeBuckets`؛ `observeSummary` مع `coverageRatio` مقصوصة 0..1؛ `clearAll`)؛ `AppSettings.billingCycleStartDay = 1` مع التحقق `1..31`؛ ربط `ZoneId`/`UsageStore`/`UsageRepository` في DI واستدعاء `recordSpeedReading` بعد نجاح `routerState` و`breakSession` عند فشله وعند تسجيل الخروج؛ 22 اختبار وحدة جديداً (134 إجمالاً).
 - **2.5 — قائمة الأجهزة وتفاصيلها وتسميتها محلياً + عدّادات اللوحة + صلاحية الإشعارات** (`104a006`): `DeviceCategory`/`DeviceIcon` و`KnownDeviceView.displayName` nullable (UI تستخدم «جهاز غير مسمى»)؛ `RouterRepository.refreshTick` يبني `RouterOwned` (WAN MAC/WAN/LAN/NIC MACs + wlan slots + LAN/WAN IPs) ويمرّر عملاء Wi‑Fi من آخر `WlanData` ثم `DeviceMerger.merge` → `DeviceRepository.sync`؛ `DevicesTabScreen` (لوحة القيادة + بحث بالاسم/IP/MAC + قائمة)؛ `DeviceDetailScreen` (IP/MAC/النوع/SSID/RSSI/حزم tx/rx + 4 حقول «Unavailable» + حوار تعديل محلي)؛ إخفاء شريط التبويبات في `device/{mac}`؛ `NotificationPermissionEffect` (طلب مرة واحدة على Android 13+ بعد الدخول)؛ عدّادات اللوحة (متصل/غير متصل/قديم/قواعد المنع من `filter`)؛ نصوص AR/EN؛ 3 اختبارات وحدة جديدة (112) و`DevicesScreensContentTest` يترجم (3 اختبارات).
 - **2.4 — توسيع `RouterRepository` + شاشات معلومات الراوتر/Wi‑Fi/الشبكة** (`45cba18`): `SnapshotKey.INFO` و`RouterRepositoryState` الموسّع (info/wanLan/wlan/filter/time/qos + `lastAuxError`)؛ `refreshTick(now, force)` يقرأ `routerState` كل tick ثم info/30s وwlan/15s وfilter/15s وwan_lan+time/60s، وفشل القراءة الثانوية لا يفشل الـ tick ويُبقي الكاش؛ `refreshQos` يخزّن QOS، `refreshSysLog` بلا كاش؛ `AppViewModel` يستخدم `refreshTick` و`refreshNow(force=true)`؛ شاشات `RouterInfoContent`/`NetworkContent`/`WifiContent` عديمة الحالة (قراءة فقط، الحرارة/الألياف/DSL = Unavailable، الفتحة 6/5GHz غير معروضة، أي قيمة غير معروفة = Unavailable) + `SettingsScreen` كقائمة + مسارات `settings/router-info|wifi|network` + نصوص AR/EN؛ 6 اختبارات وحدة جديدة (109) + اختبار Compose `ReadScreensContentTest` يترجم (4 اختبارات).
 - **2.3 — قراءات Wi‑Fi/WAN‑LAN/الوقت/الفلتر/QoS/سجل النظام + `WifiEnums`** (`6e2816e`): نماذج قراءة آمنة بلا أي حقل سري، دوال `readWlan/readWanLan/readTime/readFilter/readQos/readSysLog` بنفس `skk_get`، فك Base64 لـ SSID/timezone/comment، فتحات wlan مع الراديو والعملاء، و`WifiEnums` تقبل القيم المؤكدة فقط (0/2/4/6، 1/2/8/3/10/11، 0/1، 0→Auto و1..13→Fixed)؛ 6 fixtures حية منقّاة + 14 اختباراً جديداً (103 إجمالاً).
@@ -154,11 +156,12 @@ $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
 - **1.1 — اعتماديات الاختبار وإصلاح إعداد الشبكة** (`d000d5d`).
 
 ### التحقق الأخير (2026-12-28)
-- `./gradlew.bat testDebugUnitTest assembleDebug assembleDebugAndroidTest` → **BUILD SUCCESSFUL** (67 اختبار وحدة، 0 فشل).
-- `./gradlew.bat connectedDebugAndroidTest` على Xiaomi `23090RA98C` (Android 16/MIUI V816) → **BUILD SUCCESSFUL** (15 اختبار أجهزة، 0 فشل؛ مع منح `appops 10021` بعد إعادة التثبيت).
+- `./gradlew.bat testDebugUnitTest assembleDebug assembleDebugAndroidTest` → **BUILD SUCCESSFUL** (134 اختبار وحدة في 22 مجموعة، 0 فشل، 0 خطأ؛ و`assembleDebug` + `assembleDebugAndroidTest` ناجحان).
+- ملاحظة صدق: نتائج 2.6 أعلاه اختبارات وحدة JVM فقط؛ لم يُنفَّذ بعد اختبار حي على الراوتر لمحرّك الاستهلاك ولا اختبار شاشة الاستهلاك (تأتي في 2.7 ثم بوابة خروج المرحلة 2).
+- `./gradlew.bat connectedDebugAndroidTest` على Xiaomi `23090RA98C` (Android 16/MIUI V816) أُجري في بوابة المرحلة 1 → **BUILD SUCCESSFUL** (15 اختبار أجهزة، 0 فشل؛ مع منح `appops 10021` بعد إعادة التثبيت) ولم يُعَد في 2.6.
 - بوابة خروج المرحلة 1 على الراوتر الحي `192.168.1.1` → ✅ اجتازت (تفاصيل وأدلة في `docs/TEST_REPORT.md` §4).
 - فحص خلو الكود من `netcore_get`/`netcore_set`/`HttpLoggingInterceptor`/`Level.BODY` → لا نتائج.
 - تفاصيل النتائج في `docs/TEST_REPORT.md`، وقائمة «مختبر/غير مختبر» في `README.md`.
 
 ### المهمة التالية
-- **المهمة 2.6 — محرّك الاستهلاك التقديري من `conn_speed` + دورة الفاتورة** بـ TDD وفق `docs/IMPLEMENTATION_PLAN.md`.
+- **المهمة 2.7 — شاشة الاستهلاك (تقديري) والمخططات والمجالات ودورة الفاتورة** بـ TDD وفق `docs/IMPLEMENTATION_PLAN.md`.
