@@ -1,7 +1,7 @@
 # حالة العمل — Netis WF2409E Controller
 
 > **آخر تحديث:** 2026-12-28
-> **المرحلة الحالية:** 🟡 **المرحلة 2 جارية** — المرحلة 1 مكتملة وبوابتها اجتازت (2026-12-28)؛ المهمتان 2.1 و2.2 مكتملتان، التالية 2.3.
+> **المرحلة الحالية:** 🟡 **المرحلة 2 جارية** — المرحلة 1 مكتملة وبوابتها اجتازت (2026-12-28)؛ المهام 2.1–2.4 مكتملة، التالية 2.5.
 > **المسح القرائي مكتمل 2026-12-28:** جُلب `diagnose.html` و`access_control.html` من المتصفح المسجَّل (قراءة فقط) وأُغلقت آخر النقاط: `diagnose_type` (`1`=Ping، `2`=Tracert)، قيم راديوهات MAC filter (`mac_filter_status`: `1`=Enable/`0`=Disable؛ `mac_filter_mode`: `0`=whitelist/`1`=blacklist)، وترميز `wpaPsk` = Base64.
 > **اسم الحزمة:** `com.qusay.netiscontroller` (namespace + applicationId + جميع مسارات الكود والاختبارات) — غُيِّر قبل المرحلة 1 بناءً على طلب المستخدم، ولا يوجد أي أثر للاسم القديم في ملفات المشروع أو التوثيق. كل التغييرات مودَعة في git (آخر commit: بوابة خروج المرحلة 1)؛ لم يُدفع push.
 
@@ -39,7 +39,7 @@
 |---|---|---|
 | 0 — الاكتشاف والتوثيق | ✅ مكتملة | `router-api.md` + `design.md` + الخطة + هذا الملف (مودَعة في `d000d5d`). لا نقاط مسح قرائي متبقية. |
 | 1 — الأساس والقراءة الحقيقية (بدون كتابة) | ✅ مكتملة | 1.1–1.7 + بوابة الخروج الحية (2026-12-28): 67 اختبار وحدة ناجح، 15 اختبار أجهزة ناجح على Xiaomi 23090RA98C (Android 16/MIUI V816)، اختبار حي ناجح على الراوتر (الأدلة والقيم في `docs/TEST_REPORT.md` §3–§4 و`docs/screenshots/`) |
-| 2 — الأجهزة/Wi‑Fi قراءة/استهلاك تقديري/تصدير | 🟡 جارية | 2.1 (`fff5e5c`) و2.2 (`aa76730`) مكتملتان؛ 89 اختبار وحدة إجمالاً |
+| 2 — الأجهزة/Wi‑Fi قراءة/استهلاك تقديري/تصدير | 🟡 جارية | 2.1 (`fff5e5c`) و2.2 (`aa76730`) و2.3 (`6e2816e`) و2.4 (`45cba18`) مكتملة؛ 109 اختبار وحدة إجمالاً |
 | 3 — الحجب/فك + مؤقت + Wi‑Fi كتابة | ⬜ لاحقاً | تتطلب تحققاً حياً من صيغ الكتابة أولاً |
 | 4 — خلفية/إشعارات/إضافات متحققة/Learn Mode/نسخ احتياطي/AR-EN | ⬜ لاحقاً | |
 | 5 — صقل/أمان/أداء/APK نهائي/توثيق | ⬜ لاحقاً | |
@@ -65,6 +65,8 @@
 - `99a70d6`: المهمة 1.5 (Room v2 + `MIGRATION_1_2` + DAOs + مخططان 1/2 + `MigrationTest` و`DaoTest`).
 - `67e7409`: الممتان 1.6 + 1.7 (Repository كاش-أولاً + `PollingPolicy` + `NetworkUtils` + `AppViewModel` + شاشة الدخول + تبويبات ثلاثية + `DashboardSection` + نصوص AR/EN + حذف الطبقة الوهمية وRetrofit والخدمات القديمة).
 - `417f4f5`: تحديث `docs/WORK_STATUS.md` و`README.md` وإضافة `docs/TEST_REPORT.md`.
+- `45cba18`: المهمة 2.4 (توسيع `RouterRepositoryState` + `refreshTick(now, force)` بفواصل زمنية + `refreshQos`/`refreshSysLog` + `SettingsViewModel` + شاشات Router Info / Wi‑Fi / Network القراءة فقط + مسارات + نصوص AR/EN + اختبارات).
+- `6e2816e`: المهمة 2.3 (`WlanData`/`WanLanData`/`TimeData`/`FilterData`/`QosData`/`SysLogData` + `readWlan/readWanLan/readTime/readFilter/readQos/readSysLog` + `WifiEnums` + fixtures حية منقّاة + §2.13 في `router-api.md`).
 - `aa76730`: المهمة 2.2 (`DeviceRepository` + `DeviceEventNotifier`/`AndroidDeviceNotifier` + قناة `new_devices` + إعداد `newDeviceNotifications` + اختباراتها).
 - `fff5e5c`: المهمة 2.1 (`DeviceModels`/`DeviceMerger`/`DeviceStatusCalculator` + اختباراتها).
 - `e3998ca`: بوابة خروج المرحلة 1 الحية (2026-12-28) + إصلاحات اكتُشفت حياً: عرض الموديل/الإصدار على شاشة الدخول من الاكتشاف، الحفاظ على `deviceName` عند تحديث `routerState`، إعادة المحاولة تلقائياً عند عودة الشبكة بعد تشغيل بارد بلا شبكة، وإصلاح `return@Column` المبكر في Compose؛ مع اختبار `loginShowsDetectedRouterIdentity` واختبار وحدة `deviceName`، ولقطات `docs/screenshots/`، وتحديثات `docs/TEST_REPORT.md` و`docs/router-api.md`.
@@ -136,6 +138,8 @@ $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
 5. ملاحظة بيئة اختبار الأجهزة: على MIUI `V816` يجب منح `adb shell cmd appops set com.qusay.netiscontroller 10021 allow` بعد كل إعادة تثبيت لتشغيل اختبارات Compose UI، و`connectedDebugAndroidTest` يُزيل التطبيق بعد الجولة (تفاصيل في `docs/TEST_REPORT.md` §3).
 
 ### آخر مهمة مكتملة
+- **2.4 — توسيع `RouterRepository` + شاشات معلومات الراوتر/Wi‑Fi/الشبكة** (`45cba18`): `SnapshotKey.INFO` و`RouterRepositoryState` الموسّع (info/wanLan/wlan/filter/time/qos + `lastAuxError`)؛ `refreshTick(now, force)` يقرأ `routerState` كل tick ثم info/30s وwlan/15s وfilter/15s وwan_lan+time/60s، وفشل القراءة الثانوية لا يفشل الـ tick ويُبقي الكاش؛ `refreshQos` يخزّن QOS، `refreshSysLog` بلا كاش؛ `AppViewModel` يستخدم `refreshTick` و`refreshNow(force=true)`؛ شاشات `RouterInfoContent`/`NetworkContent`/`WifiContent` عديمة الحالة (قراءة فقط، الحرارة/الألياف/DSL = Unavailable، الفتحة 6/5GHz غير معروضة، أي قيمة غير معروفة = Unavailable) + `SettingsScreen` كقائمة + مسارات `settings/router-info|wifi|network` + نصوص AR/EN؛ 6 اختبارات وحدة جديدة (109) + اختبار Compose `ReadScreensContentTest` يترجم (4 اختبارات).
+- **2.3 — قراءات Wi‑Fi/WAN‑LAN/الوقت/الفلتر/QoS/سجل النظام + `WifiEnums`** (`6e2816e`): نماذج قراءة آمنة بلا أي حقل سري، دوال `readWlan/readWanLan/readTime/readFilter/readQos/readSysLog` بنفس `skk_get`، فك Base64 لـ SSID/timezone/comment، فتحات wlan مع الراديو والعملاء، و`WifiEnums` تقبل القيم المؤكدة فقط (0/2/4/6، 1/2/8/3/10/11، 0/1، 0→Auto و1..13→Fixed)؛ 6 fixtures حية منقّاة + 14 اختباراً جديداً (103 إجمالاً).
 - **2.2 — `DeviceRepository` + التتبع + إشعار الجهاز الجديد** (`aa76730`): `sync` يدمج قائمة `MergedClient` مع Room (`devices` + `device_observations` بحد 5 دقائق و7 أيام)، يحفظ `firstSeen`/الحقول المخصصة، يضع الغائبين OFFLINE دون حذفهم، يخزّن `SnapshotKey.DEVICES` بلا بيانات حساسة (عدد فقط)، ويشعر مرة واحدة للأجهزة الجديدة عبر قناة `new_devices` مع احترام الإعداد والصلاحية؛ `updateMetadata` يحول الفراغ إلى null؛ 9 اختبارات جديدة (89 إجمالاً).
 - **2.1 — `DeviceMerger` + `DeviceStatusCalculator`** (`fff5e5c`): تطبيع MAC والتحقق من unicast ورفض البث/multicast/الصفر، دمج ARP+Wi‑Fi بلا تكرار مع تفضيل اسم ARP غير المجهول وحفظ `commentRawB64` واستبعاد MAC/IP الراوتر، ترتيب ثابت، `isRandomizedMac`، وحالات ONLINE/OFFLINE/STALE بحد 24 ساعة؛ 13 اختباراً ناجحاً (إجمالي الوحدة 80).
 - **بوابة خروج المرحلة 1 على الراوتر الحي** (2026-12-28): نجحت كل بنود البوابة عدا مسار انتهاء الجلسة (مُختبر آلياً فقط)؛ القيم الحية ومطابقة PC والأوقات واللقطات في `docs/TEST_REPORT.md` §4. إصلاحات حية: هوية الاكتشاف على شاشة الدخول، `deviceName`، إعادة الاتصال بعد تشغيل بارد بلا شبكة، وإصلاح `return@Column` في Compose.
@@ -155,4 +159,4 @@ $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
 - تفاصيل النتائج في `docs/TEST_REPORT.md`، وقائمة «مختبر/غير مختبر» في `README.md`.
 
 ### المهمة التالية
-- **المهمة 2.3 — Wi‑Fi/WAN‑LAN/الوقت/الفلتر/QoS/سجل النظام (قراءات + `WifiEnums` + توثيق الحقول)** بـ TDD وفق `docs/IMPLEMENTATION_PLAN.md`.
+- **المهمة 2.5 — قائمة الأجهزة وتفاصيلها وتسميتها محلياً + عدّادات اللوحة + صلاحية الإشعارات** بـ TDD وفق `docs/IMPLEMENTATION_PLAN.md`.
