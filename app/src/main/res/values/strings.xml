@@ -85,6 +85,8 @@
     <string name="dialog_confirm">Confirm</string>
     <string name="host_invalid">Enter a valid local IP address</string>
     <string name="login_detected_host">Router: %1$s</string>
+    <string name="login_detected_model">Model: %1$s</string>
+    <string name="login_detected_version">Firmware: %1$s</string>
     <string name="login_failed_wrong_credentials">Wrong password</string>
     <string name="login_failed_network">Cannot reach the router</string>
     <string name="login_failed_unsupported_router">This router is not supported</string>

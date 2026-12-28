@@ -97,6 +97,8 @@ fun RouterAppContent(
             isLoggingIn = uiState.isLoggingIn,
             failure = uiState.loginFailure,
             detectedHost = uiState.detectedHost,
+            detectedModel = uiState.detectedModel,
+            detectedVersion = uiState.detectedVersion,
             onLogin = onLogin,
             onConnectHost = onConnectHost,
         )

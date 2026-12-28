@@ -4,7 +4,7 @@
 
 ## الحالة الحالية
 
-- **المرحلة 1 (قراءة فقط) — الكود مكتمل، بوابة الاختبار الحي معلّقة.**
+- **المرحلة 1 (قراءة فقط) — مكتملة، وبوابة الاختبار الحي على الراوتر اجتازت (2026-12-28).**
 - التطبيق يتصل حالياً بالراوتر عبر `http://<gateway>` المحلي فقط، باكتشاف تلقائي للبوابة، وتسجيل دخول بكلمة المرور فقط (بدون اسم مستخدم).
 - **الكتابة على الراوتر غير مفعّلة في هذه المرحلة** (الحجب/فك الحجب، إعدادات Wi‑Fi، QoS، إلخ تأتي في المراحل 3–4).
 
@@ -12,11 +12,12 @@
 
 | البند | الحالة |
 |---|---|
-| 66 اختبار وحدة JVM (HostPolicy، LenientJson، Base64، CgiClient، RouterApi، Preferences، Discovery، SessionManager، Polling، Repository، Formatters) | ✅ نُفِّذت ونجحت |
+| 67 اختبار وحدة JVM (HostPolicy، LenientJson، Base64، CgiClient، RouterApi، Preferences، Discovery، SessionManager، Polling، Repository، Formatters) | ✅ نُفِّذت ونجحت |
 | بناء `assembleDebug` و`assembleDebugAndroidTest` | ✅ نجح |
 | خلو الكود من الطبقة الوهمية و`HttpLoggingInterceptor` | ✅ لا نتائج |
-| اختبارات androidTest (SecurityManager، Migration v1→v2، DAO، واجهة Compose) | ⚠️ مُصرَّفة فقط — لم تُنفَّذ (لا جهاز موصول) |
-| اختبار حي على الراوتر `192.168.1.1` من الهاتف | ⬜ معلّق (بوابة خروج المرحلة 1) |
+| 15 اختبار أجهزة androidTest (SecurityManager، Migration v1→v2، DAO، واجهة Compose) على Xiaomi `23090RA98C` (Android 16/MIUI V816) | ✅ نُفِّذت ونجحت (`connectedDebugAndroidTest`؛ على MIUI يلزم منح `appops 10021` بعد كل إعادة تثبيت — انظر `docs/TEST_REPORT.md` §3) |
+| اختبار حي على الراوتر `192.168.1.1` من الهاتف (اكتشاف تلقائي، دخول حقيقي ومطابقة PC، إعادة فتح، Wi‑Fi off/on، كلمة مرور خاطئة، لقطات AR/EN) | ✅ اجتاز (2026-12-28) — القيم والأوقات واللقطات في `docs/TEST_REPORT.md` §4 و`docs/screenshots/` |
+| مسار انتهاء الجلسة حياً | ⚠️ مُختبر آلياً فقط (لم يُعَد إنتاجه حياً) |
 
 التفاصيل في `docs/TEST_REPORT.md` و`docs/WORK_STATUS.md`.
 
@@ -27,7 +28,7 @@
 - **تسجيل دخول حقيقي**: `login.cgi` بـ Base64 فقط، والنجاح يتطلب `["SUCCESS"]` + قراءة ناجحة لـ `routerState` + `passwd != "0"`.
 - **كاش أولاً**: لوحة القيادة تُعرض من Room فوراً ثم تُحدَّث من `routerState` و`routerInfo`.
 - **ثلاثة تبويبات**: الأجهزة (مع لوحة القيادة) · الاستهلاك (نائب صادق) · الإعدادات (نائب صادق + تسجيل خروج).
-- **عربي/إنجليزي** للنصوص الحالية (RTL مدعوم).
+- **عربي/إنجليزي** للنصوص الحالية (RTL مدعوم؛ تبديل اللغة الكامل مؤجل للمرحلة 4).
 
 ## 🛠️ البناء
 
@@ -40,6 +41,7 @@
 ```
 ./gradlew.bat connectedDebugAndroidTest --console=plain
 ```
+  ملاحظة MIUI: بعد إعادة التثبيت يُمنح `adb shell cmd appops set com.qusay.netiscontroller 10021 allow` لتشغيل اختبارات Compose UI، و`connectedDebugAndroidTest` يُزيل التطبيق بعد الجولة.
 
 ## 📚 التوثيق
 

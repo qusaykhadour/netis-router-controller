@@ -35,8 +35,11 @@ class RouterRepository @Inject constructor(
     private val _state = MutableStateFlow(RouterRepositoryState())
     val state: StateFlow<RouterRepositoryState> = _state.asStateFlow()
 
+    private val _discovered = MutableStateFlow<DiscoveredRouter?>(null)
+    val discovered: StateFlow<DiscoveredRouter?> = _discovered.asStateFlow()
+
     private val refreshMutex = Mutex()
-    private var started = false
+    private val startMutex = Mutex()
     private var lastInfoAttemptAt: Long? = null
 
     init {
@@ -54,14 +57,18 @@ class RouterRepository @Inject constructor(
         }
     }
 
-    /** Idempotent: loads the cache, runs discovery/bootstrap, then refreshes when logged in. */
+    /** Runs discovery/bootstrap, then refreshes when logged in. Safe to call again after a failure. */
     suspend fun start() {
-        if (started) return
-        started = true
-        val boot = session.bootstrap()
-        if (boot is ApiResult.Failure) return
-        if (session.authState.value is com.qusay.netiscontroller.data.router.AuthState.LoggedIn) {
-            refreshCore()
+        if (!startMutex.tryLock()) return
+        try {
+            val boot = session.bootstrap()
+            if (boot is ApiResult.Failure) return
+            if (boot is ApiResult.Success) _discovered.value = boot.value
+            if (session.authState.value is com.qusay.netiscontroller.data.router.AuthState.LoggedIn) {
+                refreshCore()
+            }
+        } finally {
+            startMutex.unlock()
         }
     }
 
@@ -98,7 +105,7 @@ class RouterRepository @Inject constructor(
                 model = identity.model,
                 version = identity.version,
                 vendor = identity.vender,
-                deviceName = identity.deviceName,
+                deviceName = identity.deviceName ?: cached?.deviceName,
                 uptimeSeconds = routerState.uptimeSeconds,
                 connected = routerState.connected,
                 wanIp = routerState.stWanIpAddr,
@@ -163,7 +170,11 @@ class RouterRepository @Inject constructor(
         return result
     }
 
-    suspend fun connect(manualHost: String?): ApiResult<DiscoveredRouter> = session.connect(manualHost)
+    suspend fun connect(manualHost: String?): ApiResult<DiscoveredRouter> {
+        val result = session.connect(manualHost)
+        if (result is ApiResult.Success) _discovered.value = result.value
+        return result
+    }
 
     suspend fun logout(clearSavedPassword: Boolean) {
         session.logout(clearSavedPassword)

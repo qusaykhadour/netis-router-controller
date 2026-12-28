@@ -67,13 +67,12 @@ fun DashboardSection(
                 style = MaterialTheme.typography.bodyLarge,
                 color = TextSecondary,
             )
-            return@Column
+        } else {
+            ConnectionCard(state, snapshot)
+            RouterCard(snapshot)
+            NetworkCard(snapshot)
+            HealthCard(snapshot)
         }
-
-        ConnectionCard(state, snapshot)
-        RouterCard(snapshot)
-        NetworkCard(snapshot)
-        HealthCard(snapshot)
     }
 }
 

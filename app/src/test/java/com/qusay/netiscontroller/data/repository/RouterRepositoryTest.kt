@@ -189,6 +189,24 @@ class RouterRepositoryTest {
     }
 
     @Test
+    fun `routerState refresh within info interval keeps deviceName from routerInfo`() = runBlocking {
+        enqueue(stateJson())
+        enqueue(infoJson())
+        repository.refreshCore(now = 1_000L)
+        assertEquals("Netis-WF2409E", repository.state.value.dashboard?.deviceName)
+
+        now = 2_000L
+        enqueue(stateJson(uptime = "392200"))
+        val result = repository.refreshCore(now = 2_000L)
+        assertTrue(result is RefreshResult.Updated)
+        val dash = repository.state.value.dashboard!!
+        assertEquals(392200L, dash.uptimeSeconds)
+        assertEquals("Netis-WF2409E", dash.deviceName)
+        assertEquals(14, dash.cpuPercent)
+        assertEquals(56, dash.memPercent)
+    }
+
+    @Test
     fun `network failure keeps old dashboard and marks offline then later success recovers`() = runBlocking {
         enqueue(stateJson())
         enqueue(infoJson())

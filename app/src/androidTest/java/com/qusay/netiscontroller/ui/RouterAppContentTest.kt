@@ -75,6 +75,25 @@ class RouterAppContentTest {
     }
 
     @Test
+    fun loginShowsDetectedRouterIdentity() {
+        setContent(
+            AppUiState(
+                auth = AuthState.LoggedOut,
+                detectedHost = "192.168.1.1",
+                detectedModel = "WF2409E",
+                detectedVersion = "WF2409E-V4.0.1.4296",
+            ),
+        )
+
+        composeRule.onNodeWithText(context.getString(R.string.login_detected_host, "192.168.1.1"))
+            .assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.login_detected_model, "WF2409E"))
+            .assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.login_detected_version, "WF2409E-V4.0.1.4296"))
+            .assertIsDisplayed()
+    }
+
+    @Test
     fun needsInitialPasswordShowsGuidanceAndSendsNoRequest() {
         var loginCalls = 0
         setContent(

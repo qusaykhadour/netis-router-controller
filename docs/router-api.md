@@ -68,10 +68,11 @@ Some apps have their own `app=` value (e.g. `base`, `mac_filter`, `qos`, `reboot
 
 - `login.cgi` form field: `password=<Base64(UTF-8(password))>` (no username field, no `mode_name`; no username field observed in `js_login.js`).
 - **Success criterion [JS `js_login.js:22-36`]**: the `login.cgi` response body must parse as an array whose first element is `"SUCCESS"` (`data[0] == "SUCCESS"`), then the router UI navigates to `index.html`. Any other parseable response shows "login failed". HTTP 200 alone or a redirect is **not** the criterion.
+- **Failure response [LIVE 2026-12-28]**: `login.cgi` with a wrong or empty `password` returns HTTP 200 with body `["21"]` (no `Set-Cookie`); the app treats any first element other than `"SUCCESS"` as `LoginRejected`.
 - If `passwd == "0"` in `app=base`, the login page shows a mandatory set-password dialog [JS `js_login.js:78-111,133-142`]: it posts `skk_set.cgi` with `mode_name=skk_set&app=passwd&passwd_set=passwd_set&password=<b64>&new_pwd_confirm=<b64>&wl_link=0`, handles the response via `handleResponse`, then redirects to `login.html`.
 - HAR #1 requests carried **no `Cookie` header**, and Python probes with no cookies received full CGI data while `index.html`/`diagnose.html` returned the 5087-byte `login.html` redirect. Session is likely bound to client IP (and/or CGI auth is weakly enforced). **Do not rely on this**: app must log in, store credentials in Keystore-encrypted storage, handle login HTML / unparseable responses as "session expired" and re-authenticate.
 - `app=base` is called by the login page before authentication (`lang.getVendor`) [JS].
-- **Logout [JS `header.js` `signOut(true)`, verified live 2026-12-28]**: `POST /cgi-bin/login_exit.cgi` with form `{app:"exit", wl_link:0}` (no `mode_name`). Success = parsed array `data[0]=="SUCCESS"` → UI redirects to `login.html?s=exitcommand`; otherwise shows exit-fail. (Not executed during the read-only scan.)
+- **Logout [JS `header.js` `signOut(true)`, verified live 2026-12-28]**: `POST /cgi-bin/login_exit.cgi` with form `{app:"exit", wl_link:0}` (no `mode_name`). Success = parsed array `data[0]=="SUCCESS"` → UI redirects to `login.html?s=exitcommand`; otherwise shows exit-fail. (Executed live 2026-12-28 from the PC during the Phase 1 exit gate: returned `["SUCCESS"]`; no router configuration changed.)
 
 ### Data encoding quirks [LIVE + JS]
 

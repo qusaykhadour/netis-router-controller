@@ -28,6 +28,8 @@ data class AppUiState(
     val isLoggingIn: Boolean = false,
     val loginFailure: LoginFailure? = null,
     val detectedHost: String? = null,
+    val detectedModel: String? = null,
+    val detectedVersion: String? = null,
     val rememberPassword: Boolean = true,
 )
 
@@ -44,18 +46,27 @@ class AppViewModel @Inject constructor(
     private val detectedHost = MutableStateFlow<String?>(null)
 
     val uiState: StateFlow<AppUiState> = combine(
-        combine(session.authState, repo.state) { auth, repository -> auth to repository },
+        session.authState,
+        repo.state,
+        repo.discovered,
         combine(prefs.settings, isLoggingIn, loginFailure, detectedHost) { settings, loggingIn, failure, host ->
             LocalState(loggingIn, failure, host, settings.rememberPassword)
         },
-    ) { (auth, repository), local ->
-        val host = hostFromAuth(auth) ?: local.detectedHost
+    ) { auth, repository, discovered, local ->
+        val host = hostFromAuth(auth) ?: discovered?.candidate?.host ?: local.detectedHost
+        val identity = when (auth) {
+            is AuthState.LoggedIn -> auth.router
+            is AuthState.NeedsInitialPassword -> auth.identity
+            else -> discovered?.base?.identity
+        }
         AppUiState(
             auth = auth,
             repository = repository,
             isLoggingIn = local.isLoggingIn,
             loginFailure = local.loginFailure,
             detectedHost = host,
+            detectedModel = identity?.model,
+            detectedVersion = identity?.version,
             rememberPassword = local.rememberPassword,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, AppUiState())
@@ -71,7 +82,11 @@ class AppViewModel @Inject constructor(
         viewModelScope.launch { repo.start() }
         viewModelScope.launch {
             networkUtils.observeNetworkChanges().collect {
-                if (session.authState.value is AuthState.LoggedIn) refreshNow()
+                if (session.authState.value is AuthState.LoggedIn) {
+                    refreshNow()
+                } else if (networkUtils.isLocalNetworkAvailable()) {
+                    launch { repo.start() }
+                }
             }
         }
     }

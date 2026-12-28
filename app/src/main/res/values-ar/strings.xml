@@ -85,6 +85,8 @@
     <string name="dialog_confirm">تأكيد</string>
     <string name="host_invalid">أدخل عنوان IP محلياً صالحاً</string>
     <string name="login_detected_host">الراوتر: %1$s</string>
+    <string name="login_detected_model">الموديل: %1$s</string>
+    <string name="login_detected_version">الإصدار: %1$s</string>
     <string name="login_failed_wrong_credentials">كلمة المرور غير صحيحة</string>
     <string name="login_failed_network">تعذر الوصول إلى الراوتر</string>
     <string name="login_failed_unsupported_router">هذا الراوتر غير مدعوم</string>

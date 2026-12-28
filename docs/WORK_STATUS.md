@@ -1,9 +1,9 @@
 # حالة العمل — Netis WF2409E Controller
 
-> **آخر تحديث:** 2026-12-29
-> **المرحلة الحالية:** انتهت مهام المرحلة 1 البرمجية (1.1–1.7) — **بوابة خروج المرحلة 1 (اختبار حي على الهاتف والراوتر) معلّقة**.
+> **آخر تحديث:** 2026-12-28
+> **المرحلة الحالية:** ✅ **المرحلة 1 مكتملة** — الكود (1.1–1.7) وبوابة الخروج الحية على الراوتر اجتازت (2026-12-28). **بانتظار موافقة المستخدم للانتقال إلى المرحلة 2.**
 > **المسح القرائي مكتمل 2026-12-28:** جُلب `diagnose.html` و`access_control.html` من المتصفح المسجَّل (قراءة فقط) وأُغلقت آخر النقاط: `diagnose_type` (`1`=Ping، `2`=Tracert)، قيم راديوهات MAC filter (`mac_filter_status`: `1`=Enable/`0`=Disable؛ `mac_filter_mode`: `0`=whitelist/`1`=blacklist)، وترميز `wpaPsk` = Base64.
-> **اسم الحزمة:** `com.qusay.netiscontroller` (namespace + applicationId + جميع مسارات الكود والاختبارات) — غُيِّر قبل المرحلة 1 بناءً على طلب المستخدم، ولا يوجد أي أثر للاسم القديم في ملفات المشروع أو التوثيق. التغييرات الحالية غير المودَعة: تغيير اسم الحزمة + `docs/design.md`, `docs/router-api.md`, `docs/IMPLEMENTATION_PLAN.md`, `docs/WORK_STATUS.md`.
+> **اسم الحزمة:** `com.qusay.netiscontroller` (namespace + applicationId + جميع مسارات الكود والاختبارات) — غُيِّر قبل المرحلة 1 بناءً على طلب المستخدم، ولا يوجد أي أثر للاسم القديم في ملفات المشروع أو التوثيق. كل التغييرات مودَعة في git (آخر commit: بوابة خروج المرحلة 1)؛ لم يُدفع push.
 
 ---
 
@@ -38,7 +38,7 @@
 | المرحلة | الحالة | ملاحظات |
 |---|---|---|
 | 0 — الاكتشاف والتوثيق | ✅ مكتملة | `router-api.md` + `design.md` + الخطة + هذا الملف (مودَعة في `d000d5d`). لا نقاط مسح قرائي متبقية. |
-| 1 — الأساس والقراءة الحقيقية (بدون كتابة) | 🟡 الكود مكتمل | 1.1–1.7 مودَعة؛ 66 اختبار وحدة ناجح؛ اختبارات androidTest مُصرَّفة فقط (لا جهاز)؛ بوابة الخروج الحي معلّقة (انظر `docs/TEST_REPORT.md`) |
+| 1 — الأساس والقراءة الحقيقية (بدون كتابة) | ✅ مكتملة | 1.1–1.7 + بوابة الخروج الحية (2026-12-28): 67 اختبار وحدة ناجح، 15 اختبار أجهزة ناجح على Xiaomi 23090RA98C (Android 16/MIUI V816)، اختبار حي ناجح على الراوتر (الأدلة والقيم في `docs/TEST_REPORT.md` §3–§4 و`docs/screenshots/`) |
 | 2 — الأجهزة/Wi‑Fi قراءة/استهلاك تقديري/تصدير | ⬜ لاحقاً | |
 | 3 — الحجب/فك + مؤقت + Wi‑Fi كتابة | ⬜ لاحقاً | تتطلب تحققاً حياً من صيغ الكتابة أولاً |
 | 4 — خلفية/إشعارات/إضافات متحققة/Learn Mode/نسخ احتياطي/AR-EN | ⬜ لاحقاً | |
@@ -64,6 +64,8 @@
 - `194773b`: المهمة 1.4 (`SecurityManager` AES-GCM + `CredentialsStore` + `RouterPreferences` + `GatewayDiscovery` + `SessionManager` + الاختبارات، واختبار أداة لـ `SecurityManager`).
 - `99a70d6`: المهمة 1.5 (Room v2 + `MIGRATION_1_2` + DAOs + مخططان 1/2 + `MigrationTest` و`DaoTest`).
 - `67e7409`: الممتان 1.6 + 1.7 (Repository كاش-أولاً + `PollingPolicy` + `NetworkUtils` + `AppViewModel` + شاشة الدخول + تبويبات ثلاثية + `DashboardSection` + نصوص AR/EN + حذف الطبقة الوهمية وRetrofit والخدمات القديمة).
+- `417f4f5`: تحديث `docs/WORK_STATUS.md` و`README.md` وإضافة `docs/TEST_REPORT.md`.
+- `c44c51a`: بوابة خروج المرحلة 1 الحية (2026-12-28) + إصلاحات اكتُشفت حياً: عرض الموديل/الإصدار على شاشة الدخول من الاكتشاف، الحفاظ على `deviceName` عند تحديث `routerState`، إعادة المحاولة تلقائياً عند عودة الشبكة بعد تشغيل بارد بلا شبكة، وإصلاح `return@Column` المبكر في Compose؛ مع اختبار `loginShowsDetectedRouterIdentity` واختبار وحدة `deviceName`، ولقطات `docs/screenshots/`، وتحديثات `docs/TEST_REPORT.md` و`docs/router-api.md`.
 
 ### التوثيق (المرحلة 0)
 - `docs/router-api.md`: البروتوكول، القراءات الحية، أوامر الكتابة من JS، مصفوفة القدرات، البنود المفتوحة.
@@ -101,7 +103,7 @@
 - [x] **قيم `value=` الحرفية** لراديوهات `mac_filter_status`/`mac_filter_mode`: **مؤكدة** من `access_control.html` المسجَّلة (`1`=Enable/`0`=Disable؛ `0`=whitelist/`1`=blacklist) — §3.5. لا ترجيح متبقٍ.
 - [ ] **WPS/الضيف/الـ QoS:** صيغ `app=` وبوابات التحقق غير مثبتة بعد → `VerificationGate` = false افتراضياً وتُخفى الميزة إن لم تُثبت.
 - [x] **وحدات QoS**: مؤكدة حياً = Mbps (`router-api.md` §2.6).
-- [ ] **جلسة `login.cgi` والكوكيز:** فعلياً GET CGI من PC نجح بدون كوكيز؛ التطبيق سيطبّق بروتوكول تسجيل دخول/انتهاء جلسة كامل احتياطاً (يُختبر حياً في بوابة 1).
+- [~] **جلسة `login.cgi` والكوكيز:** تسجيل الدخول الحقيقي نجح من التطبيق بكلمة المرور فقط على الهاتف (بوابة 1، 2026-12-28)، والفشل يعيد `["21"]` (موثّق في `router-api.md`). القراءات نجحت دون كوكيز بينما `index.html` يعيد 302 إلى `login.html`. انتهاء الجلسة مُختبر آلياً فقط ولم يُعَد إنتاجه حياً.
 - [ ] **HAR #2** غير مطلوب حالياً (قرار المستخدم: المتابعة بما لدينا واختبار الكتابة على الراوتر في المرحلة 3).
 
 ---
@@ -126,11 +128,13 @@ $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
 ## 7. الخطوة التالية فوراً (لأي جلسة جديدة)
 
 1. اقرأ هذا الملف ثم `docs/TEST_REPORT.md` ثم `docs/IMPLEMENTATION_PLAN.md` ثم `docs/router-api.md` (عند الحاجة `docs/design.md`).
-2. نفّذ **بوابة خروج المرحلة 1** على الراوتر الحي `192.168.1.1` من جهاز أندرويد موصول (تفاصيلها في `docs/IMPLEMENTATION_PLAN.md` §بوابة خروج المرحلة 1 وفي `docs/TEST_REPORT.md` §4): ثبّت `app-debug.apk`، شغّل `connectedDebugAndroidTest`، وسجّل النتائج والقيم الحية في `docs/TEST_REPORT.md` وحدّث `README.md` ثم أبلغ المستخدم وانتظر موافقته على المرحلة 2.
+2. **المرحلة 1 مكتملة وبوابتها اجتازت** (2026-12-28). **بانتظار موافقة المستخدم** ثم ابدأ المرحلة 2 (المهمة 2.1 TDD) وفق `docs/IMPLEMENTATION_PLAN.md`.
 3. بعد كل مهمة: `git commit` + تحديث هذا الملف (قسم الحالة + آخر مهمة مكتملة).
 4. **لا تبدأ المرحلة 3 (أي كتابة) قبل إثبات صيغ الكتابة على الجهاز وتسجيلها في `router-api.md`.**
+5. ملاحظة بيئة اختبار الأجهزة: على MIUI `V816` يجب منح `adb shell cmd appops set com.qusay.netiscontroller 10021 allow` بعد كل إعادة تثبيت لتشغيل اختبارات Compose UI، و`connectedDebugAndroidTest` يُزيل التطبيق بعد الجولة (تفاصيل في `docs/TEST_REPORT.md` §3).
 
 ### آخر مهمة مكتملة
+- **بوابة خروج المرحلة 1 على الراوتر الحي** (2026-12-28): نجحت كل بنود البوابة عدا مسار انتهاء الجلسة (مُختبر آلياً فقط)؛ القيم الحية ومطابقة PC والأوقات واللقطات في `docs/TEST_REPORT.md` §4. إصلاحات حية: هوية الاكتشاف على شاشة الدخول، `deviceName`، إعادة الاتصال بعد تشغيل بارد بلا شبكة، وإصلاح `return@Column` في Compose.
 - **1.7 — شاشة الدخول + هيكل التبويبات الثلاثة + لوحة القيادة + حذف الطبقة الوهمية** (commit `67e7409`): `AppViewModel`، `RouterApp`/`RouterAppContent`، `LoginScreen` (حقل كلمة مرور واحد + تذكرني + حوار تغيير العنوان + حالة `NeedsInitialPassword`)، `DashboardSection`، `UsageScreen`/`SettingsScreen` نائبان صادقان، `Formatters`، نصوص AR/EN، وحُذفت `data/api/` و`worker/` و`RouterViewModel`/`DevicesScreen` وRetrofit وأُزيلت صلاحيات/خدمة المراقبة القديمة.
 - **1.6 — `RouterRepository` كاش-أولاً + `PollingPolicy` + مراقبة الشبكة** (في `67e7409`): `Clock`/`AppModule`، `RouterSnapshotStore`، `RouterRepository` (single-flight، دمج CPU/RAM عند نجاح `routerInfo` فقط، حفظ snapshot آمن بلا أسرار)، `NetworkUtils.observeNetworkChanges`، اختبارات `PollingPolicyTest` و`RouterRepositoryTest`.
 - **1.5 — Room v2 + `MIGRATION_1_2` + DAOs** (`99a70d6`).
@@ -139,11 +143,12 @@ $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
 - **1.2 — `StaticHostPolicy` + `LenientJson` + `Base64Codec`** (`920410a`).
 - **1.1 — اعتماديات الاختبار وإصلاح إعداد الشبكة** (`d000d5d`).
 
-### التحقق الأخير (2026-12-29)
-- `./gradlew.bat testDebugUnitTest assembleDebug assembleDebugAndroidTest` → **BUILD SUCCESSFUL** (66 اختبار وحدة، 0 فشل).
-- اختبارات androidTest الأربعة مُصرَّفة لكن لم تُنفَّذ لأن `adb devices` فارغ (لا جهاز موصول).
+### التحقق الأخير (2026-12-28)
+- `./gradlew.bat testDebugUnitTest assembleDebug assembleDebugAndroidTest` → **BUILD SUCCESSFUL** (67 اختبار وحدة، 0 فشل).
+- `./gradlew.bat connectedDebugAndroidTest` على Xiaomi `23090RA98C` (Android 16/MIUI V816) → **BUILD SUCCESSFUL** (15 اختبار أجهزة، 0 فشل؛ مع منح `appops 10021` بعد إعادة التثبيت).
+- بوابة خروج المرحلة 1 على الراوتر الحي `192.168.1.1` → ✅ اجتازت (تفاصيل وأدلة في `docs/TEST_REPORT.md` §4).
 - فحص خلو الكود من `netcore_get`/`netcore_set`/`HttpLoggingInterceptor`/`Level.BODY` → لا نتائج.
 - تفاصيل النتائج في `docs/TEST_REPORT.md`، وقائمة «مختبر/غير مختبر» في `README.md`.
 
 ### المهمة التالية
-- **بوابة خروج المرحلة 1 على الراوتر الحي** (جهاز أندرويد على Wi‑Fi المنزل + كلمة المرور): تثبيت `app-debug.apk`، تشغيل `connectedDebugAndroidTest`، ثم بنود البوابة في `docs/TEST_REPORT.md` §4 وتسجيل النتائج، ثم انتظار موافقة المستخدم قبل المرحلة 2.
+- **بانتظار موافقة المستخدم** ثم بدء **المرحلة 2** (المهمة 2.1: `DeviceMerger` + `DeviceStatusCalculator` بـ TDD) وفق `docs/IMPLEMENTATION_PLAN.md`.

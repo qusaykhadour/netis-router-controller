@@ -62,6 +62,8 @@ fun LoginScreen(
     isLoggingIn: Boolean,
     failure: LoginFailure?,
     detectedHost: String?,
+    detectedModel: String?,
+    detectedVersion: String?,
     onLogin: (String, Boolean) -> Unit,
     onConnectHost: (String) -> Unit,
 ) {
@@ -107,6 +109,20 @@ fun LoginScreen(
                 color = TextSecondary,
             )
         }
+        if (!detectedModel.isNullOrBlank()) {
+            Text(
+                text = stringResource(R.string.login_detected_model, detectedModel),
+                style = MaterialTheme.typography.bodyMedium,
+                color = TextSecondary,
+            )
+        }
+        if (!detectedVersion.isNullOrBlank()) {
+            Text(
+                text = stringResource(R.string.login_detected_version, detectedVersion),
+                style = MaterialTheme.typography.bodyMedium,
+                color = TextSecondary,
+            )
+        }
 
         Spacer(Modifier.height(24.dp))
 
@@ -119,96 +135,95 @@ fun LoginScreen(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
             }
-            return@Column
-        }
-
-        if (auth is AuthState.SessionExpired) {
-            Text(
-                text = stringResource(R.string.session_expired_notice),
-                style = MaterialTheme.typography.bodyMedium,
-                color = YellowHighlight,
-                modifier = Modifier.padding(bottom = 12.dp),
-            )
-        }
-
-        OutlinedTextField(
-            value = password,
-            onValueChange = { password = it },
-            label = { Text(stringResource(R.string.password)) },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            trailingIcon = {
-                IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                    Icon(
-                        imageVector = if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                        contentDescription = stringResource(
-                            if (passwordVisible) R.string.login_hide_password else R.string.login_show_password,
-                        ),
-                    )
-                }
-            },
-        )
-        Spacer(Modifier.height(8.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Checkbox(
-                checked = rememberPassword,
-                onCheckedChange = { rememberPassword = it },
-            )
-            Text(
-                text = stringResource(R.string.login_remember),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        }
-
-        val failureMessage = when (failure ?: (auth as? AuthState.Failed)?.reason?.let(::mapFailureToLogin)) {
-            LoginFailure.WRONG_CREDENTIALS -> stringResource(R.string.login_failed_wrong_credentials)
-            LoginFailure.NETWORK -> stringResource(R.string.login_failed_network)
-            LoginFailure.UNSUPPORTED_ROUTER -> stringResource(R.string.login_failed_unsupported_router)
-            LoginFailure.INVALID_HOST -> stringResource(R.string.login_failed_invalid_host)
-            LoginFailure.INITIAL_PASSWORD_REQUIRED -> stringResource(R.string.login_failed_initial_password)
-            LoginFailure.UNKNOWN -> stringResource(R.string.login_failed_unknown)
-            null -> null
-        }
-        if (failureMessage != null) {
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = failureMessage,
-                color = ErrorRed,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        }
-
-        Spacer(Modifier.height(24.dp))
-
-        Button(
-            onClick = { onLogin(password, rememberPassword) },
-            modifier = Modifier.fillMaxWidth().height(56.dp),
-            enabled = !isLoggingIn && password.isNotBlank(),
-        ) {
-            if (isLoggingIn) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(24.dp),
-                    color = MaterialTheme.colorScheme.onPrimary,
+        } else {
+            if (auth is AuthState.SessionExpired) {
+                Text(
+                    text = stringResource(R.string.session_expired_notice),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = YellowHighlight,
+                    modifier = Modifier.padding(bottom = 12.dp),
                 )
-            } else {
-                Text(stringResource(R.string.login), style = MaterialTheme.typography.titleMedium)
             }
-        }
 
-        Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                value = password,
+                onValueChange = { password = it },
+                label = { Text(stringResource(R.string.password)) },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                trailingIcon = {
+                    IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                        Icon(
+                            imageVector = if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                            contentDescription = stringResource(
+                                if (passwordVisible) R.string.login_hide_password else R.string.login_show_password,
+                            ),
+                        )
+                    }
+                },
+            )
+            Spacer(Modifier.height(8.dp))
 
-        TextButton(onClick = {
-            hostInput = host.orEmpty()
-            hostError = false
-            showHostDialog = true
-        }) {
-            Text(stringResource(R.string.login_change_router))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Checkbox(
+                    checked = rememberPassword,
+                    onCheckedChange = { rememberPassword = it },
+                )
+                Text(
+                    text = stringResource(R.string.login_remember),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+
+            val failureMessage = when (failure ?: (auth as? AuthState.Failed)?.reason?.let(::mapFailureToLogin)) {
+                LoginFailure.WRONG_CREDENTIALS -> stringResource(R.string.login_failed_wrong_credentials)
+                LoginFailure.NETWORK -> stringResource(R.string.login_failed_network)
+                LoginFailure.UNSUPPORTED_ROUTER -> stringResource(R.string.login_failed_unsupported_router)
+                LoginFailure.INVALID_HOST -> stringResource(R.string.login_failed_invalid_host)
+                LoginFailure.INITIAL_PASSWORD_REQUIRED -> stringResource(R.string.login_failed_initial_password)
+                LoginFailure.UNKNOWN -> stringResource(R.string.login_failed_unknown)
+                null -> null
+            }
+            if (failureMessage != null) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = failureMessage,
+                    color = ErrorRed,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+
+            Spacer(Modifier.height(24.dp))
+
+            Button(
+                onClick = { onLogin(password, rememberPassword) },
+                modifier = Modifier.fillMaxWidth().height(56.dp),
+                enabled = !isLoggingIn && password.isNotBlank(),
+            ) {
+                if (isLoggingIn) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(24.dp),
+                        color = MaterialTheme.colorScheme.onPrimary,
+                    )
+                } else {
+                    Text(stringResource(R.string.login), style = MaterialTheme.typography.titleMedium)
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+
+            TextButton(onClick = {
+                hostInput = host.orEmpty()
+                hostError = false
+                showHostDialog = true
+            }) {
+                Text(stringResource(R.string.login_change_router))
+            }
         }
     }
 
