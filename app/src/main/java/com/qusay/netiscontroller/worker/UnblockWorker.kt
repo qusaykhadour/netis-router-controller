@@ -4,9 +4,6 @@ import android.content.Context
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
-import com.qusay.netiscontroller.data.local.BlockHistoryDao
-import com.qusay.netiscontroller.data.local.BlockHistoryEntity
-import com.qusay.netiscontroller.data.local.DeviceDao
 import com.qusay.netiscontroller.data.repository.RouterRepository
 import com.qusay.netiscontroller.data.security.SecurityManager
 import dagger.assisted.Assisted
@@ -21,9 +18,7 @@ class UnblockWorker @AssistedInject constructor(
     @Assisted context: Context,
     @Assisted workerParams: WorkerParameters,
     private val repository: RouterRepository,
-    private val securityManager: SecurityManager,
-    private val deviceDao: DeviceDao,
-    private val blockHistoryDao: BlockHistoryDao
+    private val securityManager: SecurityManager
 ) : CoroutineWorker(context, workerParams) {
 
     override suspend fun doWork(): Result {
@@ -36,20 +31,7 @@ class UnblockWorker @AssistedInject constructor(
 
         return try {
             val success = repository.unblockDevice(macAddress).getOrNull() ?: false
-            if (success) {
-                blockHistoryDao.insertHistory(
-                    BlockHistoryEntity(
-                        mac = macAddress,
-                        action = "unblock_scheduled",
-                        timestamp = System.currentTimeMillis(),
-                        success = true
-                    )
-                )
-                deviceDao.updateBlockStatus(macAddress, false, System.currentTimeMillis())
-                Result.success()
-            } else {
-                Result.failure()
-            }
+            if (success) Result.success() else Result.failure()
         } catch (e: Exception) {
             Result.retry()
         }

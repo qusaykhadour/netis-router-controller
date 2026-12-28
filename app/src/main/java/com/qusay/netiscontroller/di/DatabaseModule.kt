@@ -3,10 +3,13 @@ package com.qusay.netiscontroller.di
 import android.content.Context
 import androidx.room.Room
 import com.qusay.netiscontroller.data.local.AppDatabase
-import com.qusay.netiscontroller.data.local.BlockHistoryDao
 import com.qusay.netiscontroller.data.local.DeviceDao
-import com.qusay.netiscontroller.data.local.LearnModeLogDao
-import com.qusay.netiscontroller.data.local.UsageHistoryDao
+import com.qusay.netiscontroller.data.local.DeviceObservationDao
+import com.qusay.netiscontroller.data.local.MIGRATION_1_2
+import com.qusay.netiscontroller.data.local.OperationDao
+import com.qusay.netiscontroller.data.local.RouterSnapshotDao
+import com.qusay.netiscontroller.data.local.ScheduledUnblockDao
+import com.qusay.netiscontroller.data.local.UsageDao
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -24,21 +27,27 @@ object DatabaseModule {
         return Room.databaseBuilder(
             context,
             AppDatabase::class.java,
-            "netis_router_database"
+            "netis_router_database",
         )
-            .fallbackToDestructiveMigration()
+            .addMigrations(MIGRATION_1_2)
             .build()
     }
+
+    @Provides
+    fun provideRouterSnapshotDao(database: AppDatabase): RouterSnapshotDao = database.routerSnapshotDao()
 
     @Provides
     fun provideDeviceDao(database: AppDatabase): DeviceDao = database.deviceDao()
 
     @Provides
-    fun provideUsageHistoryDao(database: AppDatabase): UsageHistoryDao = database.usageHistoryDao()
+    fun provideDeviceObservationDao(database: AppDatabase): DeviceObservationDao = database.deviceObservationDao()
 
     @Provides
-    fun provideBlockHistoryDao(database: AppDatabase): BlockHistoryDao = database.blockHistoryDao()
+    fun provideUsageDao(database: AppDatabase): UsageDao = database.usageDao()
 
     @Provides
-    fun provideLearnModeLogDao(database: AppDatabase): LearnModeLogDao = database.learnModeLogDao()
+    fun provideOperationDao(database: AppDatabase): OperationDao = database.operationDao()
+
+    @Provides
+    fun provideScheduledUnblockDao(database: AppDatabase): ScheduledUnblockDao = database.scheduledUnblockDao()
 }

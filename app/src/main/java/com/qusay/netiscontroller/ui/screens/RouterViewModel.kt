@@ -7,10 +7,6 @@ import com.qusay.netiscontroller.data.api.MacFilterEntry
 import com.qusay.netiscontroller.data.api.RouterInfoResponse
 import com.qusay.netiscontroller.data.api.WanInfoResponse
 import com.qusay.netiscontroller.data.api.WifiSettings
-import com.qusay.netiscontroller.data.local.BlockHistoryDao
-import com.qusay.netiscontroller.data.local.BlockHistoryEntity
-import com.qusay.netiscontroller.data.local.DeviceDao
-import com.qusay.netiscontroller.data.local.DeviceEntity
 import com.qusay.netiscontroller.data.repository.RouterRepository
 import com.qusay.netiscontroller.data.security.SecurityManager
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -37,16 +33,11 @@ data class UiState(
 @HiltViewModel
 class RouterViewModel @Inject constructor(
     private val repository: RouterRepository,
-    private val securityManager: SecurityManager,
-    private val deviceDao: DeviceDao,
-    private val blockHistoryDao: BlockHistoryDao
+    private val securityManager: SecurityManager
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(UiState())
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
-
-    val savedDevices: Flow<List<DeviceEntity>> = deviceDao.getAllDevices()
-    val blockHistory: Flow<List<BlockHistoryEntity>> = blockHistoryDao.getRecentHistory()
 
     init {
         viewModelScope.launch {
@@ -97,18 +88,6 @@ class RouterViewModel @Inject constructor(
                 )
             }
 
-            devices.getOrNull()?.forEach { device ->
-                deviceDao.insertDevice(
-                    DeviceEntity(
-                        mac = device.mac,
-                        customName = null,
-                        category = null,
-                        firstSeen = System.currentTimeMillis(),
-                        lastSeen = System.currentTimeMillis(),
-                        isBlocked = blocked.getOrNull()?.any { it.mac.equals(device.mac, ignoreCase = true) } ?: false
-                    )
-                )
-            }
         }
     }
 
@@ -117,13 +96,10 @@ class RouterViewModel @Inject constructor(
             _uiState.update { it.copy(isLoading = true) }
             repository.blockDevice(mac)
                 .onSuccess {
-                    blockHistoryDao.insertHistory(BlockHistoryEntity(mac = mac, action = "block", timestamp = System.currentTimeMillis(), success = true))
-                    deviceDao.updateBlockStatus(mac, true, System.currentTimeMillis())
                     _uiState.update { it.copy(isLoading = false, successMessage = "Device blocked successfully") }
                     refreshAllData()
                 }
                 .onFailure { e ->
-                    blockHistoryDao.insertHistory(BlockHistoryEntity(mac = mac, action = "block", timestamp = System.currentTimeMillis(), success = false))
                     _uiState.update { it.copy(isLoading = false, error = e.message) }
                 }
         }
@@ -134,21 +110,16 @@ class RouterViewModel @Inject constructor(
             _uiState.update { it.copy(isLoading = true) }
             repository.unblockDevice(mac)
                 .onSuccess {
-                    blockHistoryDao.insertHistory(BlockHistoryEntity(mac = mac, action = "unblock", timestamp = System.currentTimeMillis(), success = true))
-                    deviceDao.updateBlockStatus(mac, false, System.currentTimeMillis())
                     _uiState.update { it.copy(isLoading = false, successMessage = "Device unblocked successfully") }
                     refreshAllData()
                 }
                 .onFailure { e ->
-                    blockHistoryDao.insertHistory(BlockHistoryEntity(mac = mac, action = "unblock", timestamp = System.currentTimeMillis(), success = false))
                     _uiState.update { it.copy(isLoading = false, error = e.message) }
                 }
         }
     }
 
-    fun updateDeviceMetadata(mac: String, name: String?, category: String?) {
-        viewModelScope.launch { deviceDao.updateDeviceMetadata(mac, name, category) }
-    }
+    fun updateDeviceMetadata(mac: String, name: String?, category: String?) = Unit
 
     fun clearError() { _uiState.update { it.copy(error = null) } }
     fun clearSuccessMessage() { _uiState.update { it.copy(successMessage = null) } }
