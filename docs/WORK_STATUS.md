@@ -65,7 +65,7 @@
 - `99a70d6`: المهمة 1.5 (Room v2 + `MIGRATION_1_2` + DAOs + مخططان 1/2 + `MigrationTest` و`DaoTest`).
 - `67e7409`: الممتان 1.6 + 1.7 (Repository كاش-أولاً + `PollingPolicy` + `NetworkUtils` + `AppViewModel` + شاشة الدخول + تبويبات ثلاثية + `DashboardSection` + نصوص AR/EN + حذف الطبقة الوهمية وRetrofit والخدمات القديمة).
 - `417f4f5`: تحديث `docs/WORK_STATUS.md` و`README.md` وإضافة `docs/TEST_REPORT.md`.
-- `c44c51a`: بوابة خروج المرحلة 1 الحية (2026-12-28) + إصلاحات اكتُشفت حياً: عرض الموديل/الإصدار على شاشة الدخول من الاكتشاف، الحفاظ على `deviceName` عند تحديث `routerState`، إعادة المحاولة تلقائياً عند عودة الشبكة بعد تشغيل بارد بلا شبكة، وإصلاح `return@Column` المبكر في Compose؛ مع اختبار `loginShowsDetectedRouterIdentity` واختبار وحدة `deviceName`، ولقطات `docs/screenshots/`، وتحديثات `docs/TEST_REPORT.md` و`docs/router-api.md`.
+- `e3998ca`: بوابة خروج المرحلة 1 الحية (2026-12-28) + إصلاحات اكتُشفت حياً: عرض الموديل/الإصدار على شاشة الدخول من الاكتشاف، الحفاظ على `deviceName` عند تحديث `routerState`، إعادة المحاولة تلقائياً عند عودة الشبكة بعد تشغيل بارد بلا شبكة، وإصلاح `return@Column` المبكر في Compose؛ مع اختبار `loginShowsDetectedRouterIdentity` واختبار وحدة `deviceName`، ولقطات `docs/screenshots/`، وتحديثات `docs/TEST_REPORT.md` و`docs/router-api.md`.
 
 ### التوثيق (المرحلة 0)
 - `docs/router-api.md`: البروتوكول، القراءات الحية، أوامر الكتابة من JS، مصفوفة القدرات، البنود المفتوحة.
