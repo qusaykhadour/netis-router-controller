@@ -1,0 +1,133 @@
+package com.qusay.netiscontroller.data.operations
+
+import com.qusay.netiscontroller.data.router.Base64Codec
+import com.qusay.netiscontroller.data.router.CgiOutcome
+import com.qusay.netiscontroller.data.router.NetisPaths
+import com.qusay.netiscontroller.data.router.RouterWriteTransport
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.*
+import org.junit.Test
+
+class WifiOperationTest {
+    private val main = WifiSettings(0, 0, "Before", true, true, 4, 11, 1, 0, "02:00:00:00:00:01")
+    private val password = "Example-pass9"
+    private val changed = WifiEdit("Cafe + شبكة", false, 13, password)
+    private val request get() = requireNotNull(main.plan(changed))
+
+    @Test fun mainUsesExactFullFormAndUtf8() {
+        assertEquals(mapOf(
+            "mode_name" to "skk_set", "app" to "base", "wl_base_set" to "save", "wscConfigured" to "1",
+            "wl_idx" to "0", "wl_link" to "0", "wlanEnabled" to "0", "broadSSID" to "1",
+            "ssid" to Base64Codec.encodeUtf8(changed.ssid), "encrypt" to "4", "wpaPsk" to Base64Codec.encodeUtf8(password),
+            "wlanBand" to "11", "channelWidth" to "1", "channel" to "13",
+        ), request.fields)
+        assertFalse(request.toString().contains(password))
+        assertFalse(request.toString().contains(Base64Codec.encodeUtf8(password)))
+        assertFalse(changed.toString().contains(password))
+    }
+
+    @Test fun mainUsesReadRadioIndexAndOpenDoesNotSendPsk() {
+        val open = main.copy(slotIndex = 5, radioIndex = 5, encrypt = 0)
+        val fields = requireNotNull(open.plan(WifiEdit("Open", true, 0, ""))).fields
+        assertEquals("5", fields["wl_idx"])
+        assertEquals("0", fields["channel"])
+        assertFalse(fields.containsKey("wpaPsk"))
+        assertNull(open.plan(WifiEdit("Open", true, 0, password)))
+    }
+
+    @Test fun guestUsesCurrentSlotMacAndNeverSendsChannel() {
+        val guest = main.copy(slotIndex = 3, mac = "02:00:00:00:00:04", band = null, width = null, channel = null)
+        assertEquals(mapOf(
+            "mode_name" to "skk_set", "app" to "multiple_ssid", "multiple_ssid_set" to "save",
+            "wl_link" to "0", "access" to "0", "wl_idx" to "0", "wlanMacAddr" to "02:00:00:00:00:04",
+            "ssid" to Base64Codec.encodeUtf8("Guest"), "wlanEnabled" to "1", "encrypt" to "4",
+            "wpaPsk" to Base64Codec.encodeUtf8(password), "broadSSID" to "1", "multiple_sele" to "1",
+        ), requireNotNull(guest.plan(WifiEdit("Guest", true, null, password))).fields)
+        assertNull(guest.plan(changed))
+        assertNull(guest.copy(mac = "FF:FF:FF:FF:FF:FF").plan(WifiEdit("Guest", true, null, password)))
+    }
+
+    @Test fun validationFailsClosedAtBoundaries() {
+        val invalidEdits = listOf(changed.copy(ssid = " "), changed.copy(ssid = "ش".repeat(17)),
+            changed.copy(ssid = "Net\nwork"), changed.copy(channel = -1), changed.copy(channel = 14),
+            changed.copy(channel = null), changed.copy(password = ""), changed.copy(password = "a".repeat(7)),
+            changed.copy(password = "a".repeat(64)), changed.copy(password = "\tExample99"))
+        invalidEdits.forEach { assertNull(main.plan(it)) }
+        assertNotNull(main.plan(changed.copy(ssid = "ش".repeat(16), password = "a".repeat(63))))
+        assertNotNull(main.plan(changed.copy(password = "eight123")))
+        assertNull(main.copy(encrypt = 20).plan(changed))
+        assertNull(main.copy(band = null).plan(changed))
+        assertNull(main.copy(encrypt = 0).plan(WifiEdit("Before", true, 0, "")))
+    }
+
+    @Test fun disabledGateNeverContactsTransport() = runTest {
+        val transport = RecordingTransport()
+        assertEquals(OperationResult.Failure(OperationFailure.NotEnabled), gateway(transport, false).execute(request))
+        assertTrue(transport.calls.isEmpty())
+    }
+
+    @Test fun appliesOnlyOnceAndRequiresPollAckAndReadback() = runTest {
+        val transport = RecordingTransport(current(), reply("SETTING"), reply("SETTING"), reply("SUCCESS"), after())
+        assertTrue(gateway(transport).execute(request) is OperationResult.Success)
+        assertEquals(listOf(NetisPaths.SKK_GET, NetisPaths.SKK_SET, NetisPaths.RESULT, NetisPaths.RESULT, NetisPaths.SKK_GET),
+            transport.calls.map { it.first })
+        assertEquals(request.fields, transport.calls[1].second)
+        assertEquals(emptyMap<String, String>(), transport.calls[2].second)
+        assertEquals(mapOf("mode_name" to "skk_get", "wl_link" to "0", "app" to "wlan"), transport.calls.last().second)
+    }
+
+    @Test fun staleOrMalformedBaselineNeverWrites() = runTest {
+        val baselines = listOf(current(ssid = "Newer config"), current().let { it.copy(body = it.body.replace("\"broadSSID\":\"1\",", "")) })
+        baselines.forEach { baseline ->
+            val transport = RecordingTransport(baseline)
+            assertEquals(OperationResult.Failure(OperationFailure.VerificationFailed), gateway(transport).execute(request))
+            assertEquals(listOf(NetisPaths.SKK_GET), transport.calls.map { it.first })
+        }
+    }
+
+    @Test fun noSuccessForMismatchMissingPasswordOrDisconnect() = runTest {
+        val readbacks = listOf(after(psk = "Different-pass"), after(psk = ""), after(channel = 12), CgiOutcome.Http(200, "<html>"))
+        readbacks.forEach { readback ->
+            val transport = RecordingTransport(current(), reply("SUCCESS"), readback)
+            assertEquals(OperationResult.Failure(OperationFailure.VerificationFailed), gateway(transport).execute(request))
+            assertEquals(1, transport.calls.count { it.first == NetisPaths.SKK_SET })
+        }
+    }
+
+    @Test fun lockAndInvalidHttpPollAreNotSuccess() = runTest {
+        val locked = RecordingTransport(current(), reply("LOCK"))
+        assertEquals(OperationResult.Failure(OperationFailure.Busy), gateway(locked).execute(request))
+        val failedPoll = RecordingTransport(current(), reply("SETTING"), CgiOutcome.Http(500, "[\"SUCCESS\"]"))
+        assertFalse(gateway(failedPoll).execute(request) is OperationResult.Success)
+        assertEquals(NetisPaths.RESULT, failedPoll.calls.last().first)
+    }
+
+    @Test fun pendingPollHasSixtyAttemptLimitAndNeverResubmits() = runTest {
+        val transport = RecordingTransport(current(), reply("SETTING"), *Array(60) { reply("SETTING") })
+        assertFalse(gateway(transport).execute(request) is OperationResult.Success)
+        assertEquals(60, transport.calls.count { it.first == NetisPaths.RESULT })
+        assertEquals(1, transport.calls.count { it.first == NetisPaths.SKK_SET })
+    }
+
+    private fun gateway(transport: RecordingTransport, enabled: Boolean = true) = WifiOperationGateway(
+        transport, NoopOperationHistoryWriter, object : RouterWriteGate { override val enabled = enabled }, pollDelayMs = 0,
+    )
+
+    private fun reply(token: String) = CgiOutcome.Http(200, "[\"$token\"]")
+    private fun current(ssid: String = main.ssid) = readback(ssid, true, 0, "Old-example9")
+    private fun after(psk: String = password, channel: Int = 13) = readback(changed.ssid, false, channel, psk)
+    private fun readback(ssid: String, enabled: Boolean, channel: Int, psk: String) = CgiOutcome.Http(200, """
+        {"vender":"NETIS","model":"WF2409E","version":"WF2409E-V4.0.1.4296","wl2g_idx":"0","wlanNum":"1","wlan":[{
+         "id":"1","ssid":"${Base64Codec.encodeUtf8(ssid)}","wlanEnabled":"${if (enabled) 1 else 0}","broadSSID":"1",
+         "encrypt":"4","wlanBand":"11","channel":"$channel","channelWidth":"1","wlanMacAddr":"${main.mac}",
+         "wpaPsk":"${Base64Codec.encodeUtf8(psk)}"}]}
+    """.trimIndent())
+
+    private class RecordingTransport(private vararg val responses: CgiOutcome) : RouterWriteTransport {
+        val calls = mutableListOf<Pair<String, Map<String, String>>>()
+        override suspend fun postForm(path: String, fields: Map<String, String>): CgiOutcome {
+            calls += path to fields
+            return responses[calls.lastIndex]
+        }
+    }
+}
