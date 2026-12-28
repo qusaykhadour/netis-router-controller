@@ -81,7 +81,7 @@
     <string name="this_action_cannot_be_undone">This action cannot be undone.</string>
     <string name="current_value">Current Value</string>
     <string name="new_value">New Value</string>
-    <string name="login_remember">Remember password</string>
+    <string name="login_remember">Save password on this device for session renewal</string>
     <string name="login_show_password">Show password</string>
     <string name="login_hide_password">Hide password</string>
     <string name="login_change_router">Change router address</string>
@@ -115,7 +115,7 @@
     <string name="dashboard_cpu">CPU</string>
     <string name="dashboard_ram">RAM</string>
     <string name="dashboard_temperature">Temperature</string>
-    <string name="dashboard_temperature_unsupported">Unavailable — not supported on this firmware</string>
+    <string name="dashboard_temperature_unsupported">Not supported</string>
     <string name="dashboard_last_updated">Last update: %1$s</string>
     <string name="dashboard_refresh">Refresh</string>
     <string name="dashboard_no_data">No data yet</string>
@@ -241,4 +241,8 @@
     <string name="export_pdf_report">Short report (PDF)</string>
     <string name="export_saved">Saved</string>
     <string name="export_failed">Save failed</string>
+    <string name="dashboard_expand">Router details</string>
+    <string name="dashboard_collapse">Hide details</string>
+    <string name="devices_no_matches">No devices match your search</string>
+    <string name="clear_search">Clear search</string>
 </resources>

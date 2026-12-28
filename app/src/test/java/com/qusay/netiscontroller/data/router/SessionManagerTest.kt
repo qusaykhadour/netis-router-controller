@@ -125,20 +125,65 @@ class SessionManagerTest {
     }
 
     @Test
-    fun `bootstrap logs in silently with saved password`() = runBlocking {
-        creds.saved = "saved-pw"
-        enqueue(baseJson())
+    fun `blank passwords never reach the router`() = runBlocking {
+        pointAtServer()
         enqueue("[\"SUCCESS\"]")
         enqueue(stateJson("1"))
+        assertEquals(ApiResult.Failure(ApiFailure.LoginRejected), session.login("  ", true))
+        assertEquals(0, server.requestCount)
+        assertEquals(AuthState.LoggedOut, session.authState.value)
+    }
+
+    @Test
+    fun `login requires confirmed router state not an empty object`() = runBlocking {
+        pointAtServer()
+        enqueue("[\"SUCCESS\"]")
+        enqueue("{}")
+        assertTrue(session.login("pw", true) is ApiResult.Failure)
+        assertTrue(session.authState.value !is AuthState.LoggedIn)
+        assertNull(creds.saved)
+    }
+
+    @Test
+    fun `late expiry after logout cannot reopen the session with saved credentials`() = runBlocking {
+        pointAtServer()
+        enqueue("[\"SUCCESS\"]")
+        enqueue(stateJson("1"))
+        session.login("pw", true)
+        enqueue("[\"SUCCESS\"]")
+        enqueue(stateJson("1"))
+        val result = session.authorized {
+            session.logout()
+            ApiResult.Failure(ApiFailure.SessionExpired)
+        }
+        assertTrue(result is ApiResult.Failure)
+        assertEquals(AuthState.LoggedOut, session.authState.value)
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test
+    fun `queued discovery cannot replace a signed in session or reset its endpoint`() = runBlocking {
+        pointAtServer()
+        enqueue("[\"SUCCESS\"]")
+        enqueue(stateJson("1"))
+        assertTrue(session.login("pw", true) is ApiResult.Success)
+        val loggedIn = session.authState.value
+        enqueue(baseJson())
+        session.bootstrap()
+        assertEquals(loggedIn, session.authState.value)
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test
+    fun `bootstrap never logs in silently with saved password`() = runBlocking {
+        creds.saved = "saved-pw"
+        enqueue(baseJson())
 
         val result = session.bootstrap()
         assertTrue(result is ApiResult.Success)
-        assertTrue(session.authState.value is AuthState.LoggedIn)
-        val loginRequest = server.takeRequest()
-        assertEquals("/cgi-bin/skk_get.cgi", loginRequest.path)
-        val login = server.takeRequest()
-        assertEquals("/cgi-bin/login.cgi", login.path)
-        assertEquals("password=c2F2ZWQtcHc%3D", login.body.readUtf8())
+        assertEquals(AuthState.LoggedOut, session.authState.value)
+        assertEquals(1, server.requestCount)
+        assertEquals("/cgi-bin/skk_get.cgi", server.takeRequest().path)
     }
 
     @Test
@@ -150,14 +195,13 @@ class SessionManagerTest {
     }
 
     @Test
-    fun `bootstrap with passwd zero ends NeedsInitialPassword`() = runBlocking {
-        creds.saved = "saved-pw"
-        enqueue(baseJson())
-        enqueue("[\"SUCCESS\"]")
-        enqueue(stateJson("0"))
+    fun `bootstrap with passwd zero shows initial password guidance without logging in`() = runBlocking {
+        val initialPasswordBase = baseJson().replace("\"passwd\":\"1\"", "\"passwd\":\"0\"")
+        enqueue(initialPasswordBase)
         val result = session.bootstrap()
-        assertTrue(result is ApiResult.Failure)
+        assertTrue(result is ApiResult.Success)
         assertTrue(session.authState.value is AuthState.NeedsInitialPassword)
+        assertEquals(1, server.requestCount)
     }
 
     @Test

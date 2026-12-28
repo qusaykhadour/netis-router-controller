@@ -21,7 +21,7 @@ sealed interface AuthState {
 
 /**
  * Owns login state. Login succeeds only when login.cgi returns "SUCCESS", routerState
- * parses, and passwd != "0". Secrets are never logged.
+ * confirms an initialized router. Discovery and stale refreshes cannot open a session.
  */
 @Singleton
 class SessionManager @Inject constructor(
@@ -35,41 +35,40 @@ class SessionManager @Inject constructor(
     val authState: StateFlow<AuthState> = _authState.asStateFlow()
 
     private val mutex = Mutex()
-    private var reauthEpoch = 0
+    @Volatile private var reauthEpoch = 0
 
     private fun currentHost(): String = client.currentHost().orEmpty()
 
-    suspend fun bootstrap(): ApiResult<DiscoveredRouter> {
+    /** Discovery resets cookies and the endpoint. Skip it if login won the race. */
+    suspend fun bootstrap(): ApiResult<DiscoveredRouter>? = mutex.withLock {
+        if (_authState.value is AuthState.LoggedIn) return@withLock null
         val discovered = discovery.discover()
         if (discovered is ApiResult.Failure) {
             _authState.value = AuthState.Failed(discovered.failure)
-            return discovered
+            return@withLock discovered
         }
-        val saved = credentials.loadRouterPassword()
-        if (saved == null) {
-            if (_authState.value !is AuthState.NeedsInitialPassword) {
-                _authState.value = AuthState.LoggedOut
-            }
-            return discovered
-        }
-        val loginResult = login(saved, remember = true)
-        return if (loginResult is ApiResult.Success) {
-            discovered
+        // A remembered password is for renewing an active session, never for discovery.
+        val identity = (discovered as ApiResult.Success).value.base.identity
+        _authState.value = if (identity.passwdRaw == "0") {
+            AuthState.NeedsInitialPassword(discovered.value.candidate.host, identity)
         } else {
-            ApiResult.Failure((loginResult as ApiResult.Failure).failure)
+            AuthState.LoggedOut
         }
+        discovered
     }
 
-    suspend fun connect(manualHost: String? = null): ApiResult<DiscoveredRouter> {
-        return discovery.discover(manualHost)
+    suspend fun connect(manualHost: String? = null): ApiResult<DiscoveredRouter> = mutex.withLock {
+        if (_authState.value is AuthState.LoggedIn) return@withLock ApiResult.Failure(ApiFailure.RejectedHost)
+        discovery.discover(manualHost)
     }
 
     suspend fun login(password: String, remember: Boolean): ApiResult<RouterIdentity> {
+        if (password.isBlank()) return ApiResult.Failure(ApiFailure.LoginRejected)
         return mutex.withLock { loginInternal(password, remember) }
     }
 
-    private suspend fun loginInternal(password: String, remember: Boolean): ApiResult<RouterIdentity> {
-        _authState.value = AuthState.LoggingIn
+    private suspend fun loginInternal(password: String, remember: Boolean, renewing: Boolean = false): ApiResult<RouterIdentity> {
+        if (!renewing) _authState.value = AuthState.LoggingIn
         when (val loginResult = api.login(password)) {
             is ApiResult.Failure -> {
                 _authState.value = AuthState.Failed(loginResult.failure)
@@ -88,9 +87,15 @@ class SessionManager @Inject constructor(
             _authState.value = AuthState.NeedsInitialPassword(host, identity)
             return ApiResult.Failure(ApiFailure.LoginRejected)
         }
-        _authState.value = AuthState.LoggedIn(identity, host)
+        if (identity.passwdRaw != "1" || identity.model.isNullOrBlank()) {
+            _authState.value = AuthState.Failed(ApiFailure.InvalidResponse)
+            return ApiResult.Failure(ApiFailure.InvalidResponse)
+        }
+        if (!renewing) {
+            if (remember) credentials.saveRouterPassword(password) else credentials.clearRouterPassword()
+        }
         reauthEpoch++
-        if (remember) credentials.saveRouterPassword(password) else credentials.clearRouterPassword()
+        _authState.value = AuthState.LoggedIn(identity, host)
         return ApiResult.Success(identity)
     }
 
@@ -101,15 +106,17 @@ class SessionManager @Inject constructor(
             return first
         }
         val retryAllowed = mutex.withLock {
+            // A delayed response may arrive after the user signed out.
+            if (_authState.value !is AuthState.LoggedIn) return@withLock false
             if (reauthEpoch != epochAtStart) {
                 return@withLock true
             }
             val saved = credentials.loadRouterPassword()
-            if (saved == null) {
+            if (saved.isNullOrBlank()) {
                 _authState.value = AuthState.SessionExpired(currentHost())
                 return@withLock false
             }
-            val reauth = loginInternal(saved, remember = false)
+            val reauth = loginInternal(saved, remember = true, renewing = true)
             if (reauth is ApiResult.Success) {
                 true
             } else {
@@ -120,9 +127,14 @@ class SessionManager @Inject constructor(
         if (!retryAllowed) {
             return ApiResult.Failure(ApiFailure.SessionExpired)
         }
+        val retryEpoch = reauthEpoch
         val second = call()
         if (second is ApiResult.Failure && second.failure == ApiFailure.SessionExpired) {
-            _authState.value = AuthState.SessionExpired(currentHost())
+            mutex.withLock {
+                if (_authState.value is AuthState.LoggedIn && retryEpoch == reauthEpoch) {
+                    _authState.value = AuthState.SessionExpired(currentHost())
+                }
+            }
             return ApiResult.Failure(ApiFailure.SessionExpired)
         }
         return second

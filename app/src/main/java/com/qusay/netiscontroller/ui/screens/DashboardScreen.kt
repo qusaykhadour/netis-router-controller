@@ -3,19 +3,30 @@ package com.qusay.netiscontroller.ui.screens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.MonitorHeart
+import androidx.compose.material.icons.outlined.Router
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.qusay.netiscontroller.R
@@ -26,9 +37,10 @@ import com.qusay.netiscontroller.domain.model.DashboardSnapshot
 import com.qusay.netiscontroller.domain.model.RouterRepositoryState
 import com.qusay.netiscontroller.domain.usage.UsageSummary
 import com.qusay.netiscontroller.ui.components.InfoCard
+import com.qusay.netiscontroller.ui.components.InfoRow
 import com.qusay.netiscontroller.ui.components.StatusBanner
-import com.qusay.netiscontroller.ui.theme.TextSecondary
-import com.qusay.netiscontroller.ui.theme.YellowHighlight
+import com.qusay.netiscontroller.ui.theme.SuccessGreen
+import com.qusay.netiscontroller.ui.theme.WarningOrange
 import com.qusay.netiscontroller.util.Formatters
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -43,196 +55,122 @@ fun DashboardSection(
     todayUsage: UsageSummary? = null,
     lastSampleAt: Long? = null,
 ) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val snapshot = state.dashboard
     Column(
-        modifier = modifier.fillMaxWidth().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = stringResource(R.string.dashboard),
-                style = MaterialTheme.typography.headlineMedium,
-                color = YellowHighlight,
-            )
-            IconButton(onClick = onRefresh) {
-                Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.dashboard_refresh))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.dashboard), Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium)
+            IconButton(onClick = onRefresh, enabled = !state.isRefreshing) {
+                Icon(Icons.Default.Refresh, stringResource(R.string.dashboard_refresh))
             }
         }
-
         if (state.connection == ConnectionStatus.OFFLINE || state.connection == ConnectionStatus.RECONNECTING) {
             StatusBanner(text = stringResource(R.string.stale_warning))
         }
-
-        val snapshot = state.dashboard
         if (snapshot == null) {
-            Text(
-                text = stringResource(R.string.dashboard_no_data),
-                style = MaterialTheme.typography.bodyLarge,
-                color = TextSecondary,
-            )
+            Text(stringResource(R.string.dashboard_no_data), color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
-            ConnectionCard(state, snapshot)
-            RouterCard(snapshot)
-            NetworkCard(snapshot)
-            HealthCard(snapshot)
-            DeviceCountsCard(state, devices)
+            Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceVariant) {
+                Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Outlined.Router, null, tint = MaterialTheme.colorScheme.secondary)
+                        Text(
+                            snapshot.model ?: stringResource(R.string.unavailable),
+                            Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
+                        )
+                        Text(
+                            text = stringResource(connectionLabel(state.connection)),
+                            color = if (state.connection == ConnectionStatus.CONNECTED) SuccessGreen else WarningOrange,
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
+                    HorizontalDivider(Modifier.padding(vertical = 12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Metric(
+                            stringResource(R.string.dashboard_speed),
+                            Formatters.bytesPerSecond(snapshot.connSpeedBytesPerSec) ?: stringResource(R.string.unavailable),
+                            MaterialTheme.colorScheme.primary, Modifier.weight(1f),
+                        )
+                        val total = todayUsage?.takeIf { it.buckets.isNotEmpty() }?.let { Formatters.bytes(it.estimatedBytes) }
+                        Metric(
+                            stringResource(R.string.usage_today_title), total ?: stringResource(R.string.usage_no_samples_dashboard),
+                            MaterialTheme.colorScheme.secondary, Modifier.weight(1f),
+                        )
+                    }
+                    TextButton(onClick = { expanded = !expanded }, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(if (expanded) R.string.dashboard_collapse else R.string.dashboard_expand))
+                        Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null)
+                    }
+                }
+            }
+            if (expanded) DashboardDetails(state, snapshot, todayUsage, lastSampleAt)
         }
-        TodayUsageCard(todayUsage = todayUsage, lastSampleAt = lastSampleAt)
+        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Metric(stringResource(R.string.online), devices.count { it.status == DeviceStatus.ONLINE }.toString(), SuccessGreen, Modifier.weight(1f))
+            Metric(stringResource(R.string.offline), devices.count { it.status == DeviceStatus.OFFLINE }.toString(), MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
+            Metric(stringResource(R.string.stale_device), devices.count { it.status == DeviceStatus.STALE }.toString(), WarningOrange, Modifier.weight(1f))
+        }
+    }
+}
+
+private fun connectionLabel(status: ConnectionStatus) = when (status) {
+    ConnectionStatus.CONNECTED -> R.string.connected
+    ConnectionStatus.RECONNECTING -> R.string.status_reconnecting
+    ConnectionStatus.OFFLINE -> R.string.offline
+    ConnectionStatus.SESSION_EXPIRED -> R.string.status_session_expired
+    ConnectionStatus.AUTH_REQUIRED -> R.string.status_auth_required
+}
+
+@Composable
+private fun Metric(label: String, value: String, accent: Color, modifier: Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.titleLarge, color = accent)
     }
 }
 
 @Composable
-private fun TodayUsageCard(todayUsage: UsageSummary?, lastSampleAt: Long?) {
-    InfoCard(title = stringResource(R.string.usage_today_title)) {
-        Spacer(Modifier.height(8.dp))
-        val buckets = todayUsage?.buckets
-        if (buckets.isNullOrEmpty()) {
-            Text(
-                text = stringResource(R.string.usage_no_samples_dashboard),
-                style = MaterialTheme.typography.bodyMedium,
-                color = TextSecondary,
-            )
-        } else {
-            FieldRow(
-                label = stringResource(R.string.usage_estimated_total),
-                value = Formatters.bytes(todayUsage.estimatedBytes) ?: stringResource(R.string.unavailable),
-            )
+private fun DashboardDetails(
+    state: RouterRepositoryState,
+    snapshot: DashboardSnapshot,
+    todayUsage: UsageSummary?,
+    lastSampleAt: Long?,
+) {
+    val time = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
+    InfoCard(stringResource(R.string.dashboard_router), icon = Icons.Outlined.Router) {
+        InfoRow(stringResource(R.string.dashboard_version), snapshot.version)
+        InfoRow(stringResource(R.string.dashboard_device_name), snapshot.deviceName)
+        InfoRow(stringResource(R.string.uptime), Formatters.uptime(snapshot.uptimeSeconds))
+        InfoRow(stringResource(R.string.deny_rules), state.filter?.list?.count { it.rule == 0 }?.toString())
+        state.dashboardUpdatedAt?.let {
+            InfoRow(stringResource(R.string.dashboard_status), stringResource(R.string.dashboard_last_updated, time.format(Date(it))))
+        }
+    }
+    InfoCard(stringResource(R.string.dashboard_wan), icon = Icons.Outlined.Language) {
+        InfoRow(stringResource(R.string.dashboard_internet), snapshot.connected?.let {
+            stringResource(if (it) R.string.connected else R.string.offline)
+        })
+        InfoRow(stringResource(R.string.wan_ip), snapshot.wanIp)
+        InfoRow(stringResource(R.string.dashboard_gateway), snapshot.wanGateway)
+        InfoRow(stringResource(R.string.mac_address), snapshot.wanMac)
+        InfoRow(stringResource(R.string.dashboard_dns), listOfNotNull(snapshot.dns1, snapshot.dns2).joinToString(", ").ifBlank { null })
+        InfoRow(stringResource(R.string.dashboard_lan), listOfNotNull(snapshot.lanIp, snapshot.lanSubnetMask).joinToString(" / ").ifBlank { null })
+    }
+    InfoCard(stringResource(R.string.router_info), icon = Icons.Outlined.MonitorHeart) {
+        InfoRow(stringResource(R.string.dashboard_cpu), Formatters.percent(snapshot.cpuPercent))
+        InfoRow(stringResource(R.string.dashboard_ram), Formatters.percent(snapshot.memPercent))
+        InfoRow(stringResource(R.string.dashboard_temperature), stringResource(R.string.dashboard_temperature_unsupported))
+    }
+    if (todayUsage != null && todayUsage.buckets.isNotEmpty()) {
+        InfoCard(stringResource(R.string.usage_today_title)) {
+            InfoRow(stringResource(R.string.usage_estimated_total), Formatters.bytes(todayUsage.estimatedBytes))
             if (todayUsage.coverageRatio > 0.0) {
-                FieldRow(
-                    label = stringResource(R.string.usage_coverage),
-                    value = String.format(Locale.US, "%.1f%%", todayUsage.coverageRatio * 100.0),
-                )
+                InfoRow(stringResource(R.string.usage_coverage), String.format(Locale.US, "%.1f%%", todayUsage.coverageRatio * 100.0))
             }
-            if (lastSampleAt != null) {
-                val formatted = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(lastSampleAt))
-                FieldRow(
-                    label = stringResource(R.string.usage_dashboard_last_sample),
-                    value = formatted,
-                )
-            }
+            lastSampleAt?.let { InfoRow(stringResource(R.string.usage_dashboard_last_sample), time.format(Date(it))) }
         }
-    }
-}
-
-@Composable
-private fun DeviceCountsCard(state: RouterRepositoryState, devices: List<KnownDeviceView>) {
-    InfoCard(title = stringResource(R.string.devices)) {
-        Spacer(Modifier.height(8.dp))
-        FieldRow(
-            label = stringResource(R.string.online),
-            value = devices.count { it.status == DeviceStatus.ONLINE }.toString(),
-        )
-        FieldRow(
-            label = stringResource(R.string.offline),
-            value = devices.count { it.status == DeviceStatus.OFFLINE }.toString(),
-        )
-        FieldRow(
-            label = stringResource(R.string.stale_device),
-            value = devices.count { it.status == DeviceStatus.STALE }.toString(),
-        )
-        FieldRow(
-            label = stringResource(R.string.deny_rules),
-            value = state.filter?.list?.count { it.rule == 0 }?.toString(),
-        )
-    }
-}
-
-@Composable
-private fun ConnectionCard(state: RouterRepositoryState, snapshot: DashboardSnapshot) {
-    InfoCard(title = stringResource(R.string.dashboard_status)) {
-        Spacer(Modifier.height(8.dp))
-        FieldRow(
-            label = stringResource(R.string.connected),
-            value = when (snapshot.connected) {
-                true -> stringResource(R.string.connected)
-                false -> stringResource(R.string.offline)
-                null -> null
-            },
-        )
-        FieldRow(
-            label = stringResource(R.string.uptime),
-            value = Formatters.uptime(snapshot.uptimeSeconds),
-        )
-        FieldRow(
-            label = stringResource(R.string.dashboard_status),
-            value = when (state.connection) {
-                ConnectionStatus.CONNECTED -> stringResource(R.string.connected)
-                ConnectionStatus.RECONNECTING -> stringResource(R.string.status_reconnecting)
-                ConnectionStatus.OFFLINE -> stringResource(R.string.offline)
-                ConnectionStatus.SESSION_EXPIRED -> stringResource(R.string.status_session_expired)
-                ConnectionStatus.AUTH_REQUIRED -> stringResource(R.string.status_auth_required)
-            },
-        )
-        state.dashboardUpdatedAt?.let { timestamp ->
-            val formatted = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(timestamp))
-            FieldRow(
-                label = stringResource(R.string.dashboard),
-                value = stringResource(R.string.dashboard_last_updated, formatted),
-            )
-        }
-    }
-}
-
-@Composable
-private fun RouterCard(snapshot: DashboardSnapshot) {
-    InfoCard(title = stringResource(R.string.dashboard_router)) {
-        Spacer(Modifier.height(8.dp))
-        FieldRow(stringResource(R.string.dashboard_model), snapshot.model)
-        FieldRow(stringResource(R.string.dashboard_version), snapshot.version)
-        FieldRow(stringResource(R.string.dashboard_device_name), snapshot.deviceName)
-    }
-}
-
-@Composable
-private fun NetworkCard(snapshot: DashboardSnapshot) {
-    InfoCard(title = stringResource(R.string.dashboard_wan)) {
-        Spacer(Modifier.height(8.dp))
-        FieldRow(stringResource(R.string.wan_ip), snapshot.wanIp)
-        FieldRow(stringResource(R.string.dashboard_gateway), snapshot.wanGateway)
-        FieldRow(stringResource(R.string.mac_address), snapshot.wanMac)
-        FieldRow(
-            label = stringResource(R.string.dashboard_dns),
-            value = listOfNotNull(snapshot.dns1, snapshot.dns2).takeIf { it.isNotEmpty() }?.joinToString(", "),
-        )
-        FieldRow(
-            label = stringResource(R.string.dashboard_lan),
-            value = listOfNotNull(snapshot.lanIp, snapshot.lanSubnetMask).takeIf { it.isNotEmpty() }?.joinToString(" / "),
-        )
-        FieldRow(
-            label = stringResource(R.string.dashboard_speed),
-            value = Formatters.bytesPerSecond(snapshot.connSpeedBytesPerSec),
-        )
-    }
-}
-
-@Composable
-private fun HealthCard(snapshot: DashboardSnapshot) {
-    InfoCard(title = stringResource(R.string.router_info)) {
-        Spacer(Modifier.height(8.dp))
-        FieldRow(stringResource(R.string.dashboard_cpu), Formatters.percent(snapshot.cpuPercent))
-        FieldRow(stringResource(R.string.dashboard_ram), Formatters.percent(snapshot.memPercent))
-        FieldRow(
-            label = stringResource(R.string.dashboard_temperature),
-            value = stringResource(R.string.dashboard_temperature_unsupported),
-        )
-    }
-}
-
-@Composable
-private fun FieldRow(label: String, value: String?) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Text(text = label, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
-        Text(
-            text = value ?: stringResource(R.string.unavailable),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(start = 12.dp),
-        )
     }
 }

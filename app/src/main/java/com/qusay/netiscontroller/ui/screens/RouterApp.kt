@@ -143,6 +143,7 @@ fun RouterAppContent(
             detectedVersion = uiState.detectedVersion,
             onLogin = onLogin,
             onConnectHost = onConnectHost,
+            onRetry = onRetry,
         )
     }
 }

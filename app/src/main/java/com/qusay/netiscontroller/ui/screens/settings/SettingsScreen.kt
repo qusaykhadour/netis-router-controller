@@ -1,6 +1,7 @@
 package com.qusay.netiscontroller.ui.screens.settings
 
 import android.net.Uri
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -8,16 +9,25 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Lan
+import androidx.compose.material.icons.outlined.Router
+import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.qusay.netiscontroller.R
 import com.qusay.netiscontroller.domain.usage.DateRange
+import com.qusay.netiscontroller.R
 import com.qusay.netiscontroller.ui.screens.export.ExportAction
 import com.qusay.netiscontroller.ui.screens.export.ExportMessage
 import com.qusay.netiscontroller.ui.screens.export.ExportSection
@@ -40,14 +50,12 @@ fun SettingsScreen(
             text = stringResource(R.string.settings),
             style = MaterialTheme.typography.headlineMedium,
         )
-        OutlinedButton(onClick = onOpenRouterInfo, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.settings_router_info))
-        }
-        OutlinedButton(onClick = onOpenWifi, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.settings_wifi))
-        }
-        OutlinedButton(onClick = onOpenNetwork, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.settings_network))
+        Surface(shape = MaterialTheme.shapes.medium) {
+            Column {
+                SettingsLink(R.string.settings_router_info, Icons.Outlined.Router, onOpenRouterInfo)
+                SettingsLink(R.string.settings_wifi, Icons.Outlined.Wifi, onOpenWifi)
+                SettingsLink(R.string.settings_network, Icons.Outlined.Lan, onOpenNetwork)
+            }
         }
         ExportSection(onExport = onExport, message = exportMessage)
         Button(
@@ -60,7 +68,17 @@ fun SettingsScreen(
             onClick = { onLogout(true) },
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text(stringResource(R.string.settings_logout_forget))
+            Text(stringResource(R.string.settings_logout_forget), color = MaterialTheme.colorScheme.error)
         }
     }
+}
+
+@Composable
+private fun SettingsLink(label: Int, icon: ImageVector, onClick: () -> Unit) {
+    ListItem(
+        modifier = Modifier.clickable(onClick = onClick),
+        leadingContent = { Icon(icon, null, tint = MaterialTheme.colorScheme.secondary) },
+        headlineContent = { Text(stringResource(label)) },
+        trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+    )
 }

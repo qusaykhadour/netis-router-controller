@@ -2,13 +2,19 @@ package com.qusay.netiscontroller.ui.screens.devices
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Devices
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Lan
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -27,15 +33,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.qusay.netiscontroller.R
 import com.qusay.netiscontroller.domain.devices.DeviceCategory
 import com.qusay.netiscontroller.domain.devices.DeviceConnection
 import com.qusay.netiscontroller.domain.devices.DeviceIcon
 import com.qusay.netiscontroller.domain.devices.KnownDeviceView
 import com.qusay.netiscontroller.domain.model.RouterRepositoryState
+import com.qusay.netiscontroller.R
 import com.qusay.netiscontroller.ui.components.InfoCard
+import com.qusay.netiscontroller.ui.components.InfoRow
 import com.qusay.netiscontroller.ui.components.ScreenHeader
-import com.qusay.netiscontroller.ui.screens.settings.InfoRow
 import com.qusay.netiscontroller.ui.theme.TextSecondary
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -82,7 +88,7 @@ fun DeviceDetailContent(
                 modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                InfoCard(title = stringResource(R.string.devices)) {
+                InfoCard(title = stringResource(R.string.devices), icon = Icons.Outlined.Devices) {
                     Spacer(Modifier.height(8.dp))
                     InfoRow(
                         stringResource(R.string.custom_name),
@@ -103,6 +109,9 @@ fun DeviceDetailContent(
                             null -> null
                         },
                     )
+                }
+                InfoCard(title = stringResource(R.string.settings_network), icon = Icons.Outlined.Lan) {
+                    Spacer(Modifier.height(8.dp))
                     InfoRow(stringResource(R.string.ssid), device.ssid)
                     InfoRow(stringResource(R.string.signal_strength), device.rssi?.toString())
                     InfoRow(
@@ -127,7 +136,7 @@ fun DeviceDetailContent(
                     Text(stringResource(R.string.edit_device))
                 }
 
-                InfoCard(title = stringResource(R.string.unavailable_fields_title)) {
+                InfoCard(title = stringResource(R.string.unavailable_fields_title), icon = Icons.Outlined.Info) {
                     Spacer(Modifier.height(8.dp))
                     InfoRow(stringResource(R.string.label_link_speed), null)
                     InfoRow(stringResource(R.string.label_connection_duration), null)
@@ -151,6 +160,7 @@ fun DeviceDetailContent(
 }
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 private fun EditDeviceDialog(
     device: KnownDeviceView,
     onDismiss: () -> Unit,
@@ -175,20 +185,24 @@ private fun EditDeviceDialog(
                     singleLine = true,
                 )
                 Text(stringResource(R.string.category), style = MaterialTheme.typography.labelLarge)
-                for (option in DeviceCategory.values()) {
-                    FilterChip(
-                        selected = category == option.name,
-                        onClick = { category = if (category == option.name) null else option.name },
-                        label = { Text(categoryLabel(option)) },
-                    )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (option in DeviceCategory.values()) {
+                        FilterChip(
+                            selected = category == option.name,
+                            onClick = { category = if (category == option.name) null else option.name },
+                            label = { Text(categoryLabel(option)) },
+                        )
+                    }
                 }
                 Text(stringResource(R.string.label_icon), style = MaterialTheme.typography.labelLarge)
-                for (option in DeviceIcon.values()) {
-                    FilterChip(
-                        selected = icon == option.name,
-                        onClick = { icon = if (icon == option.name) null else option.name },
-                        label = { Text(iconLabel(option)) },
-                    )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (option in DeviceIcon.values()) {
+                        FilterChip(
+                            selected = icon == option.name,
+                            onClick = { icon = if (icon == option.name) null else option.name },
+                            label = { Text(iconLabel(option)) },
+                        )
+                    }
                 }
             }
         },

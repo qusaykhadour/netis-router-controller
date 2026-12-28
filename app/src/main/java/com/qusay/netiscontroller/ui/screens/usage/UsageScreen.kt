@@ -3,14 +3,20 @@ package com.qusay.netiscontroller.ui.screens.usage
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.DataUsage
+import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -19,9 +25,9 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,11 +39,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.qusay.netiscontroller.R
 import com.qusay.netiscontroller.domain.usage.DailyUsage
 import com.qusay.netiscontroller.domain.usage.DateRange
 import com.qusay.netiscontroller.domain.usage.UsageSummary
+import com.qusay.netiscontroller.R
 import com.qusay.netiscontroller.ui.components.InfoCard
+import com.qusay.netiscontroller.ui.components.InfoRow
 import com.qusay.netiscontroller.ui.components.StatusBanner
 import com.qusay.netiscontroller.ui.screens.export.ExportAction
 import com.qusay.netiscontroller.ui.screens.export.ExportMessage
@@ -88,7 +95,7 @@ fun EmptyUsageScreen(modifier: Modifier = Modifier) {
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun UsageContent(
     state: UsageUiState,
@@ -118,9 +125,9 @@ fun UsageContent(
             text = stringResource(R.string.usage_title),
             style = MaterialTheme.typography.headlineMedium,
         )
-        StatusBanner(text = stringResource(R.string.usage_estimate_banner))
+        StatusBanner(text = stringResource(R.string.usage_estimate_banner), informational = true)
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             RangeChip(
                 label = stringResource(R.string.usage_range_7),
                 selected = state.selected == UsageRangeOption.LAST_7,
@@ -136,8 +143,6 @@ fun UsageContent(
                 selected = state.selected == UsageRangeOption.LAST_60,
                 onClick = { onSelect(UsageRangeOption.LAST_60) },
             )
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             RangeChip(
                 label = stringResource(R.string.usage_range_cycle),
                 selected = state.selected == UsageRangeOption.CURRENT_CYCLE,
@@ -160,7 +165,7 @@ fun UsageContent(
         )
 
         if (!hasData) {
-            InfoCard(title = stringResource(R.string.usage_summary_title)) {
+            InfoCard(title = stringResource(R.string.usage_summary_title), icon = Icons.Outlined.DataUsage) {
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = stringResource(R.string.usage_no_samples),
@@ -171,7 +176,7 @@ fun UsageContent(
         } else {
             val summary = state.summary as UsageSummary
             SummaryCard(summary = summary, daily = state.daily)
-            InfoCard(title = stringResource(R.string.usage_daily_title)) {
+            InfoCard(title = stringResource(R.string.usage_daily_title), icon = Icons.Outlined.BarChart) {
                 Spacer(Modifier.height(8.dp))
                 UsageChart(daily = state.daily)
                 Spacer(Modifier.height(8.dp))
@@ -246,7 +251,7 @@ private fun RangeChip(label: String, selected: Boolean, onClick: () -> Unit) {
 
 @Composable
 private fun BillingCycleCard(billingDay: Int, onChange: () -> Unit) {
-    InfoCard(title = stringResource(R.string.usage_billing_cycle_title)) {
+    InfoCard(title = stringResource(R.string.usage_billing_cycle_title), icon = Icons.Outlined.DateRange) {
         Spacer(Modifier.height(8.dp))
         Text(
             text = stringResource(R.string.usage_billing_cycle_value, billingDay),
@@ -261,31 +266,20 @@ private fun BillingCycleCard(billingDay: Int, onChange: () -> Unit) {
 
 @Composable
 private fun SummaryCard(summary: UsageSummary, daily: List<DailyUsage>) {
-    InfoCard(title = stringResource(R.string.usage_summary_title)) {
+    InfoCard(title = stringResource(R.string.usage_summary_title), icon = Icons.Outlined.DataUsage) {
         Spacer(Modifier.height(8.dp))
-        SummaryRow(
+        InfoRow(
             label = stringResource(R.string.usage_estimated_total),
             value = Formatters.bytes(summary.estimatedBytes) ?: stringResource(R.string.unavailable),
         )
-        SummaryRow(
+        InfoRow(
             label = stringResource(R.string.usage_coverage),
             value = String.format(Locale.US, "%.1f%%", summary.coverageRatio * 100.0),
         )
-        SummaryRow(
+        InfoRow(
             label = stringResource(R.string.usage_days_with_data),
             value = "${daily.count { it.estimatedBytes != null }} / ${daily.size}",
         )
-    }
-}
-
-@Composable
-private fun SummaryRow(label: String, value: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Text(text = label, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
-        Text(text = value, style = MaterialTheme.typography.bodyMedium)
     }
 }
 

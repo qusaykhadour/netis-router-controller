@@ -81,7 +81,7 @@
     <string name="this_action_cannot_be_undone">لا يمكن التراجع عن هذا الإجراء.</string>
     <string name="current_value">القيمة الحالية</string>
     <string name="new_value">القيمة الجديدة</string>
-    <string name="login_remember">تذكر كلمة المرور</string>
+    <string name="login_remember">حفظ كلمة المرور على هذا الجهاز لتجديد الجلسة</string>
     <string name="login_show_password">إظهار كلمة المرور</string>
     <string name="login_hide_password">إخفاء كلمة المرور</string>
     <string name="login_change_router">تغيير عنوان الراوتر</string>
@@ -115,7 +115,7 @@
     <string name="dashboard_cpu">المعالج</string>
     <string name="dashboard_ram">الذاكرة</string>
     <string name="dashboard_temperature">درجة الحرارة</string>
-    <string name="dashboard_temperature_unsupported">غير متاح — غير مدعوم في هذا الإصدار</string>
+    <string name="dashboard_temperature_unsupported">غير مدعوم</string>
     <string name="dashboard_last_updated">آخر تحديث: %1$s</string>
     <string name="dashboard_refresh">تحديث</string>
     <string name="dashboard_no_data">لا توجد بيانات بعد</string>
@@ -241,4 +241,8 @@
     <string name="export_pdf_report">تقرير مختصر (PDF)</string>
     <string name="export_saved">تم الحفظ</string>
     <string name="export_failed">فشل الحفظ</string>
+    <string name="dashboard_expand">تفاصيل الراوتر</string>
+    <string name="dashboard_collapse">إخفاء التفاصيل</string>
+    <string name="devices_no_matches">لا توجد أجهزة تطابق بحثك</string>
+    <string name="clear_search">مسح البحث</string>
 </resources>

@@ -3,14 +3,20 @@ package com.qusay.netiscontroller.ui
 import android.content.Context
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.click
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.qusay.netiscontroller.R
@@ -50,6 +56,7 @@ class RouterAppContentTest {
         uiState: AppUiState,
         onLogin: (String, Boolean) -> Unit = { _, _ -> },
         onLogout: (Boolean) -> Unit = {},
+        onRetry: () -> Unit = {},
     ) {
         composeRule.setContent {
             NetisRouterTheme {
@@ -57,7 +64,7 @@ class RouterAppContentTest {
                     uiState = uiState,
                     onLogin = onLogin,
                     onConnectHost = {},
-                    onRetry = {},
+                    onRetry = onRetry,
                     onLogout = onLogout,
                     onPoll = { RefreshResult.Busy },
                 )
@@ -98,19 +105,53 @@ class RouterAppContentTest {
     @Test
     fun needsInitialPasswordShowsGuidanceAndSendsNoRequest() {
         var loginCalls = 0
+        var retries = 0
         setContent(
             AppUiState(
                 auth = AuthState.NeedsInitialPassword("192.168.1.1", identity),
             ),
             onLogin = { _, _ -> loginCalls++ },
+            onRetry = { retries++ },
         )
 
         composeRule.onNodeWithText(
             context.getString(R.string.initial_password_message, "192.168.1.1"),
         ).assertIsDisplayed()
         composeRule.onAllNodes(hasSetTextAction()).assertCountEquals(0)
-        composeRule.waitForIdle()
-        assertEquals(0, loginCalls)
+        composeRule.runOnIdle { assertEquals(0, retries) }
+        composeRule.onNodeWithText(context.getString(R.string.retry)).performClick()
+        composeRule.runOnIdle {
+            assertEquals(1, retries)
+            assertEquals(0, loginCalls)
+        }
+    }
+
+    @Test
+    fun tapsOutsideLoginDoNotSubmitAndOnlyExplicitButtonInvokesLogin() {
+        val calls = mutableListOf<Pair<String, Boolean>>()
+        setContent(
+            AppUiState(auth = AuthState.LoggedOut, detectedHost = "192.168.1.1"),
+            onLogin = { password, remember -> calls += password to remember },
+        )
+
+        val login = composeRule.onNodeWithText(context.getString(R.string.login))
+        login.assertIsNotEnabled()
+        login.performTouchInput { click() }
+        composeRule.onRoot().performTouchInput { click(percentOffset(0.02f, 0.5f)) }
+        composeRule.onNode(hasSetTextAction()).performTextReplacement("   ")
+        login.assertIsNotEnabled()
+        composeRule.onNode(hasSetTextAction()).performTextReplacement("test-pass")
+        login.assertIsEnabled()
+
+        composeRule.onNodeWithText(context.getString(R.string.app_name)).performTouchInput { click() }
+        composeRule.onNodeWithText(context.getString(R.string.login_detected_host, "192.168.1.1"))
+            .performTouchInput { click() }
+        composeRule.onNode(isToggleable()).performTouchInput { click() }
+        composeRule.onRoot().performTouchInput { click(percentOffset(0.02f, 0.5f)) }
+        composeRule.runOnIdle { assertTrue(calls.isEmpty()) }
+
+        login.performTouchInput { click() }
+        composeRule.runOnIdle { assertEquals(listOf("test-pass" to false), calls) }
     }
 
     @Test

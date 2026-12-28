@@ -2,12 +2,16 @@ package com.qusay.netiscontroller.ui.screens.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Lan
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -15,9 +19,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.qusay.netiscontroller.R
 import com.qusay.netiscontroller.domain.model.RouterRepositoryState
+import com.qusay.netiscontroller.R
 import com.qusay.netiscontroller.ui.components.InfoCard
+import com.qusay.netiscontroller.ui.components.InfoRow
 import com.qusay.netiscontroller.ui.components.ScreenHeader
 
 @Composable
@@ -43,7 +48,7 @@ fun NetworkContent(
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        InfoCard(title = stringResource(R.string.dashboard_wan)) {
+        InfoCard(title = stringResource(R.string.dashboard_wan), icon = Icons.Outlined.Language) {
             Spacer(Modifier.height(8.dp))
             InfoRow(
                 stringResource(R.string.label_connection),
@@ -62,7 +67,7 @@ fun NetworkContent(
             )
         }
 
-        InfoCard(title = stringResource(R.string.dashboard_lan)) {
+        InfoCard(title = stringResource(R.string.dashboard_lan), icon = Icons.Outlined.Lan) {
             Spacer(Modifier.height(8.dp))
             InfoRow(stringResource(R.string.ip_address), wanLan?.lanIpAddr)
             InfoRow(stringResource(R.string.label_subnet_mask), wanLan?.lanSubMask)
@@ -90,7 +95,7 @@ fun NetworkContent(
             InfoRow(stringResource(R.string.label_domain), wanLan?.domainName)
         }
 
-        InfoCard(title = stringResource(R.string.label_ntp)) {
+        InfoCard(title = stringResource(R.string.label_ntp), icon = Icons.Outlined.Schedule) {
             Spacer(Modifier.height(8.dp))
             InfoRow(
                 stringResource(R.string.label_ntp),

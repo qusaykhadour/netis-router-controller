@@ -2,16 +2,19 @@ package com.qusay.netiscontroller.ui.screens.wifi
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Devices
+import androidx.compose.material.icons.outlined.Group
+import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -23,7 +26,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.qusay.netiscontroller.R
 import com.qusay.netiscontroller.data.router.WlanSlot
 import com.qusay.netiscontroller.domain.model.RouterRepositoryState
 import com.qusay.netiscontroller.domain.wifi.ChannelOption
@@ -31,9 +33,10 @@ import com.qusay.netiscontroller.domain.wifi.WifiEnums
 import com.qusay.netiscontroller.domain.wifi.WifiMode
 import com.qusay.netiscontroller.domain.wifi.WifiSecurity
 import com.qusay.netiscontroller.domain.wifi.WifiWidth
+import com.qusay.netiscontroller.R
 import com.qusay.netiscontroller.ui.components.InfoCard
+import com.qusay.netiscontroller.ui.components.InfoRow
 import com.qusay.netiscontroller.ui.components.ScreenHeader
-import com.qusay.netiscontroller.ui.screens.settings.InfoRow
 import com.qusay.netiscontroller.ui.screens.settings.SettingsViewModel
 import com.qusay.netiscontroller.ui.theme.TextSecondary
 
@@ -78,7 +81,7 @@ fun WifiContent(
                 color = TextSecondary,
             )
         } else {
-            InfoCard(title = stringResource(R.string.wifi_main_network)) {
+            InfoCard(title = stringResource(R.string.wifi_main_network), icon = Icons.Outlined.Wifi) {
                 Spacer(Modifier.height(8.dp))
                 InfoRow(stringResource(R.string.ssid), main.ssid)
                 InfoRow(
@@ -107,7 +110,7 @@ fun WifiContent(
 
             val guests = wlan.slots.filter { it.index in GUEST_INDEX_RANGE }
             if (guests.isNotEmpty()) {
-                InfoCard(title = stringResource(R.string.wifi_guest_networks)) {
+                InfoCard(title = stringResource(R.string.wifi_guest_networks), icon = Icons.Outlined.Group) {
                     Spacer(Modifier.height(8.dp))
                     for (guest in guests) {
                         GuestRow(guest)
@@ -116,7 +119,7 @@ fun WifiContent(
             }
 
             val clients = radio?.clients.orEmpty()
-            InfoCard(title = stringResource(R.string.wifi_clients_count, clients.size)) {
+            InfoCard(title = stringResource(R.string.wifi_clients_count, clients.size), icon = Icons.Outlined.Devices) {
                 Spacer(Modifier.height(8.dp))
                 for (client in clients) {
                     Row(
@@ -124,6 +127,7 @@ fun WifiContent(
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Text(
+                            modifier = Modifier.weight(1f).padding(end = 8.dp),
                             text = client.host?.takeIf { it.isNotBlank() && it != "*" } ?: client.mac,
                             style = MaterialTheme.typography.bodyMedium,
                         )
@@ -160,7 +164,7 @@ private fun GuestRow(guest: WlanSlot) {
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Column {
+        Column(Modifier.weight(1f)) {
             Text(text = stringResource(R.string.wifi_slot, guest.index + 1), style = MaterialTheme.typography.bodySmall, color = TextSecondary)
             Text(text = guest.ssid ?: stringResource(R.string.unavailable), style = MaterialTheme.typography.bodyMedium)
         }

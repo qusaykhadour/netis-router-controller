@@ -84,7 +84,7 @@ class AppViewModel @Inject constructor(
             networkUtils.observeNetworkChanges().collect {
                 if (session.authState.value is AuthState.LoggedIn) {
                     refreshNow()
-                } else if (networkUtils.isLocalNetworkAvailable()) {
+                } else if (!isLoggingIn.value && networkUtils.isLocalNetworkAvailable()) {
                     launch { repo.start() }
                 }
             }
@@ -92,18 +92,22 @@ class AppViewModel @Inject constructor(
     }
 
     fun login(password: String, remember: Boolean = true) {
+        if (password.isBlank() || session.authState.value is AuthState.LoggedIn) return
+        if (!isLoggingIn.compareAndSet(false, true)) return
         viewModelScope.launch {
-            isLoggingIn.value = true
-            loginFailure.value = null
-            val result = repo.login(password, remember)
-            if (result is ApiResult.Failure) {
-                loginFailure.value = if (session.authState.value is AuthState.NeedsInitialPassword) {
-                    LoginFailure.INITIAL_PASSWORD_REQUIRED
-                } else {
-                    mapFailure(result.failure)
+            try {
+                loginFailure.value = null
+                val result = repo.login(password, remember)
+                if (result is ApiResult.Failure) {
+                    loginFailure.value = if (session.authState.value is AuthState.NeedsInitialPassword) {
+                        LoginFailure.INITIAL_PASSWORD_REQUIRED
+                    } else {
+                        mapFailure(result.failure)
+                    }
                 }
+            } finally {
+                isLoggingIn.value = false
             }
-            isLoggingIn.value = false
         }
     }
 
@@ -123,7 +127,12 @@ class AppViewModel @Inject constructor(
     }
 
     fun retry() {
-        refreshNow()
+        if (session.authState.value is AuthState.LoggedIn) {
+            refreshNow()
+        } else if (!isLoggingIn.value) {
+            loginFailure.value = null
+            viewModelScope.launch { repo.start() }
+        }
     }
 
     suspend fun pollOnce(): RefreshResult = repo.refreshTick()

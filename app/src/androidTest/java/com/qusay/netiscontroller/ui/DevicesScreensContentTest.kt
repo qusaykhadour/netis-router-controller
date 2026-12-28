@@ -163,8 +163,10 @@ class DevicesScreensContentTest {
                 DevicesTabContent(emptyList(), routerState(), onOpenDevice = {}, onRefresh = {})
             }
         }
+        composeRule.onNodeWithText(context.getString(R.string.dashboard_expand)).performScrollTo().performClick()
         composeRule.onNodeWithText(context.getString(R.string.dashboard_temperature_unsupported))
             .performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.dashboard_collapse)).performScrollTo().performClick()
         val empty = context.getString(R.string.devices_empty)
         composeRule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(empty))
         composeRule.onNodeWithText(empty).assertIsDisplayed()
@@ -184,9 +186,13 @@ class DevicesScreensContentTest {
             }
         }
 
-        // Check the dashboard before scrolling it out of the lazy list.
+        // The list is prominent without having to scroll through the expanded diagnostics.
+        composeRule.onNode(hasSetTextAction()).assertIsDisplayed()
+        composeRule.onNodeWithText("My Phone").assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.dashboard_expand)).performClick()
         composeRule.onNodeWithText(context.getString(R.string.deny_rules)).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("2").assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.dashboard_collapse)).performScrollTo().performClick()
 
         val list = composeRule.onNode(hasScrollToIndexAction())
         fun checkRow(device: KnownDeviceView, name: String, status: Int) {
@@ -207,6 +213,7 @@ class DevicesScreensContentTest {
             list.performScrollToNode(hasText(result))
             composeRule.onNodeWithText(result).assertIsDisplayed()
         }
+        search("no-match", context.getString(R.string.devices_no_matches))
         search("desktop", "DESKTOP-U3V7ALO")
         composeRule.onNodeWithText("My Phone").assertDoesNotExist()
         search("192.168.1.100", unnamedLabel)
