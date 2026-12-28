@@ -2,6 +2,7 @@ package com.qusay.netiscontroller.data.repository
 
 import com.qusay.netiscontroller.data.router.ApiFailure
 import com.qusay.netiscontroller.data.router.ApiResult
+import com.qusay.netiscontroller.data.router.AuthState
 import com.qusay.netiscontroller.data.router.DiscoveredRouter
 import com.qusay.netiscontroller.data.router.FilterData
 import com.qusay.netiscontroller.data.router.QosData
@@ -264,18 +265,40 @@ class RouterRepository @Inject constructor(
         }
     }
 
-    /** Merges ARP + Wi-Fi clients from the latest known reads, excludes the router itself and syncs locally. */
-    private suspend fun syncDevices(routerState: RouterState, now: Long) {
-        val current = _state.value
-        val wlan = current.wlan
-        val wanLan = current.wanLan
+    /** Separate from foreground polling: no credentials, partial/stale list, or speed samples. */
+    internal suspend fun refreshDevicesInBackground(active: AuthState.LoggedIn, canRead: () -> Boolean) {
+        if (!refreshMutex.tryLock()) return
+        try {
+            session.withActiveReadSession(active) {
+                if (!canRead()) return@withActiveReadSession
+                val core = api.readRouterState() as? ApiResult.Success ?: return@withActiveReadSession
+                val identity = core.value.identity
+                if (identity.passwdRaw != "1" || identity.model != active.router.model ||
+                    identity.vender != active.router.vender || !canRead()
+                ) return@withActiveReadSession
+                val wlan = api.readWlan() as? ApiResult.Success ?: return@withActiveReadSession
+                if (canRead()) syncDevices(core.value, clock.now(), wlan.value, null, active.host)
+            }
+        } finally {
+            refreshMutex.unlock()
+        }
+    }
+
+    /** Merges ARP + Wi-Fi clients, excludes the router itself and syncs locally. */
+    private suspend fun syncDevices(
+        routerState: RouterState,
+        now: Long,
+        wlan: WlanData? = _state.value.wlan,
+        wanLan: WanLanData? = _state.value.wanLan,
+        routerHost: String? = null,
+    ) {
         val owned = RouterOwned(
             macs = (
                 listOfNotNull(routerState.stWanMacAddr, wanLan?.wanMac, wanLan?.nic0Addr, wanLan?.nic1Addr)
                     .mapNotNull { DeviceMerger.normalizeMac(it) } +
                     wlan?.slots.orEmpty().mapNotNull { slot -> slot.wlanMacAddr?.let { DeviceMerger.normalizeMac(it) } }
                 ).toSet(),
-            ips = listOfNotNull(wanLan?.lanIpAddr, routerState.stWanDefGw, routerState.stWanIpAddr)
+            ips = listOfNotNull(wanLan?.lanIpAddr, routerState.stWanDefGw, routerState.stWanIpAddr, routerHost)
                 .map { it.trim() }
                 .filter { it.isNotEmpty() }
                 .toSet(),

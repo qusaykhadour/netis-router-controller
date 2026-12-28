@@ -1,7 +1,9 @@
 package com.qusay.netiscontroller.data.router
 
+import android.net.Network
 import com.qusay.netiscontroller.data.prefs.RouterPreferences
 import com.qusay.netiscontroller.data.security.CredentialStore
+import com.qusay.netiscontroller.utils.NetworkUtils
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -30,12 +32,15 @@ class SessionManager @Inject constructor(
     private val credentials: CredentialStore,
     private val prefs: RouterPreferences,
     private val discovery: GatewayDiscovery,
+    private val networkUtils: NetworkUtils? = null,
 ) {
     private val _authState = MutableStateFlow<AuthState>(AuthState.LoggedOut)
     val authState: StateFlow<AuthState> = _authState.asStateFlow()
 
     private val mutex = Mutex()
     @Volatile private var reauthEpoch = 0
+    @Volatile internal var monitoringNetwork: Network? = null
+        private set
 
     private fun currentHost(): String = client.currentHost().orEmpty()
 
@@ -68,6 +73,8 @@ class SessionManager @Inject constructor(
     }
 
     private suspend fun loginInternal(password: String, remember: Boolean, renewing: Boolean = false): ApiResult<RouterIdentity> {
+        val loginHost = currentHost()
+        val loginNetwork = if (renewing) null else networkUtils?.directGatewayNetwork(loginHost)
         if (!renewing) _authState.value = AuthState.LoggingIn
         when (val loginResult = api.login(password)) {
             is ApiResult.Failure -> {
@@ -93,6 +100,9 @@ class SessionManager @Inject constructor(
         }
         if (!renewing) {
             if (remember) credentials.saveRouterPassword(password) else credentials.clearRouterPassword()
+            monitoringNetwork = loginNetwork?.takeIf {
+                host == loginHost && it == networkUtils?.directGatewayNetwork(host)
+            }
         }
         reauthEpoch++
         _authState.value = AuthState.LoggedIn(identity, host)
@@ -140,8 +150,16 @@ class SessionManager @Inject constructor(
         return second
     }
 
+    /** Serializes read-only background work with login/logout without refreshing credentials. */
+    internal suspend fun withActiveReadSession(expected: AuthState.LoggedIn, read: suspend () -> Unit) {
+        mutex.withLock {
+            if (_authState.value === expected) read()
+        }
+    }
+
     suspend fun logout(clearSavedPassword: Boolean = false) {
         mutex.withLock {
+            monitoringNetwork = null
             client.clearCookies()
             if (clearSavedPassword) {
                 credentials.clearRouterPassword()

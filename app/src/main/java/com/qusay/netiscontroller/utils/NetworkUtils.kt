@@ -61,6 +61,18 @@ class NetworkUtils @Inject constructor(
             capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
     }
 
+    /** A background read is only allowed on the direct LAN whose gateway is the session host. */
+    fun directGatewayNetwork(host: String): Network? {
+        val network = connectivityManager.activeNetwork ?: return null
+        val capabilities = connectivityManager.getNetworkCapabilities(network) ?: return null
+        if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN) ||
+            !(capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+                capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET))
+        ) return null
+        val routes = connectivityManager.getLinkProperties(network)?.routes ?: return null
+        return network.takeIf { routes.any { it.isDefaultRoute && it.gateway?.hostAddress == host } }
+    }
+
     fun isInternetAvailable(): Boolean {
         val network = connectivityManager.activeNetwork ?: return false
         val capabilities = connectivityManager.getNetworkCapabilities(network) ?: return false

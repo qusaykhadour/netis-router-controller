@@ -27,28 +27,47 @@ class AndroidDeviceNotifier @Inject constructor(
     override suspend fun notifyNewDevices(devices: List<KnownDeviceView>) {
         if (devices.isEmpty()) return
         if (!prefs.settings.first().newDeviceNotifications) return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            return
-        }
-        val manager = context.getSystemService(NotificationManager::class.java) ?: return
-        if (manager.getNotificationChannel(NetisApplication.CHANNEL_NEW_DEVICES) == null) return
+        val channel = NetisApplication.CHANNEL_NEW_DEVICES
+        val manager = allowedManager(channel) ?: return
 
         val unnamed = context.getString(R.string.device_unnamed)
         val names = devices.joinToString(", ") { it.displayName ?: unnamed }
         val text = context.getString(R.string.notification_new_devices_text, names)
-        val notification = NotificationCompat.Builder(context, NetisApplication.CHANNEL_NEW_DEVICES)
+        post(manager, channel, NOTIFICATION_ID, context.getString(R.string.notification_new_devices_title), text)
+    }
+
+    internal suspend fun notifyDailyUsage(epochDay: Long, limitMiB: Int) {
+        val channel = NetisApplication.CHANNEL_DAILY_USAGE
+        val manager = allowedManager(channel) ?: return
+        if (!prefs.claimDailyUsageAlert(epochDay, limitMiB)) return
+        post(
+            manager, channel, DAILY_USAGE_NOTIFICATION_ID,
+            context.getString(R.string.notification_daily_usage_title),
+            context.getString(R.string.notification_daily_usage_text, limitMiB),
+        )
+    }
+
+    private fun allowedManager(channel: String): NotificationManager? {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) return null
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return null
+        val importance = manager.getNotificationChannel(channel)?.importance ?: return null
+        return manager.takeIf { it.areNotificationsEnabled() && importance != NotificationManager.IMPORTANCE_NONE }
+    }
+
+    private fun post(manager: NotificationManager, channel: String, id: Int, title: String, text: String) {
+        val notification = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_stat_new_device)
-            .setContentTitle(context.getString(R.string.notification_new_devices_title))
+            .setContentTitle(title)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .build()
         try {
-            manager.notify(NOTIFICATION_ID, notification)
+            manager.notify(id, notification)
         } catch (e: SecurityException) {
             // Permission revoked between the check and notify: ignore, never crash.
         }
@@ -56,5 +75,6 @@ class AndroidDeviceNotifier @Inject constructor(
 
     companion object {
         const val NOTIFICATION_ID = 1001
+        private const val DAILY_USAGE_NOTIFICATION_ID = 1002
     }
 }

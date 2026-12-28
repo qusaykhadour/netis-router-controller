@@ -44,6 +44,7 @@ fun SettingsScreen(
     exportMessage: ExportMessage? = null,
     onExport: (ExportAction, Uri, DateRange?) -> Unit = { _, _, _ -> },
     onOpenTools: (() -> Unit)? = null,
+    monitoringSettings: (@Composable () -> Unit)? = null,
 ) {
     Column(
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -61,6 +62,7 @@ fun SettingsScreen(
                 if (onOpenTools != null) SettingsLink(R.string.tools_title, Icons.Outlined.MonitorHeart, onOpenTools)
             }
         }
+        monitoringSettings?.invoke()
         ExportSection(onExport = onExport, message = exportMessage)
         Button(
             onClick = { onLogout(false) },

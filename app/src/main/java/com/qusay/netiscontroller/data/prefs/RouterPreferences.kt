@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -19,6 +20,8 @@ data class AppSettings(
     val rememberPassword: Boolean = true,
     val newDeviceNotifications: Boolean = true,
     val billingCycleStartDay: Int = 1,
+    val backgroundMonitoring: Boolean = false,
+    val dailyUsageLimitMiB: Int? = null,
 )
 
 @Singleton
@@ -35,6 +38,8 @@ class RouterPreferences @Inject constructor(
                 rememberPassword = prefs[KEY_REMEMBER_PASSWORD] ?: true,
                 newDeviceNotifications = prefs[KEY_NEW_DEVICE_NOTIFICATIONS] ?: true,
                 billingCycleStartDay = prefs[KEY_BILLING_CYCLE_START_DAY] ?: 1,
+                backgroundMonitoring = prefs[KEY_BACKGROUND_MONITORING] ?: false,
+                dailyUsageLimitMiB = prefs[KEY_DAILY_LIMIT_MIB]?.takeIf { it > 0 },
             )
         }
 
@@ -52,6 +57,31 @@ class RouterPreferences @Inject constructor(
         dataStore.edit { prefs -> prefs[KEY_NEW_DEVICE_NOTIFICATIONS] = enabled }
     }
 
+    suspend fun setBackgroundMonitoring(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[KEY_BACKGROUND_MONITORING] = enabled }
+    }
+
+    suspend fun setDailyUsageLimitMiB(limit: Int?) {
+        if (limit != null && limit <= 0) return
+        dataStore.edit { prefs ->
+            if (limit == null) prefs.remove(KEY_DAILY_LIMIT_MIB) else prefs[KEY_DAILY_LIMIT_MIB] = limit
+        }
+    }
+
+    /** Atomically allows at most one usage alert per local day and rejects stale settings. */
+    internal suspend fun claimDailyUsageAlert(epochDay: Long, limit: Int): Boolean {
+        var claimed = false
+        dataStore.edit { prefs ->
+            if (prefs[KEY_BACKGROUND_MONITORING] == true && prefs[KEY_DAILY_LIMIT_MIB] == limit &&
+                prefs[KEY_LAST_USAGE_ALERT_DAY] != epochDay
+            ) {
+                prefs[KEY_LAST_USAGE_ALERT_DAY] = epochDay
+                claimed = true
+            }
+        }
+        return claimed
+    }
+
     suspend fun setBillingCycleStartDay(day: Int) {
         if (day !in 1..31) return
         dataStore.edit { prefs -> prefs[KEY_BILLING_CYCLE_START_DAY] = day }
@@ -63,5 +93,8 @@ class RouterPreferences @Inject constructor(
         private val KEY_REMEMBER_PASSWORD = booleanPreferencesKey("remember_password")
         private val KEY_NEW_DEVICE_NOTIFICATIONS = booleanPreferencesKey("new_device_notifications")
         private val KEY_BILLING_CYCLE_START_DAY = intPreferencesKey("billing_cycle_start_day")
+        private val KEY_BACKGROUND_MONITORING = booleanPreferencesKey("background_monitoring")
+        private val KEY_DAILY_LIMIT_MIB = intPreferencesKey("daily_usage_limit_mib")
+        private val KEY_LAST_USAGE_ALERT_DAY = longPreferencesKey("last_usage_alert_day")
     }
 }

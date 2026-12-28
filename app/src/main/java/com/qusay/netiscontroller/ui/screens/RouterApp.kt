@@ -65,6 +65,8 @@ import com.qusay.netiscontroller.ui.screens.export.ExportAction
 import com.qusay.netiscontroller.ui.screens.export.ExportMessage
 import com.qusay.netiscontroller.ui.screens.export.ExportViewModel
 import com.qusay.netiscontroller.ui.screens.settings.NetworkScreen
+import com.qusay.netiscontroller.ui.screens.settings.MonitoringSettings
+import com.qusay.netiscontroller.ui.screens.settings.MonitoringSettingsViewModel
 import com.qusay.netiscontroller.ui.screens.settings.RouterInfoScreen
 import com.qusay.netiscontroller.ui.screens.settings.SettingsScreen
 import com.qusay.netiscontroller.ui.screens.tools.RouterToolsScreen
@@ -86,6 +88,11 @@ fun RouterApp(viewModel: AppViewModel = hiltViewModel()) {
     val macFilterActionRunning by devicesViewModel.macFilterActionRunning.collectAsStateWithLifecycle()
     val exportViewModel: ExportViewModel = hiltViewModel()
     val exportMessage by exportViewModel.message.collectAsStateWithLifecycle()
+    val monitoringViewModel: MonitoringSettingsViewModel = hiltViewModel()
+    val monitoring by monitoringViewModel.settings.collectAsStateWithLifecycle(initialValue = null)
+    NotificationPermissionEffect(enabled = loggedIn && monitoring?.let {
+        it.newDeviceNotifications || (it.backgroundMonitoring && it.dailyUsageLimitMiB != null)
+    } == true)
 
     LaunchedEffect(loggedIn) {
         if (!loggedIn) return@LaunchedEffect
@@ -122,6 +129,10 @@ fun RouterApp(viewModel: AppViewModel = hiltViewModel()) {
         },
         exportMessage = exportMessage,
         onExport = { action, uri, range -> exportViewModel.export(action, uri, range) },
+        monitoringSettings = {
+            monitoring?.let { MonitoringSettings(it, monitoringViewModel::setBackground,
+                monitoringViewModel::setDeviceAlerts, monitoringViewModel::setDailyLimit) }
+        },
     )
 }
 
@@ -141,6 +152,7 @@ fun RouterAppContent(
     onExport: (ExportAction, Uri, DateRange?) -> Unit = { _, _, _ -> },
     onToggleMacFilter: (KnownDeviceView) -> Unit = {},
     macFilterActionRunning: Boolean = false,
+    monitoringSettings: (@Composable () -> Unit)? = null,
 ) {
     if (uiState.auth is AuthState.LoggedIn) {
         LoggedInScaffold(
@@ -155,6 +167,7 @@ fun RouterAppContent(
             onLogout = onLogout,
             onToggleMacFilter = onToggleMacFilter,
             macFilterActionRunning = macFilterActionRunning,
+            monitoringSettings = monitoringSettings,
         )
     } else {
         LoginScreen(
@@ -184,11 +197,11 @@ private fun LoggedInScaffold(
     onLogout: (Boolean) -> Unit,
     onToggleMacFilter: (KnownDeviceView) -> Unit,
     macFilterActionRunning: Boolean,
+    monitoringSettings: (@Composable () -> Unit)?,
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: AppRoutes.DEVICES
-    NotificationPermissionEffect(enabled = true)
 
     fun openTab(route: String) {
         navController.navigate(route) {
@@ -287,6 +300,7 @@ private fun LoggedInScaffold(
                         onLogout = onLogout,
                         exportMessage = exportMessage,
                         onExport = onExport,
+                        monitoringSettings = monitoringSettings,
                     )
                 }
                 composable(AppRoutes.ROUTER_INFO) {
