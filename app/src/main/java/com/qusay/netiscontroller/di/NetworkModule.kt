@@ -1,12 +1,16 @@
 package com.qusay.netiscontroller.di
 
+import android.content.Context
 import com.qusay.netiscontroller.data.api.NetisApiService
+import com.qusay.netiscontroller.data.router.AndroidGatewayCandidateSource
+import com.qusay.netiscontroller.data.router.GatewayCandidateSource
 import com.qusay.netiscontroller.data.router.InMemoryCookieJar
 import com.qusay.netiscontroller.data.router.NetisCgiClient
 import com.qusay.netiscontroller.data.security.SecurityManager
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
@@ -40,6 +44,12 @@ object NetworkModule {
         okHttpClient: OkHttpClient,
         cookieJar: InMemoryCookieJar,
     ): NetisCgiClient = NetisCgiClient(okHttpClient, cookieJar)
+
+    @Provides
+    @Singleton
+    fun provideGatewayCandidateSource(
+        @ApplicationContext context: Context,
+    ): GatewayCandidateSource = AndroidGatewayCandidateSource(context)
 
     // Legacy providers kept until the old virtual layer is removed in task 1.7.
     @Provides

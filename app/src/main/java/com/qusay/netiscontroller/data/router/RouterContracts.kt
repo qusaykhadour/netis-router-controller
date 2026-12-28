@@ -7,6 +7,7 @@ sealed interface ApiFailure {
     data object InvalidResponse : ApiFailure
     data object RejectedHost : ApiFailure
     data object LoginRejected : ApiFailure
+    data object NotAuthenticated : ApiFailure
     data class Http(val code: Int) : ApiFailure
     data class Network(val cause: IOException? = null) : ApiFailure
 }

@@ -1,0 +1,51 @@
+package com.qusay.netiscontroller.data.prefs
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.stringPreferencesKey
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
+import java.io.IOException
+import javax.inject.Inject
+import javax.inject.Singleton
+
+data class AppSettings(
+    val preferredHost: String? = null,
+    val rememberPassword: Boolean = true,
+)
+
+@Singleton
+class RouterPreferences @Inject constructor(
+    private val dataStore: DataStore<Preferences>,
+) {
+    val settings: Flow<AppSettings> = dataStore.data
+        .catch { error ->
+            if (error is IOException) emit(emptyPreferences()) else throw error
+        }
+        .map { prefs ->
+            AppSettings(
+                preferredHost = prefs[KEY_PREFERRED_HOST],
+                rememberPassword = prefs[KEY_REMEMBER_PASSWORD] ?: true,
+            )
+        }
+
+    suspend fun setPreferredHost(host: String?) {
+        dataStore.edit { prefs ->
+            if (host == null) prefs.remove(KEY_PREFERRED_HOST) else prefs[KEY_PREFERRED_HOST] = host
+        }
+    }
+
+    suspend fun setRememberPassword(enabled: Boolean) {
+        dataStore.edit { prefs -> prefs[KEY_REMEMBER_PASSWORD] = enabled }
+    }
+
+    companion object {
+        const val DATA_STORE_NAME = "router_prefs"
+        private val KEY_PREFERRED_HOST = stringPreferencesKey("preferred_host")
+        private val KEY_REMEMBER_PASSWORD = booleanPreferencesKey("remember_password")
+    }
+}
