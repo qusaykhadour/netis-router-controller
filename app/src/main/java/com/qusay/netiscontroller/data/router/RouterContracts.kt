@@ -28,4 +28,10 @@ interface RouterApi {
     suspend fun readBase(): ApiResult<BaseInfo>
     suspend fun readRouterState(): ApiResult<RouterState>
     suspend fun readRouterInfo(): ApiResult<RouterInfo>
+    suspend fun readWlan(): ApiResult<WlanData>
+    suspend fun readWanLan(): ApiResult<WanLanData>
+    suspend fun readTime(): ApiResult<TimeData>
+    suspend fun readFilter(): ApiResult<FilterData>
+    suspend fun readQos(): ApiResult<QosData>
+    suspend fun readSysLog(): ApiResult<SysLogData>
 }

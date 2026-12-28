@@ -177,6 +177,19 @@ App classification for our product: **core** = host_list/routerState, wlan_setup
 
 ---
 
+### 2.13 Fields consumed by Phase 2 read models [LIVE 2026-12-28]
+
+All confirmed from live responses fetched 2026-12-28 (sanitized copies in `app/src/test/resources/fixtures/`):
+
+- `wlan`: `identity`, `wlanNum`, `wl2g_idx`, `wlan[]` (read keys: `id, ssid (b64), wlanEnabled (0/1), broadSSID (0/1, hidden), encrypt, wlanBand, channel, channelWidth, wlanMacAddr, wscEnabled, wscConfigured, wlanMode, access, rfPower`), `wlanInfo[0].st_channel`, `wlanInfo[0].apLinkList[]` (`id, ssid (b64), host (plain, `*` = unknown), mac, rssi, tx_packets, rx_packets`). Secret keys in `wlan[]` (`wpaPsk`, `wepKey`, `wscPin`, `wds*`, `mesh*`) are never parsed or stored.
+- `wan_lan` (top-level status fields): `connected (1/0)`, `st_wanIpAddr, st_wanSubMask, st_wanDefGw, st_wanMacAddr, st_dns1, st_dns2`, `lanIpAddr, lanSubMask, dhcpEnabled (2 live), dhcpClientStart, dhcpClientEnd, dhcpLeaseTime (86400), stpEnabled (0), deviceName, domainName, nic0Addr, nic1Addr, lanAutoDns`. `wan[0].pppUsername/pppPassword` are secrets and never parsed.
+- `time`: `time_now` (`2026/12/28 01:40:10`), `sys_date` (`2026`), `ntpEnabled (1/0)`, `ntpTimeZone` (b64, live `MCAx` = `0 1`), `ntpServIp` (`time.windows.com`).
+- `filter`: `macFilterEnabled (1/0)`, `macFilterMode (1 live)`, `macFilterList[]` (same shape as routerState: `id, comment (b64), rule, macAddr, day, time`), `ipFilterEnabled (0)`, `urlFilterEnabled (0)`.
+- `qos`: `qosEnabled (1/0)`, `qosSpeed_up`, `qosSpeed_down`, `qosRuleNum`, `qosList[]` (`id, comment (b64), macAddr, rate_up, rate_down, ceil_up, ceil_down`) — all Mbps numbers.
+- `sys_log`: `sys_log_list[]` (`id, time, msg`), live 32 entries on 2026-12-28 (26 on the first check); never logged or cached.
+
+---
+
 ## 3. Write commands (from router JS; NOT yet executed)
 
 All via `POST /cgi-bin/skk_set.cgi`, plus `mode_name=skk_set` (and `wl_link=0` where shown). After each call run the `handleResponse` flow and then **re-read** state to verify.

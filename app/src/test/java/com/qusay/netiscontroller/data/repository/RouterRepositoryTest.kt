@@ -15,8 +15,14 @@ import com.qusay.netiscontroller.data.router.NetisCgiClient
 import com.qusay.netiscontroller.data.router.NetisRouterApi
 import com.qusay.netiscontroller.data.router.RouterApi
 import com.qusay.netiscontroller.data.router.RouterCandidate
+import com.qusay.netiscontroller.data.router.FilterData
+import com.qusay.netiscontroller.data.router.QosData
 import com.qusay.netiscontroller.data.router.RouterInfo
 import com.qusay.netiscontroller.data.router.RouterState
+import com.qusay.netiscontroller.data.router.SysLogData
+import com.qusay.netiscontroller.data.router.TimeData
+import com.qusay.netiscontroller.data.router.WanLanData
+import com.qusay.netiscontroller.data.router.WlanData
 import com.qusay.netiscontroller.data.router.SessionManager
 import com.qusay.netiscontroller.data.router.TestOkHttp
 import com.qusay.netiscontroller.domain.model.ConnectionStatus
@@ -110,6 +116,24 @@ class RouterRepositoryTest {
 
             override suspend fun readRouterInfo(): ApiResult<RouterInfo> =
                 if (failNetwork) ApiResult.Failure(ApiFailure.Network()) else delegate.readRouterInfo()
+
+            override suspend fun readWlan(): ApiResult<WlanData> =
+                if (failNetwork) ApiResult.Failure(ApiFailure.Network()) else delegate.readWlan()
+
+            override suspend fun readWanLan(): ApiResult<WanLanData> =
+                if (failNetwork) ApiResult.Failure(ApiFailure.Network()) else delegate.readWanLan()
+
+            override suspend fun readTime(): ApiResult<TimeData> =
+                if (failNetwork) ApiResult.Failure(ApiFailure.Network()) else delegate.readTime()
+
+            override suspend fun readFilter(): ApiResult<FilterData> =
+                if (failNetwork) ApiResult.Failure(ApiFailure.Network()) else delegate.readFilter()
+
+            override suspend fun readQos(): ApiResult<QosData> =
+                if (failNetwork) ApiResult.Failure(ApiFailure.Network()) else delegate.readQos()
+
+            override suspend fun readSysLog(): ApiResult<SysLogData> =
+                if (failNetwork) ApiResult.Failure(ApiFailure.Network()) else delegate.readSysLog()
         }
         creds = FakeCredentialStore()
         prefs = RouterPreferences(InMemoryPreferencesDataStore())

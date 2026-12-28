@@ -89,6 +89,76 @@ class NetisRouterApi @Inject constructor(
         )
     }
 
+    override suspend fun readWlan(): ApiResult<WlanData> = readApp("wlan") { json ->
+        WlanData(
+            identity = json.identity(),
+            wlanNum = json.int("wlanNum"),
+            wl2gIdx = json.int("wl2g_idx"),
+            slots = json.wlanReadSlots(),
+            radio = json.wlanRadio(),
+        )
+    }
+
+    override suspend fun readWanLan(): ApiResult<WanLanData> = readApp("wan_lan") { json ->
+        WanLanData(
+            identity = json.identity(),
+            connected = json.bool01("connected"),
+            wanIp = json.str("st_wanIpAddr"),
+            wanSubnetMask = json.str("st_wanSubMask"),
+            wanDefGw = json.str("st_wanDefGw"),
+            wanMac = json.str("st_wanMacAddr"),
+            dns1 = json.str("st_dns1"),
+            dns2 = json.str("st_dns2"),
+            lanIpAddr = json.str("lanIpAddr"),
+            lanSubMask = json.str("lanSubMask"),
+            dhcpEnabledRaw = json.int("dhcpEnabled"),
+            dhcpClientStart = json.str("dhcpClientStart"),
+            dhcpClientEnd = json.str("dhcpClientEnd"),
+            dhcpLeaseTime = json.long("dhcpLeaseTime"),
+            stpEnabled = json.bool01("stpEnabled"),
+            deviceName = json.str("deviceName"),
+            domainName = json.str("domainName"),
+            nic0Addr = json.str("nic0Addr"),
+            nic1Addr = json.str("nic1Addr"),
+            lanAutoDns = json.int("lanAutoDns"),
+        )
+    }
+
+    override suspend fun readTime(): ApiResult<TimeData> = readApp("time") { json ->
+        TimeData(
+            timeNow = json.str("time_now"),
+            sysDate = json.str("sys_date"),
+            ntpEnabled = json.bool01("ntpEnabled"),
+            ntpTimeZone = Base64Codec.decodeUtf8(json.str("ntpTimeZone")?.takeIf { it.isNotEmpty() }),
+            ntpServIp = json.str("ntpServIp"),
+        )
+    }
+
+    override suspend fun readFilter(): ApiResult<FilterData> = readApp("filter") { json ->
+        FilterData(
+            enabled = json.bool01("macFilterEnabled"),
+            mode = json.int("macFilterMode"),
+            list = json.macFilterList(),
+            ipFilterEnabled = json.bool01("ipFilterEnabled"),
+            urlFilterEnabled = json.bool01("urlFilterEnabled"),
+        )
+    }
+
+    override suspend fun readQos(): ApiResult<QosData> = readApp("qos") { json ->
+        QosData(
+            enabled = json.bool01("qosEnabled"),
+            speedUp = json.long("qosSpeed_up"),
+            speedDown = json.long("qosSpeed_down"),
+            ruleCount = json.int("qosRuleNum"),
+            rules = json.qosRules(),
+        )
+    }
+
+    /** System log is returned to the caller only; it is never logged or cached. */
+    override suspend fun readSysLog(): ApiResult<SysLogData> = readApp("sys_log") { json ->
+        SysLogData(entries = json.sysLogEntries())
+    }
+
     private suspend fun <T> readApp(app: String, map: (JsonObject) -> T): ApiResult<T> {
         val outcome = client.postForm(
             NetisPaths.SKK_GET,
@@ -185,7 +255,80 @@ private fun JsonObject.arpList(): List<ArpClient> =
         )
     }
 
+private fun JsonObject.wlanReadSlots(): List<WlanSlot> =
+    arrayOrEmpty("wlan").mapIndexedNotNull { index, element ->
+        if (!element.isJsonObject) return@mapIndexedNotNull null
+        val json = element.asJsonObject
+        WlanSlot(
+            index = index,
+            id = json.int("id"),
+            ssid = Base64Codec.decodeUtf8(json.str("ssid")?.takeIf { it.isNotEmpty() }),
+            enabled = json.bool01("wlanEnabled") ?: false,
+            hidden = json.bool01("broadSSID") ?: false,
+            encrypt = json.int("encrypt"),
+            wlanBand = json.int("wlanBand"),
+            channel = json.int("channel"),
+            channelWidth = json.int("channelWidth"),
+            wlanMacAddr = json.str("wlanMacAddr"),
+            wscEnabled = json.bool01("wscEnabled"),
+            wscConfigured = json.int("wscConfigured"),
+            wlanMode = json.int("wlanMode"),
+            access = json.int("access"),
+            rfPower = json.int("rfPower"),
+        )
+    }
+
+private fun JsonObject.wlanRadio(): WlanRadioInfo? {
+    val info = arrayOrEmpty("wlanInfo").firstOrNull { it.isJsonObject }?.asJsonObject
+        ?: return null
+    val clients = info.arrayOrEmpty("apLinkList").mapNotNull { element ->
+        if (!element.isJsonObject) return@mapNotNull null
+        val json = element.asJsonObject
+        val mac = json.str("mac")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+        com.qusay.netiscontroller.domain.devices.WifiClient(
+            mac = mac,
+            host = json.str("host"),
+            ssid = Base64Codec.decodeUtf8(json.str("ssid")?.takeIf { it.isNotEmpty() }),
+            rssi = json.int("rssi"),
+            txPackets = json.long("tx_packets"),
+            rxPackets = json.long("rx_packets"),
+        )
+    }
+    return WlanRadioInfo(actualChannel = info.int("st_channel"), clients = clients)
+}
+
+private fun JsonObject.qosRules(): List<QosRule> =
+    arrayOrEmpty("qosList").mapNotNull { element ->
+        if (!element.isJsonObject) return@mapNotNull null
+        val json = element.asJsonObject
+        val rawComment = json.str("comment")?.takeIf { it.isNotEmpty() }
+        QosRule(
+            id = json.int("id"),
+            comment = Base64Codec.decodeUtf8(rawComment),
+            macAddr = json.str("macAddr")?.takeIf { it.isNotBlank() },
+            rateUp = json.long("rate_up"),
+            rateDown = json.long("rate_down"),
+            ceilUp = json.long("ceil_up"),
+            ceilDown = json.long("ceil_down"),
+        )
+    }
+
+private fun JsonObject.sysLogEntries(): List<SysLogEntry> =
+    arrayOrEmpty("sys_log_list").mapNotNull { element ->
+        if (!element.isJsonObject) return@mapNotNull null
+        val json = element.asJsonObject
+        val entry = SysLogEntry(
+            id = json.str("id"),
+            time = json.str("time"),
+            msg = json.str("msg"),
+        )
+        if (entry.id == null && entry.time == null && entry.msg == null) null else entry
+    }
+
 private fun JsonObject.macFilterList(): List<MacFilterEntry> =
+    arrayOfFilterEntries()
+
+private fun JsonObject.arrayOfFilterEntries(): List<MacFilterEntry> =
     arrayOrEmpty("macFilterList").mapNotNull { element ->
         if (!element.isJsonObject) return@mapNotNull null
         val json = element.asJsonObject

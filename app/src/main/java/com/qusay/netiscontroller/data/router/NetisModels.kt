@@ -84,3 +84,99 @@ data class RouterInfo(
     val wirelessRate: String?,
     val flash: String?,
 )
+
+data class WlanSlot(
+    val index: Int,
+    val id: Int?,
+    val ssid: String?,
+    val enabled: Boolean,
+    val hidden: Boolean,
+    val encrypt: Int?,
+    val wlanBand: Int?,
+    val channel: Int?,
+    val channelWidth: Int?,
+    val wlanMacAddr: String?,
+    val wscEnabled: Boolean?,
+    val wscConfigured: Int?,
+    val wlanMode: Int?,
+    val access: Int?,
+    val rfPower: Int?,
+)
+
+data class WlanRadioInfo(
+    val actualChannel: Int?,
+    val clients: List<com.qusay.netiscontroller.domain.devices.WifiClient>,
+)
+
+data class WlanData(
+    val identity: RouterIdentity,
+    val wlanNum: Int?,
+    val wl2gIdx: Int?,
+    val slots: List<WlanSlot>,
+    val radio: WlanRadioInfo?,
+)
+
+data class WanLanData(
+    val identity: RouterIdentity,
+    val connected: Boolean?,
+    val wanIp: String?,
+    val wanSubnetMask: String?,
+    val wanDefGw: String?,
+    val wanMac: String?,
+    val dns1: String?,
+    val dns2: String?,
+    val lanIpAddr: String?,
+    val lanSubMask: String?,
+    val dhcpEnabledRaw: Int?,
+    val dhcpClientStart: String?,
+    val dhcpClientEnd: String?,
+    val dhcpLeaseTime: Long?,
+    val stpEnabled: Boolean?,
+    val deviceName: String?,
+    val domainName: String?,
+    val nic0Addr: String?,
+    val nic1Addr: String?,
+    val lanAutoDns: Int?,
+)
+
+data class TimeData(
+    val timeNow: String?,
+    val sysDate: String?,
+    val ntpEnabled: Boolean?,
+    val ntpTimeZone: String?,
+    val ntpServIp: String?,
+)
+
+data class FilterData(
+    val enabled: Boolean?,
+    val mode: Int?,
+    val list: List<MacFilterEntry>,
+    val ipFilterEnabled: Boolean?,
+    val urlFilterEnabled: Boolean?,
+)
+
+data class QosRule(
+    val id: Int?,
+    val comment: String?,
+    val macAddr: String?,
+    val rateUp: Long?,
+    val rateDown: Long?,
+    val ceilUp: Long?,
+    val ceilDown: Long?,
+)
+
+data class QosData(
+    val enabled: Boolean?,
+    val speedUp: Long?,
+    val speedDown: Long?,
+    val ruleCount: Int?,
+    val rules: List<QosRule>,
+)
+
+data class SysLogEntry(
+    val id: String?,
+    val time: String?,
+    val msg: String?,
+)
+
+data class SysLogData(val entries: List<SysLogEntry>)
