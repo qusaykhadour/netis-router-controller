@@ -136,7 +136,8 @@ class RouterAppContentTest {
         composeRule.onNodeWithText("WF2409E").assertIsDisplayed()
 
         composeRule.onNodeWithText(context.getString(R.string.usage)).performClick()
-        composeRule.onNodeWithText(context.getString(R.string.usage_placeholder)).assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.usage_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.usage_estimate_banner)).assertIsDisplayed()
 
         composeRule.onNodeWithText(context.getString(R.string.settings)).performClick()
         composeRule.onNodeWithText(context.getString(R.string.settings_logout_forget)).assertIsDisplayed()

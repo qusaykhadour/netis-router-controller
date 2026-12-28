@@ -24,6 +24,7 @@ import com.qusay.netiscontroller.domain.devices.KnownDeviceView
 import com.qusay.netiscontroller.domain.model.ConnectionStatus
 import com.qusay.netiscontroller.domain.model.DashboardSnapshot
 import com.qusay.netiscontroller.domain.model.RouterRepositoryState
+import com.qusay.netiscontroller.domain.usage.UsageSummary
 import com.qusay.netiscontroller.ui.components.InfoCard
 import com.qusay.netiscontroller.ui.components.StatusBanner
 import com.qusay.netiscontroller.ui.theme.TextSecondary
@@ -39,6 +40,8 @@ fun DashboardSection(
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
     devices: List<KnownDeviceView> = emptyList(),
+    todayUsage: UsageSummary? = null,
+    lastSampleAt: Long? = null,
 ) {
     Column(
         modifier = modifier.fillMaxWidth().padding(16.dp),
@@ -76,6 +79,40 @@ fun DashboardSection(
             NetworkCard(snapshot)
             HealthCard(snapshot)
             DeviceCountsCard(state, devices)
+        }
+        TodayUsageCard(todayUsage = todayUsage, lastSampleAt = lastSampleAt)
+    }
+}
+
+@Composable
+private fun TodayUsageCard(todayUsage: UsageSummary?, lastSampleAt: Long?) {
+    InfoCard(title = stringResource(R.string.usage_today_title)) {
+        Spacer(Modifier.height(8.dp))
+        val buckets = todayUsage?.buckets
+        if (buckets.isNullOrEmpty()) {
+            Text(
+                text = stringResource(R.string.usage_no_samples_dashboard),
+                style = MaterialTheme.typography.bodyMedium,
+                color = TextSecondary,
+            )
+        } else {
+            FieldRow(
+                label = stringResource(R.string.usage_estimated_total),
+                value = Formatters.bytes(todayUsage.estimatedBytes) ?: stringResource(R.string.unavailable),
+            )
+            if (todayUsage.coverageRatio > 0.0) {
+                FieldRow(
+                    label = stringResource(R.string.usage_coverage),
+                    value = String.format(Locale.US, "%.1f%%", todayUsage.coverageRatio * 100.0),
+                )
+            }
+            if (lastSampleAt != null) {
+                val formatted = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(lastSampleAt))
+                FieldRow(
+                    label = stringResource(R.string.usage_dashboard_last_sample),
+                    value = formatted,
+                )
+            }
         }
     }
 }

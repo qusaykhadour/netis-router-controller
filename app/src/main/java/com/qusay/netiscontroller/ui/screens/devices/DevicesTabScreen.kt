@@ -28,6 +28,7 @@ import com.qusay.netiscontroller.R
 import com.qusay.netiscontroller.domain.devices.DeviceStatus
 import com.qusay.netiscontroller.domain.devices.KnownDeviceView
 import com.qusay.netiscontroller.domain.model.RouterRepositoryState
+import com.qusay.netiscontroller.domain.usage.UsageSummary
 import com.qusay.netiscontroller.ui.screens.DashboardSection
 import com.qusay.netiscontroller.ui.theme.SurfaceCard
 import com.qusay.netiscontroller.ui.theme.TextSecondary
@@ -40,11 +41,15 @@ fun DevicesTabScreen(
 ) {
     val devices by viewModel.devices.collectAsStateWithLifecycle()
     val routerState by viewModel.routerState.collectAsStateWithLifecycle()
+    val todayUsage by viewModel.todayUsage.collectAsStateWithLifecycle()
+    val lastSampleAt by viewModel.lastSampleAt.collectAsStateWithLifecycle()
     DevicesTabContent(
         devices = devices,
         routerState = routerState,
         onOpenDevice = onOpenDevice,
         onRefresh = onRefresh,
+        todayUsage = todayUsage,
+        lastSampleAt = lastSampleAt,
     )
 }
 
@@ -55,6 +60,8 @@ fun DevicesTabContent(
     onOpenDevice: (String) -> Unit,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
+    todayUsage: UsageSummary? = null,
+    lastSampleAt: Long? = null,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     val needle = query.trim().lowercase()
@@ -67,7 +74,13 @@ fun DevicesTabContent(
         }
     }
     Column(modifier = modifier.fillMaxSize()) {
-        DashboardSection(state = routerState, devices = devices, onRefresh = onRefresh)
+        DashboardSection(
+            state = routerState,
+            devices = devices,
+            onRefresh = onRefresh,
+            todayUsage = todayUsage,
+            lastSampleAt = lastSampleAt,
+        )
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },

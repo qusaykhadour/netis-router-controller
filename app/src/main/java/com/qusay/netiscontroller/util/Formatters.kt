@@ -19,6 +19,19 @@ object Formatters {
 
     fun percent(value: Int?): String? = value?.let { "$it%" }
 
+    fun bytes(value: Long?): String? {
+        if (value == null || value < 0) return null
+        if (value < 1024L) return "$value B"
+        val units = listOf("KB", "MB", "GB", "TB")
+        var scaled = value.toDouble() / 1024.0
+        var index = 0
+        while (scaled >= 1024.0 && index < units.lastIndex) {
+            scaled /= 1024.0
+            index++
+        }
+        return String.format(Locale.US, "%.1f %s", scaled, units[index])
+    }
+
     fun uptime(seconds: Long?): String? {
         if (seconds == null || seconds < 0) return null
         val days = seconds / 86_400

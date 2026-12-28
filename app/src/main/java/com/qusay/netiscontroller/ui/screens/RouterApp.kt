@@ -35,6 +35,7 @@ import com.qusay.netiscontroller.domain.devices.KnownDeviceView
 import com.qusay.netiscontroller.domain.model.RefreshResult
 import com.qusay.netiscontroller.domain.model.RouterRepositoryState
 import com.qusay.netiscontroller.domain.net.PollingPolicy
+import com.qusay.netiscontroller.domain.usage.UsageSummary
 import com.qusay.netiscontroller.ui.AppUiState
 import com.qusay.netiscontroller.ui.AppViewModel
 import com.qusay.netiscontroller.ui.components.NotificationPermissionEffect
@@ -46,6 +47,8 @@ import com.qusay.netiscontroller.ui.screens.devices.DevicesTabViewModel
 import com.qusay.netiscontroller.ui.screens.settings.NetworkScreen
 import com.qusay.netiscontroller.ui.screens.settings.RouterInfoScreen
 import com.qusay.netiscontroller.ui.screens.settings.SettingsScreen
+import com.qusay.netiscontroller.ui.screens.usage.EmptyUsageScreen
+import com.qusay.netiscontroller.ui.screens.usage.UsageScreen
 import com.qusay.netiscontroller.ui.screens.wifi.WifiScreen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -57,6 +60,8 @@ fun RouterApp(viewModel: AppViewModel = hiltViewModel()) {
     val loggedIn = uiState.auth is AuthState.LoggedIn
     val devicesViewModel: DevicesTabViewModel = hiltViewModel()
     val devices by devicesViewModel.devices.collectAsStateWithLifecycle()
+    val todayUsage by devicesViewModel.todayUsage.collectAsStateWithLifecycle()
+    val lastSampleAt by devicesViewModel.lastSampleAt.collectAsStateWithLifecycle()
 
     LaunchedEffect(loggedIn) {
         if (!loggedIn) return@LaunchedEffect
@@ -81,6 +86,9 @@ fun RouterApp(viewModel: AppViewModel = hiltViewModel()) {
         onLogout = viewModel::logout,
         onPoll = viewModel::pollOnce,
         devices = if (loggedIn) devices else emptyList(),
+        todayUsage = if (loggedIn) todayUsage else null,
+        lastSampleAt = if (loggedIn) lastSampleAt else null,
+        usageScreen = { UsageScreen() },
     )
 }
 
@@ -93,11 +101,17 @@ fun RouterAppContent(
     onLogout: (Boolean) -> Unit,
     onPoll: suspend () -> RefreshResult,
     devices: List<KnownDeviceView> = emptyList(),
+    todayUsage: UsageSummary? = null,
+    lastSampleAt: Long? = null,
+    usageScreen: (@Composable () -> Unit)? = null,
 ) {
     if (uiState.auth is AuthState.LoggedIn) {
         LoggedInScaffold(
             repository = uiState.repository,
             devices = devices,
+            todayUsage = todayUsage,
+            lastSampleAt = lastSampleAt,
+            usageScreen = usageScreen,
             onRetry = onRetry,
             onLogout = onLogout,
         )
@@ -119,6 +133,9 @@ fun RouterAppContent(
 private fun LoggedInScaffold(
     repository: RouterRepositoryState,
     devices: List<KnownDeviceView>,
+    todayUsage: UsageSummary?,
+    lastSampleAt: Long?,
+    usageScreen: (@Composable () -> Unit)?,
     onRetry: () -> Unit,
     onLogout: (Boolean) -> Unit,
 ) {
@@ -190,6 +207,8 @@ private fun LoggedInScaffold(
                         routerState = repository,
                         onOpenDevice = { mac -> navController.navigate(AppRoutes.deviceDetail(mac)) },
                         onRefresh = onRetry,
+                        todayUsage = todayUsage,
+                        lastSampleAt = lastSampleAt,
                     )
                 }
                 composable(
@@ -199,7 +218,7 @@ private fun LoggedInScaffold(
                     DeviceDetailScreen(onBack = { navController.popBackStack() })
                 }
                 composable(AppRoutes.USAGE) {
-                    UsageScreen()
+                    if (usageScreen != null) usageScreen() else EmptyUsageScreen()
                 }
                 composable(AppRoutes.SETTINGS) {
                     SettingsScreen(

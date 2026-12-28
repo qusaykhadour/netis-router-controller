@@ -16,6 +16,18 @@ class FormattersTest {
     }
 
     @Test
+    fun `bytes formats binary units and keeps null distinct from zero`() {
+        assertNull(Formatters.bytes(null))
+        assertNull(Formatters.bytes(-1))
+        assertEquals("0 B", Formatters.bytes(0))
+        assertEquals("512 B", Formatters.bytes(512))
+        assertEquals("1.5 KB", Formatters.bytes(1536))
+        assertEquals("2.0 KB", Formatters.bytes(2048))
+        assertEquals("1.5 MB", Formatters.bytes(1572864))
+        assertEquals("1.0 GB", Formatters.bytes(1073741824))
+    }
+
+    @Test
     fun `percent formats integer value`() {
         assertEquals("14%", Formatters.percent(14))
         assertNull(Formatters.percent(null))
