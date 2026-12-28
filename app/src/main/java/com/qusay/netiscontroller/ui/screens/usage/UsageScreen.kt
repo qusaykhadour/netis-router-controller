@@ -1,5 +1,6 @@
 package com.qusay.netiscontroller.ui.screens.usage
 
+import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -38,6 +39,9 @@ import com.qusay.netiscontroller.domain.usage.DateRange
 import com.qusay.netiscontroller.domain.usage.UsageSummary
 import com.qusay.netiscontroller.ui.components.InfoCard
 import com.qusay.netiscontroller.ui.components.StatusBanner
+import com.qusay.netiscontroller.ui.screens.export.ExportAction
+import com.qusay.netiscontroller.ui.screens.export.ExportMessage
+import com.qusay.netiscontroller.ui.screens.export.ExportSection
 import com.qusay.netiscontroller.ui.theme.TextSecondary
 import com.qusay.netiscontroller.util.Formatters
 import java.time.Instant
@@ -48,6 +52,8 @@ import java.util.Locale
 fun UsageScreen(
     viewModel: UsageViewModel = hiltViewModel(),
     modifier: Modifier = Modifier,
+    exportMessage: ExportMessage? = null,
+    onExport: (ExportAction, Uri, DateRange?) -> Unit = { _, _, _ -> },
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     UsageContent(
@@ -56,6 +62,8 @@ fun UsageScreen(
         onCustomRange = viewModel::setCustomRange,
         onBillingDay = viewModel::setBillingCycleStartDay,
         modifier = modifier,
+        exportMessage = exportMessage,
+        onExport = onExport,
     )
 }
 
@@ -88,6 +96,8 @@ fun UsageContent(
     onCustomRange: (Long, Long) -> Unit,
     onBillingDay: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    exportMessage: ExportMessage? = null,
+    onExport: (ExportAction, Uri, DateRange?) -> Unit = { _, _, _ -> },
 ) {
     var showBillingDialog by rememberSaveable { mutableStateOf(false) }
     var showCustomStart by rememberSaveable { mutableStateOf(false) }
@@ -170,6 +180,12 @@ fun UsageContent(
                 }
             }
         }
+
+        ExportSection(
+            onExport = onExport,
+            message = exportMessage,
+            range = state.range,
+        )
 
         if (customError) {
             Text(

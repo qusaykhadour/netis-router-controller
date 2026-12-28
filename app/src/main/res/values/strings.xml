@@ -234,4 +234,11 @@
     <string name="usage_confirm">Confirm</string>
     <string name="usage_pick_start">Pick start date</string>
     <string name="usage_pick_end">Pick end date</string>
+    <string name="export_section_title">Export data</string>
+    <string name="export_devices_csv">Devices (CSV)</string>
+    <string name="export_usage_csv">Estimated usage (CSV)</string>
+    <string name="export_operations_csv">Operations log (CSV)</string>
+    <string name="export_pdf_report">Short report (PDF)</string>
+    <string name="export_saved">Saved</string>
+    <string name="export_failed">Save failed</string>
 </resources>

@@ -1,5 +1,6 @@
 package com.qusay.netiscontroller.ui.screens
 
+import android.net.Uri
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -35,6 +36,7 @@ import com.qusay.netiscontroller.domain.devices.KnownDeviceView
 import com.qusay.netiscontroller.domain.model.RefreshResult
 import com.qusay.netiscontroller.domain.model.RouterRepositoryState
 import com.qusay.netiscontroller.domain.net.PollingPolicy
+import com.qusay.netiscontroller.domain.usage.DateRange
 import com.qusay.netiscontroller.domain.usage.UsageSummary
 import com.qusay.netiscontroller.ui.AppUiState
 import com.qusay.netiscontroller.ui.AppViewModel
@@ -44,6 +46,9 @@ import com.qusay.netiscontroller.ui.navigation.AppRoutes
 import com.qusay.netiscontroller.ui.screens.devices.DeviceDetailScreen
 import com.qusay.netiscontroller.ui.screens.devices.DevicesTabContent
 import com.qusay.netiscontroller.ui.screens.devices.DevicesTabViewModel
+import com.qusay.netiscontroller.ui.screens.export.ExportAction
+import com.qusay.netiscontroller.ui.screens.export.ExportMessage
+import com.qusay.netiscontroller.ui.screens.export.ExportViewModel
 import com.qusay.netiscontroller.ui.screens.settings.NetworkScreen
 import com.qusay.netiscontroller.ui.screens.settings.RouterInfoScreen
 import com.qusay.netiscontroller.ui.screens.settings.SettingsScreen
@@ -62,6 +67,8 @@ fun RouterApp(viewModel: AppViewModel = hiltViewModel()) {
     val devices by devicesViewModel.devices.collectAsStateWithLifecycle()
     val todayUsage by devicesViewModel.todayUsage.collectAsStateWithLifecycle()
     val lastSampleAt by devicesViewModel.lastSampleAt.collectAsStateWithLifecycle()
+    val exportViewModel: ExportViewModel = hiltViewModel()
+    val exportMessage by exportViewModel.message.collectAsStateWithLifecycle()
 
     LaunchedEffect(loggedIn) {
         if (!loggedIn) return@LaunchedEffect
@@ -88,7 +95,14 @@ fun RouterApp(viewModel: AppViewModel = hiltViewModel()) {
         devices = if (loggedIn) devices else emptyList(),
         todayUsage = if (loggedIn) todayUsage else null,
         lastSampleAt = if (loggedIn) lastSampleAt else null,
-        usageScreen = { UsageScreen() },
+        usageScreen = {
+            UsageScreen(
+                exportMessage = exportMessage,
+                onExport = { action, uri, range -> exportViewModel.export(action, uri, range) },
+            )
+        },
+        exportMessage = exportMessage,
+        onExport = { action, uri, range -> exportViewModel.export(action, uri, range) },
     )
 }
 
@@ -104,6 +118,8 @@ fun RouterAppContent(
     todayUsage: UsageSummary? = null,
     lastSampleAt: Long? = null,
     usageScreen: (@Composable () -> Unit)? = null,
+    exportMessage: ExportMessage? = null,
+    onExport: (ExportAction, Uri, DateRange?) -> Unit = { _, _, _ -> },
 ) {
     if (uiState.auth is AuthState.LoggedIn) {
         LoggedInScaffold(
@@ -112,6 +128,8 @@ fun RouterAppContent(
             todayUsage = todayUsage,
             lastSampleAt = lastSampleAt,
             usageScreen = usageScreen,
+            exportMessage = exportMessage,
+            onExport = onExport,
             onRetry = onRetry,
             onLogout = onLogout,
         )
@@ -136,6 +154,8 @@ private fun LoggedInScaffold(
     todayUsage: UsageSummary?,
     lastSampleAt: Long?,
     usageScreen: (@Composable () -> Unit)?,
+    exportMessage: ExportMessage?,
+    onExport: (ExportAction, Uri, DateRange?) -> Unit,
     onRetry: () -> Unit,
     onLogout: (Boolean) -> Unit,
 ) {
@@ -226,6 +246,8 @@ private fun LoggedInScaffold(
                         onOpenWifi = { navController.navigate(AppRoutes.WIFI) },
                         onOpenNetwork = { navController.navigate(AppRoutes.NETWORK) },
                         onLogout = onLogout,
+                        exportMessage = exportMessage,
+                        onExport = onExport,
                     )
                 }
                 composable(AppRoutes.ROUTER_INFO) {

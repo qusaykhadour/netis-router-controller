@@ -234,4 +234,11 @@
     <string name="usage_confirm">تأكيد</string>
     <string name="usage_pick_start">اختر تاريخ البداية</string>
     <string name="usage_pick_end">اختر تاريخ النهاية</string>
+    <string name="export_section_title">تصدير البيانات</string>
+    <string name="export_devices_csv">الأجهزة (CSV)</string>
+    <string name="export_usage_csv">الاستهلاك التقديري (CSV)</string>
+    <string name="export_operations_csv">سجل العمليات (CSV)</string>
+    <string name="export_pdf_report">تقرير مختصر (PDF)</string>
+    <string name="export_saved">تم الحفظ</string>
+    <string name="export_failed">فشل الحفظ</string>
 </resources>

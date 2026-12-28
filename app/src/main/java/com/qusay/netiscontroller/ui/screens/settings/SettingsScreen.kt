@@ -1,5 +1,6 @@
 package com.qusay.netiscontroller.ui.screens.settings
 
+import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,6 +17,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.qusay.netiscontroller.R
+import com.qusay.netiscontroller.domain.usage.DateRange
+import com.qusay.netiscontroller.ui.screens.export.ExportAction
+import com.qusay.netiscontroller.ui.screens.export.ExportMessage
+import com.qusay.netiscontroller.ui.screens.export.ExportSection
 
 @Composable
 fun SettingsScreen(
@@ -24,6 +29,8 @@ fun SettingsScreen(
     onOpenNetwork: () -> Unit,
     onLogout: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    exportMessage: ExportMessage? = null,
+    onExport: (ExportAction, Uri, DateRange?) -> Unit = { _, _, _ -> },
 ) {
     Column(
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -42,6 +49,7 @@ fun SettingsScreen(
         OutlinedButton(onClick = onOpenNetwork, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.settings_network))
         }
+        ExportSection(onExport = onExport, message = exportMessage)
         Button(
             onClick = { onLogout(false) },
             modifier = Modifier.fillMaxWidth(),

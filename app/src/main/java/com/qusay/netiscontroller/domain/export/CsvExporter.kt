@@ -1,0 +1,106 @@
+package com.qusay.netiscontroller.domain.export
+
+import com.qusay.netiscontroller.domain.devices.DeviceConnection
+import com.qusay.netiscontroller.domain.devices.DeviceStatus
+import com.qusay.netiscontroller.domain.devices.KnownDeviceView
+import com.qusay.netiscontroller.domain.usage.DailyUsage
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+object CsvExporter {
+    private const val BOM = "\uFEFF"
+    private const val CRLF = "\r\n"
+
+    fun devicesCsv(
+        devices: List<KnownDeviceView>,
+        zone: ZoneId = ZoneId.systemDefault(),
+        locale: Locale = Locale.getDefault(),
+    ): String {
+        val isArabic = locale.language == "ar"
+        val header = if (isArabic) {
+            "mac,الاسم,اسم_المضيف,العنوان,الاتصال,ssid,rssi,حزم_الارسال,حزم_الاستقبال,mac_عشوائي,الحالة,اول_ظهور,آخر_ظهور"
+        } else {
+            "mac,display_name,hostname,ip,connection,ssid,rssi,tx_packets,rx_packets,random_mac,status,first_seen,last_seen"
+        }
+        val formatter = DateTimeFormatter.ISO_OFFSET_DATE_TIME
+        val rows = devices.map { device ->
+            listOf(
+                device.mac,
+                device.displayName ?: device.customName ?: device.routerHostname,
+                device.routerHostname,
+                device.ip,
+                device.connection?.let { if (it == DeviceConnection.WIFI) "Wi-Fi" else "Wired / other" },
+                device.ssid,
+                device.rssi?.toString(),
+                device.txPackets?.toString(),
+                device.rxPackets?.toString(),
+                device.isRandomMac.toString(),
+                device.status.name.lowercase().replaceFirstChar { it.uppercase() },
+                Instant.ofEpochMilli(device.firstSeen).atZone(zone).format(formatter),
+                Instant.ofEpochMilli(device.lastSeen).atZone(zone).format(formatter),
+            ).joinToString(",") { escape(it) }
+        }
+        return buildCsv(listOf(header) + rows)
+    }
+
+    fun usageCsv(
+        daily: List<DailyUsage>,
+        zone: ZoneId,
+        locale: Locale = Locale.getDefault(),
+    ): String {
+        val isArabic = locale.language == "ar"
+        val header = if (isArabic) {
+            "التاريخ,البايتات_التقديرية,الثواني_المغطاة,نسبة_التغطية"
+        } else {
+            "date,estimated_bytes,seconds_covered,coverage_percent"
+        }
+        val rows = daily.map { day ->
+            listOf(
+                day.date.toString(),
+                day.estimatedBytes?.toString() ?: "",
+                day.secondsCovered.toString(),
+                formatPercent(day.coverageRatio),
+            ).joinToString(",") { escape(it) }
+        }
+        return buildCsv(listOf(header) + rows)
+    }
+
+    fun operationsCsv(
+        rows: List<ExportOperationRow>,
+        zone: ZoneId,
+        locale: Locale = Locale.getDefault(),
+    ): String {
+        val isArabic = locale.language == "ar"
+        val header = if (isArabic) {
+            "وقت_الطلب,النوع,الهدف,القيمة_الجديدة_المقنعة,النتيجة,قراءة_التحقق"
+        } else {
+            "requested_at,type,target,masked_new_value,result,verified_read_back"
+        }
+        val formatter = DateTimeFormatter.ISO_OFFSET_DATE_TIME
+        val lines = rows.map { row ->
+            listOf(
+                Instant.ofEpochMilli(row.requestedAt).atZone(zone).format(formatter),
+                row.type,
+                row.target,
+                row.maskedNewValue,
+                row.result,
+                row.verifiedReadBack,
+            ).joinToString(",") { escape(it) }
+        }
+        return buildCsv(listOf(header) + lines)
+    }
+
+    private fun formatPercent(ratio: Double): String =
+        String.format(Locale.US, "%.1f", ratio * 100.0)
+
+    private fun buildCsv(lines: List<String>): String =
+        BOM + lines.joinToString(CRLF) + CRLF
+
+    private fun escape(value: String?): String {
+        if (value == null) return ""
+        val needsQuotes = value.any { it == ',' || it == '"' || it == '\r' || it == '\n' }
+        return if (needsQuotes) "\"" + value.replace("\"", "\"\"") + "\"" else value
+    }
+}
