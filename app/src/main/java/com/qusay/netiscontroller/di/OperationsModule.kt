@@ -39,6 +39,10 @@ annotation class ToolsWrites
 @Retention(AnnotationRetention.BINARY)
 annotation class QosWrites
 
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class NetworkWrites
+
 @Module
 @InstallIn(SingletonComponent::class)
 object OperationsModule {
@@ -58,6 +62,9 @@ object OperationsModule {
 
     @Provides @Singleton @QosWrites
     fun provideQosWriteGate(): RouterWriteGate = DisabledRouterWriteGate()
+
+    @Provides @Singleton @NetworkWrites
+    fun provideNetworkWriteGate(): RouterWriteGate = DisabledRouterWriteGate()
 
     @Provides
     @Singleton

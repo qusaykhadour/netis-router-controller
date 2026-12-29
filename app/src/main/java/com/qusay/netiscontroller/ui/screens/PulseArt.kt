@@ -10,14 +10,14 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.*
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.dp
-import androidx.core.graphics.PathParser
 import com.qusay.netiscontroller.ui.theme.NightBackground
 import kotlin.math.*
 
 internal val cssEase = CubicBezierEasing(.25f,.1f,.25f,1f)
 internal val cssOut = CubicBezierEasing(0f,0f,.58f,1f)
-private fun path(d: String) = requireNotNull(PathParser.createPathFromPathData(d)).asComposePath()
+private fun path(d: String): Path = PathParser().parsePathString(d).toPath()
 
 // Source paths and view boxes from the Pulse SVGs, not Material substitutes.
 internal enum class Mark(val d: String) {

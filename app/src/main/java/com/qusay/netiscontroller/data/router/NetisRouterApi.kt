@@ -3,6 +3,9 @@ package com.qusay.netiscontroller.data.router
 import com.google.gson.JsonArray
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
+import com.qusay.netiscontroller.data.operations.networkFields
+import com.qusay.netiscontroller.data.operations.modeFields
+import com.qusay.netiscontroller.data.operations.reservations
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -164,6 +167,11 @@ class NetisRouterApi @Inject constructor(
     override suspend fun readSysLog(): ApiResult<SysLogData> = readApp("sys_log") { json ->
         SysLogData(entries = json.sysLogEntries())
     }
+
+    // Editor baselines are transient. Never publish the raw WAN/Mode objects to a snapshot store.
+    internal suspend fun networkConfiguration() = readApp("wan_lan", ::networkFields)
+    internal suspend fun addressReservations() = readApp("dhcpInfo", ::reservations)
+    internal suspend fun operationMode() = readApp("mode", ::modeFields)
 
     private suspend fun <T> readApp(app: String, map: (JsonObject) -> T): ApiResult<T> {
         val outcome = client.postForm(

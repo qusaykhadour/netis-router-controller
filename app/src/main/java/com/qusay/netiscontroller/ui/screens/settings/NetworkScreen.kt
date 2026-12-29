@@ -24,16 +24,22 @@ import com.qusay.netiscontroller.R
 import com.qusay.netiscontroller.ui.components.InfoCard
 import com.qusay.netiscontroller.ui.components.InfoRow
 import com.qusay.netiscontroller.ui.components.ScreenHeader
+import com.qusay.netiscontroller.ui.screens.PulseRoutes
+import com.qusay.netiscontroller.ui.navigation.AppRoutes
 
 @Composable
 fun NetworkScreen(
     onBack: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
+    initialRoute: String = AppRoutes.NETWORK,
+    open: (String) -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     Column(modifier = Modifier.fillMaxSize()) {
-        ScreenHeader(title = stringResource(R.string.settings_network), onBack = onBack)
-        NetworkContent(state = state)
+        if (initialRoute != PulseRoutes.NETWORK) {
+            ScreenHeader(title = stringResource(R.string.settings_network), onBack = onBack)
+        }
+        NetworkEditor(state, initialRoute, open)
     }
 }
 
@@ -42,12 +48,18 @@ fun NetworkContent(
     state: RouterRepositoryState,
     modifier: Modifier = Modifier,
 ) {
-    val wanLan = state.wanLan
-    val time = state.time
     Column(
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        NetworkStatus(state)
+    }
+}
+
+@Composable
+internal fun NetworkStatus(state: RouterRepositoryState) {
+        val wanLan = state.wanLan
+        val time = state.time
         InfoCard(title = stringResource(R.string.dashboard_wan), icon = Icons.Outlined.Language) {
             Spacer(Modifier.height(8.dp))
             InfoRow(
@@ -109,5 +121,4 @@ fun NetworkContent(
             InfoRow(stringResource(R.string.label_timezone), time?.ntpTimeZone)
             InfoRow(stringResource(R.string.label_router_time), time?.timeNow)
         }
-    }
 }

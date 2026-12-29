@@ -288,7 +288,12 @@ private fun LoggedInScaffold(
                 exitTransition = { ExitTransition.None },
             ) {
                 composable(PulseRoutes.HOME) { HomeScreen(currentRepository,currentDevices,::open) }
-                listOf(PulseRoutes.NETWORK,PulseRoutes.APPS,PulseRoutes.GUEST,PulseRoutes.BLOCKED,PulseRoutes.LAN,PulseRoutes.WAN).forEach { route ->
+                listOf(PulseRoutes.NETWORK, PulseRoutes.LAN, PulseRoutes.WAN).forEach { route ->
+                    composable(route) {
+                        NetworkScreen(onBack = { navController.popBackStack() }, initialRoute = route, open = ::open)
+                    }
+                }
+                listOf(PulseRoutes.APPS,PulseRoutes.GUEST,PulseRoutes.BLOCKED).forEach { route ->
                     composable(route) { PulseSection(route,currentRepository,::open) }
                 }
                 composable(PulseRoutes.QOS) { BandwidthScreen(false,currentDevices,::open) }
@@ -343,7 +348,7 @@ private fun LoggedInScaffold(
                     WifiScreen(onBack = { navController.popBackStack() })
                 }
                 composable(AppRoutes.NETWORK) {
-                    NetworkScreen(onBack = { navController.popBackStack() })
+                    NetworkScreen(onBack = { navController.popBackStack() }, open = ::open)
                 }
                 composable(AppRoutes.ROUTER_TOOLS) {
                     RouterToolsScreen(onBack = { navController.popBackStack() })

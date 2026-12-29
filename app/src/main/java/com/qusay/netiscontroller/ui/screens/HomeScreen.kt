@@ -48,7 +48,7 @@ private val late = CubicBezierEasing(.17f,.68f,.23f,1.04f)
     val c = MaterialTheme.colorScheme
     val dark = c.background == NightBackground
     val active = when(route) {
-        PulseRoutes.NETWORK, PulseRoutes.GUEST, AppRoutes.NETWORK -> 1
+        PulseRoutes.NETWORK, PulseRoutes.GUEST, AppRoutes.NETWORK, PulseRoutes.WAN, PulseRoutes.LAN -> 1
         PulseRoutes.APPS, PulseRoutes.QOS, AppRoutes.USAGE -> 2
         AppRoutes.SETTINGS, AppRoutes.ROUTER_INFO, AppRoutes.ROUTER_TOOLS -> 3
         else -> 0
@@ -218,9 +218,9 @@ private val late = CubicBezierEasing(.17f,.68f,.23f,1.04f)
 @Composable internal fun PulseSection(route: String,state: RouterRepositoryState,open: (String)->Unit) {
     val c=MaterialTheme.colorScheme
     val title=when(route) {
-        PulseRoutes.NETWORK->R.string.pulse_network; PulseRoutes.APPS->R.string.pulse_apps
-        PulseRoutes.GUEST->R.string.wifi_guest_networks; PulseRoutes.BLOCKED->R.string.pulse_blacklist
-        PulseRoutes.LAN->R.string.pulse_lan;else->R.string.pulse_wan
+        PulseRoutes.APPS->R.string.pulse_apps
+        PulseRoutes.GUEST->R.string.wifi_guest_networks
+        else->R.string.pulse_blacklist
     }
     Column(Modifier.fillMaxSize().pulseBackground().verticalScroll(rememberScrollState()).padding(21.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
         Text(stringResource(title),fontSize=28.sp,fontWeight=FontWeight.Bold,color=c.onBackground,modifier=Modifier.padding(vertical=12.dp))
@@ -230,12 +230,6 @@ private val late = CubicBezierEasing(.17f,.68f,.23f,1.04f)
             }
         }
         when(route) {
-            PulseRoutes.NETWORK -> {
-                item(Mark.Guest,R.string.wifi_guest_networks,PulseRoutes.GUEST)
-                item(Mark.Wifi,R.string.pulse_wifi,AppRoutes.WIFI)
-                item(Mark.Lan,R.string.pulse_lan,PulseRoutes.LAN)
-                item(Mark.Globe,R.string.pulse_wan,PulseRoutes.WAN)
-            }
             PulseRoutes.APPS -> {
                 item(Mark.Speed,R.string.pulse_limits,PulseRoutes.QOS)
                 item(Mark.Ban,R.string.pulse_blacklist,PulseRoutes.BLOCKED)
@@ -251,8 +245,6 @@ private val late = CubicBezierEasing(.17f,.68f,.23f,1.04f)
                 item(Mark.Clients,R.string.pulse_clients,AppRoutes.DEVICES,denied?.size?.toString() ?: "—")
                 denied?.forEach { Text(it.mac,color=c.onSurface,modifier=Modifier.padding(14.dp)) }
             }
-            PulseRoutes.LAN -> item(Mark.Lan,R.string.dashboard_lan,AppRoutes.NETWORK,state.wanLan?.lanIpAddr ?: state.dashboard?.lanIp ?: "—")
-            PulseRoutes.WAN -> item(Mark.Globe,R.string.dashboard_wan,AppRoutes.NETWORK,state.wanLan?.wanIp ?: state.dashboard?.wanIp ?: "—")
         }
     }
 }
