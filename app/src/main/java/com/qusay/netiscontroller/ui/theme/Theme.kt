@@ -44,9 +44,9 @@ private val RouterShapes = Shapes(
 )
 
 @Composable
-fun NetisRouterTheme(content: @Composable () -> Unit) {
+fun NetisRouterTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = netisColorScheme(isSystemInDarkTheme()),
+        colorScheme = netisColorScheme(darkTheme),
         typography = Typography,
         shapes = RouterShapes,
         content = content,

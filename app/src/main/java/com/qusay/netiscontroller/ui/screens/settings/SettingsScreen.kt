@@ -32,6 +32,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.qusay.netiscontroller.domain.usage.DateRange
 import com.qusay.netiscontroller.R
+import com.qusay.netiscontroller.data.prefs.AppAppearance
+import com.qusay.netiscontroller.data.prefs.AppLanguage
+import com.qusay.netiscontroller.data.prefs.AppTheme
+import com.qusay.netiscontroller.ui.components.AppearanceSettings
 import com.qusay.netiscontroller.ui.components.NetisPanel
 import com.qusay.netiscontroller.ui.screens.export.ExportAction
 import com.qusay.netiscontroller.ui.screens.export.ExportMessage
@@ -50,6 +54,9 @@ fun SettingsScreen(
     monitoringSettings: (@Composable () -> Unit)? = null,
     rememberPassword: Boolean = false,
     onRememberPasswordChange: (Boolean) -> Unit = {},
+    appearance: AppAppearance = AppAppearance(),
+    onLanguageChange: (AppLanguage) -> Unit = {},
+    onThemeChange: (AppTheme) -> Unit = {},
 ) {
     Column(
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -59,6 +66,7 @@ fun SettingsScreen(
             text = stringResource(R.string.settings),
             style = MaterialTheme.typography.headlineMedium,
         )
+        AppearanceSettings(appearance, onLanguageChange, onThemeChange)
         NetisPanel {
             Column {
                 SettingsLink(R.string.settings_router_info, Icons.Outlined.Router, onOpenRouterInfo)

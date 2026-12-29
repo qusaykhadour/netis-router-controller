@@ -2,6 +2,9 @@ package com.qusay.netiscontroller.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.qusay.netiscontroller.data.prefs.AppAppearance
+import com.qusay.netiscontroller.data.prefs.AppLanguage
+import com.qusay.netiscontroller.data.prefs.AppTheme
 import com.qusay.netiscontroller.data.prefs.RouterPreferences
 import com.qusay.netiscontroller.data.router.ApiFailure
 import com.qusay.netiscontroller.data.router.ApiResult
@@ -14,12 +17,16 @@ import com.qusay.netiscontroller.domain.model.RouterRepositoryState
 import com.qusay.netiscontroller.ui.screens.LoginFailure
 import com.qusay.netiscontroller.utils.NetworkUtils
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.io.IOException
 import javax.inject.Inject
 
 data class AppUiState(
@@ -44,6 +51,11 @@ class AppViewModel @Inject constructor(
     private val isLoggingIn = MutableStateFlow(false)
     private val loginFailure = MutableStateFlow<LoginFailure?>(null)
     private val detectedHost = MutableStateFlow<String?>(null)
+    private val appearanceSaveErrors = Channel<Unit>(Channel.CONFLATED)
+    val appearanceSaveFailures = appearanceSaveErrors.receiveAsFlow()
+
+    val appearance: StateFlow<AppAppearance?> = prefs.settings.map { it.appearance }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     val uiState: StateFlow<AppUiState> = combine(
         session.authState,
@@ -150,6 +162,20 @@ class AppViewModel @Inject constructor(
 
     fun setRememberPassword(enabled: Boolean) {
         viewModelScope.launch { session.setRememberPassword(enabled) }
+    }
+
+    fun setAppLanguage(language: AppLanguage) = updateAppearance { prefs.setAppLanguage(language) }
+
+    fun setAppTheme(theme: AppTheme) = updateAppearance { prefs.setAppTheme(theme) }
+
+    private fun updateAppearance(update: suspend () -> Unit) {
+        viewModelScope.launch {
+            try {
+                update()
+            } catch (_: IOException) {
+                appearanceSaveErrors.trySend(Unit)
+            }
+        }
     }
 
     private fun mapFailure(failure: ApiFailure): LoginFailure = when (failure) {

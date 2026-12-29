@@ -22,6 +22,7 @@ data class AppSettings(
     val billingCycleStartDay: Int = 1,
     val backgroundMonitoring: Boolean = false,
     val dailyUsageLimitMiB: Int? = null,
+    val appearance: AppAppearance = AppAppearance(),
 )
 
 @Singleton
@@ -33,6 +34,8 @@ class RouterPreferences @Inject constructor(
             if (error is IOException) emit(emptyPreferences()) else throw error
         }
         .map { prefs ->
+            val language = prefs[KEY_APP_LANGUAGE]
+            val theme = prefs[KEY_APP_THEME]
             AppSettings(
                 preferredHost = prefs[KEY_PREFERRED_HOST],
                 rememberPassword = prefs[KEY_REMEMBER_PASSWORD] ?: false,
@@ -40,6 +43,10 @@ class RouterPreferences @Inject constructor(
                 billingCycleStartDay = prefs[KEY_BILLING_CYCLE_START_DAY] ?: 1,
                 backgroundMonitoring = prefs[KEY_BACKGROUND_MONITORING] ?: false,
                 dailyUsageLimitMiB = prefs[KEY_DAILY_LIMIT_MIB]?.takeIf { it > 0 },
+                appearance = AppAppearance(
+                    language = AppLanguage.entries.firstOrNull { it.languageTag == language },
+                    theme = AppTheme.entries.firstOrNull { it.storageValue == theme } ?: AppTheme.SYSTEM,
+                ),
             )
         }
 
@@ -51,6 +58,14 @@ class RouterPreferences @Inject constructor(
 
     suspend fun setRememberPassword(enabled: Boolean) {
         dataStore.edit { prefs -> prefs[KEY_REMEMBER_PASSWORD] = enabled }
+    }
+
+    suspend fun setAppLanguage(language: AppLanguage) {
+        dataStore.edit { prefs -> prefs[KEY_APP_LANGUAGE] = language.languageTag }
+    }
+
+    suspend fun setAppTheme(theme: AppTheme) {
+        dataStore.edit { prefs -> prefs[KEY_APP_THEME] = theme.storageValue }
     }
 
     suspend fun setNewDeviceNotifications(enabled: Boolean) {
@@ -91,6 +106,8 @@ class RouterPreferences @Inject constructor(
         const val DATA_STORE_NAME = "router_prefs"
         private val KEY_PREFERRED_HOST = stringPreferencesKey("preferred_host")
         private val KEY_REMEMBER_PASSWORD = booleanPreferencesKey("remember_password")
+        private val KEY_APP_LANGUAGE = stringPreferencesKey("app_language")
+        private val KEY_APP_THEME = stringPreferencesKey("app_theme")
         private val KEY_NEW_DEVICE_NOTIFICATIONS = booleanPreferencesKey("new_device_notifications")
         private val KEY_BILLING_CYCLE_START_DAY = intPreferencesKey("billing_cycle_start_day")
         private val KEY_BACKGROUND_MONITORING = booleanPreferencesKey("background_monitoring")

@@ -7,9 +7,11 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ShowChart
@@ -24,10 +26,15 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -46,6 +53,9 @@ import androidx.navigation.compose.rememberNavController
 import com.qusay.netiscontroller.R
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
+import com.qusay.netiscontroller.data.prefs.AppAppearance
+import com.qusay.netiscontroller.data.prefs.AppLanguage
+import com.qusay.netiscontroller.data.prefs.AppTheme
 import com.qusay.netiscontroller.data.router.AuthState
 import com.qusay.netiscontroller.domain.devices.KnownDeviceView
 import com.qusay.netiscontroller.domain.model.RefreshResult
@@ -73,11 +83,13 @@ import com.qusay.netiscontroller.ui.screens.tools.RouterToolsScreen
 import com.qusay.netiscontroller.ui.screens.usage.EmptyUsageScreen
 import com.qusay.netiscontroller.ui.screens.usage.UsageScreen
 import com.qusay.netiscontroller.ui.screens.wifi.WifiScreen
+import com.qusay.netiscontroller.ui.theme.RouterPresentation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
 @Composable
 fun RouterApp(viewModel: AppViewModel = hiltViewModel()) {
+    val appearance = viewModel.appearance.collectAsStateWithLifecycle().value ?: return
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
     val loggedIn = uiState.auth is AuthState.LoggedIn
@@ -109,32 +121,45 @@ fun RouterApp(viewModel: AppViewModel = hiltViewModel()) {
         }
     }
 
-    RouterAppContent(
-        uiState = uiState,
-        onLogin = viewModel::login,
-        onConnectHost = viewModel::connectToHost,
-        onRetry = viewModel::retry,
-        onLogout = viewModel::logout,
-        onRememberPasswordChange = viewModel::setRememberPassword,
-        onPoll = viewModel::pollOnce,
-        devices = if (loggedIn) devices else emptyList(),
-        todayUsage = if (loggedIn) todayUsage else null,
-        lastSampleAt = if (loggedIn) lastSampleAt else null,
-        onToggleMacFilter = devicesViewModel::toggleMacFilter,
-        macFilterActionRunning = macFilterActionRunning,
-        usageScreen = {
-            UsageScreen(
+    RouterPresentation(appearance) {
+        val snackbar = remember { SnackbarHostState() }
+        val errorMessage by rememberUpdatedState(stringResource(R.string.appearance_save_failed))
+        LaunchedEffect(viewModel) {
+            viewModel.appearanceSaveFailures.collect { snackbar.showSnackbar(errorMessage) }
+        }
+        Box(Modifier.fillMaxSize()) {
+            RouterAppContent(
+                uiState = uiState,
+                onLogin = viewModel::login,
+                onConnectHost = viewModel::connectToHost,
+                onRetry = viewModel::retry,
+                onLogout = viewModel::logout,
+                onRememberPasswordChange = viewModel::setRememberPassword,
+                onPoll = viewModel::pollOnce,
+                devices = if (loggedIn) devices else emptyList(),
+                todayUsage = if (loggedIn) todayUsage else null,
+                lastSampleAt = if (loggedIn) lastSampleAt else null,
+                onToggleMacFilter = devicesViewModel::toggleMacFilter,
+                macFilterActionRunning = macFilterActionRunning,
+                usageScreen = {
+                    UsageScreen(
+                        exportMessage = exportMessage,
+                        onExport = { action, uri, range -> exportViewModel.export(action, uri, range) },
+                    )
+                },
                 exportMessage = exportMessage,
                 onExport = { action, uri, range -> exportViewModel.export(action, uri, range) },
+                monitoringSettings = {
+                    monitoring?.let { MonitoringSettings(it, monitoringViewModel::setBackground,
+                        monitoringViewModel::setDeviceAlerts, monitoringViewModel::setDailyLimit) }
+                },
+                appearance = appearance,
+                onLanguageChange = viewModel::setAppLanguage,
+                onThemeChange = viewModel::setAppTheme,
             )
-        },
-        exportMessage = exportMessage,
-        onExport = { action, uri, range -> exportViewModel.export(action, uri, range) },
-        monitoringSettings = {
-            monitoring?.let { MonitoringSettings(it, monitoringViewModel::setBackground,
-                monitoringViewModel::setDeviceAlerts, monitoringViewModel::setDailyLimit) }
-        },
-    )
+            SnackbarHost(snackbar, Modifier.align(Alignment.TopCenter).safeDrawingPadding())
+        }
+    }
 }
 
 @Composable
@@ -155,6 +180,9 @@ fun RouterAppContent(
     macFilterActionRunning: Boolean = false,
     monitoringSettings: (@Composable () -> Unit)? = null,
     onRememberPasswordChange: (Boolean) -> Unit = {},
+    appearance: AppAppearance = AppAppearance(),
+    onLanguageChange: (AppLanguage) -> Unit = {},
+    onThemeChange: (AppTheme) -> Unit = {},
 ) {
     if (uiState.auth is AuthState.LoggedIn) {
         LoggedInScaffold(
@@ -172,6 +200,9 @@ fun RouterAppContent(
             monitoringSettings = monitoringSettings,
             rememberPassword = uiState.rememberPassword,
             onRememberPasswordChange = onRememberPasswordChange,
+            appearance = appearance,
+            onLanguageChange = onLanguageChange,
+            onThemeChange = onThemeChange,
         )
     } else {
         LoginScreen(
@@ -185,6 +216,9 @@ fun RouterAppContent(
             onConnectHost = onConnectHost,
             onRetry = onRetry,
             rememberPasswordEnabled = uiState.rememberPassword,
+            appearance = appearance,
+            onLanguageChange = onLanguageChange,
+            onThemeChange = onThemeChange,
         )
     }
 }
@@ -205,9 +239,14 @@ private fun LoggedInScaffold(
     monitoringSettings: (@Composable () -> Unit)?,
     rememberPassword: Boolean,
     onRememberPasswordChange: (Boolean) -> Unit,
+    appearance: AppAppearance,
+    onLanguageChange: (AppLanguage) -> Unit,
+    onThemeChange: (AppTheme) -> Unit,
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
+    // NavHost remembers destination lambdas; read the latest selection when Settings recomposes.
+    val currentAppearance by rememberUpdatedState(appearance)
     val currentRoute = backStackEntry?.destination?.route ?: AppRoutes.DEVICES
 
     fun openTab(route: String) {
@@ -310,6 +349,9 @@ private fun LoggedInScaffold(
                         monitoringSettings = monitoringSettings,
                         rememberPassword = rememberPassword,
                         onRememberPasswordChange = onRememberPasswordChange,
+                        appearance = currentAppearance,
+                        onLanguageChange = onLanguageChange,
+                        onThemeChange = onThemeChange,
                     )
                 }
                 composable(AppRoutes.ROUTER_INFO) {

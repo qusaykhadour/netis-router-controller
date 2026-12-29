@@ -47,9 +47,13 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.qusay.netiscontroller.data.prefs.AppAppearance
+import com.qusay.netiscontroller.data.prefs.AppLanguage
+import com.qusay.netiscontroller.data.prefs.AppTheme
 import com.qusay.netiscontroller.data.router.AuthState
 import com.qusay.netiscontroller.data.router.StaticHostPolicy
 import com.qusay.netiscontroller.R
+import com.qusay.netiscontroller.ui.components.AppearanceSettings
 import com.qusay.netiscontroller.ui.components.InfoCard
 import com.qusay.netiscontroller.ui.components.NetisPanel
 import com.qusay.netiscontroller.ui.theme.successAccent
@@ -75,6 +79,9 @@ fun LoginScreen(
     onConnectHost: (String) -> Unit,
     onRetry: () -> Unit,
     rememberPasswordEnabled: Boolean = false,
+    appearance: AppAppearance = AppAppearance(),
+    onLanguageChange: (AppLanguage) -> Unit = {},
+    onThemeChange: (AppTheme) -> Unit = {},
 ) {
     var password by remember(detectedHost) { mutableStateOf("") }
     var rememberPassword by remember(rememberPasswordEnabled) { mutableStateOf(rememberPasswordEnabled) }
@@ -126,6 +133,8 @@ fun LoginScreen(
                 )
             }
         }
+        Spacer(Modifier.height(12.dp))
+        AppearanceSettings(appearance, onLanguageChange, onThemeChange, Modifier.widthIn(max = 440.dp).fillMaxWidth())
         Spacer(Modifier.height(12.dp))
         val host = when (auth) {
             is AuthState.LoggedIn -> auth.host

@@ -143,6 +143,14 @@
     <string name="settings_placeholder">تُستكمل الإعدادات في المرحلة 4.</string>
     <string name="settings_logout_forget">تسجيل الخروج ونسيان كلمة المرور المحفوظة</string>
     <string name="settings_remember_password_hint">عند التفعيل، تُحفظ كلمة المرور مشفّرة على هذا الجهاز بعد تسجيل الدخول الناجح القادم. إيقاف الخيار ينسى الكلمة المحفوظة.</string>
+    <string name="appearance_language">لغة التطبيق</string>
+    <string name="appearance_arabic">العربية</string>
+    <string name="appearance_english">English</string>
+    <string name="appearance_theme">مظهر التطبيق</string>
+    <string name="appearance_theme_system">النظام</string>
+    <string name="appearance_theme_light">فاتح</string>
+    <string name="appearance_theme_dark">داكن</string>
+    <string name="appearance_save_failed">تعذّر حفظ الخيار. حاول مرة أخرى.</string>
     <string name="back">رجوع</string>
     <string name="label_status">الحالة</string>
     <string name="dashboard_health">الصحة</string>

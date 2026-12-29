@@ -60,6 +60,13 @@ android {
         }
     }
 
+    bundle {
+        language {
+            // The in-app switch needs both translations, even on a device set to one locale.
+            enableSplit = false
+        }
+    }
+
     testOptions {
         unitTests.isReturnDefaultValues = true
     }
