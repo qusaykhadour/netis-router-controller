@@ -11,11 +11,11 @@ import org.junit.Test
 class RouterPreferencesTest {
 
     @Test
-    fun `defaults are null host and remember password enabled`() = runBlocking {
+    fun `defaults are null host and remember password disabled`() = runBlocking {
         val prefs = RouterPreferences(InMemoryPreferencesDataStore())
         val settings = prefs.settings.first()
         assertNull(settings.preferredHost)
-        assertTrue(settings.rememberPassword)
+        assertEquals(false, settings.rememberPassword)
     }
 
     @Test
@@ -23,14 +23,14 @@ class RouterPreferencesTest {
         val store = InMemoryPreferencesDataStore()
         val first = RouterPreferences(store)
         first.setPreferredHost("192.168.1.1")
-        first.setRememberPassword(false)
+        first.setRememberPassword(true)
         assertEquals("192.168.1.1", first.settings.first().preferredHost)
-        assertEquals(false, first.settings.first().rememberPassword)
+        assertTrue(first.settings.first().rememberPassword)
 
         val recreated = RouterPreferences(store)
         val settings = recreated.settings.first()
         assertEquals("192.168.1.1", settings.preferredHost)
-        assertEquals(false, settings.rememberPassword)
+        assertTrue(settings.rememberPassword)
     }
 
     @Test

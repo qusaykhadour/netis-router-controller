@@ -41,6 +41,7 @@ class NetisRouterApi @Inject constructor(
             identity = json.identity(),
             connected = json.bool01("connected"),
             wlanSlotFlags = json.wlanSlots(),
+            wanMac = json.str("st_wanMacAddr"),
         )
     }
 

@@ -30,7 +30,7 @@ data class AppUiState(
     val detectedHost: String? = null,
     val detectedModel: String? = null,
     val detectedVersion: String? = null,
-    val rememberPassword: Boolean = true,
+    val rememberPassword: Boolean = false,
 )
 
 @HiltViewModel
@@ -62,7 +62,7 @@ class AppViewModel @Inject constructor(
         AppUiState(
             auth = auth,
             repository = repository,
-            isLoggingIn = local.isLoggingIn,
+            isLoggingIn = local.isLoggingIn || auth == AuthState.LoggingIn,
             loginFailure = local.loginFailure,
             detectedHost = host,
             detectedModel = identity?.model,
@@ -91,7 +91,7 @@ class AppViewModel @Inject constructor(
         }
     }
 
-    fun login(password: String, remember: Boolean = true) {
+    fun login(password: String, remember: Boolean) {
         if (password.isBlank() || session.authState.value is AuthState.LoggedIn) return
         if (!isLoggingIn.compareAndSet(false, true)) return
         viewModelScope.launch {
@@ -146,6 +146,10 @@ class AppViewModel @Inject constructor(
             repo.logout(clearSavedPassword)
             loginFailure.value = null
         }
+    }
+
+    fun setRememberPassword(enabled: Boolean) {
+        viewModelScope.launch { session.setRememberPassword(enabled) }
     }
 
     private fun mapFailure(failure: ApiFailure): LoginFailure = when (failure) {

@@ -44,8 +44,8 @@ class NetisCgiClient(
     private val okHttpClient: OkHttpClient,
     private val cookieJar: InMemoryCookieJar,
 ) : RouterWriteTransport {
-    // A CGI save may already have applied when the client loses its response.
-    private val setClient = okHttpClient.newBuilder()
+    // Never forward a login body on redirect or replay login/save after a lost response.
+    private val singleAttemptClient = okHttpClient.newBuilder()
         .retryOnConnectionFailure(false)
         .followRedirects(false)
         .followSslRedirects(false)
@@ -53,9 +53,6 @@ class NetisCgiClient(
 
     @Volatile
     private var baseUrl: HttpUrl? = null
-
-    @Volatile
-    private var host: String? = null
 
     fun setEndpoint(host: String, port: Int = 80): Boolean {
         val normalized = StaticHostPolicy.normalizeHost(host) ?: return false
@@ -67,11 +64,12 @@ class NetisCgiClient(
             .port(port)
             .build()
         baseUrl = url
-        this.host = normalized
         return true
     }
 
-    fun currentHost(): String? = host
+    fun currentHost(): String? = baseUrl?.host
+
+    internal fun currentEndpoint(): RouterCandidate? = baseUrl?.let { RouterCandidate(it.host, it.port) }
 
     fun clearCookies() = cookieJar.clear()
 
@@ -84,8 +82,8 @@ class NetisCgiClient(
         if (url.host != base.host) return@withContext CgiOutcome.RejectedHost(url.host)
 
         val form = FormBody.Builder().apply { fields.forEach { (name, value) -> add(name, value) } }.build()
-        val isSet = url.encodedPath == NetisPaths.SKK_SET
-        val body = if (isSet) object : RequestBody() {
+        val singleAttempt = url.encodedPath == NetisPaths.SKK_SET || url.encodedPath == NetisPaths.LOGIN
+        val body = if (singleAttempt) object : RequestBody() {
             override fun contentType() = form.contentType()
             override fun contentLength() = form.contentLength()
             override fun writeTo(sink: BufferedSink) = form.writeTo(sink)
@@ -99,7 +97,7 @@ class NetisCgiClient(
             .build()
 
         try {
-            (if (isSet) setClient else okHttpClient).newCall(request).execute().use { response ->
+            (if (singleAttempt) singleAttemptClient else okHttpClient).newCall(request).execute().use { response ->
                 CgiOutcome.Http(response.code, response.body?.string().orEmpty())
             }
         } catch (e: IOException) {

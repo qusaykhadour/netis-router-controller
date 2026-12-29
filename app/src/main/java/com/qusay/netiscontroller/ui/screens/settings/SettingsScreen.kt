@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.Icons
@@ -21,11 +22,13 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.qusay.netiscontroller.domain.usage.DateRange
 import com.qusay.netiscontroller.R
@@ -45,6 +48,8 @@ fun SettingsScreen(
     onExport: (ExportAction, Uri, DateRange?) -> Unit = { _, _, _ -> },
     onOpenTools: (() -> Unit)? = null,
     monitoringSettings: (@Composable () -> Unit)? = null,
+    rememberPassword: Boolean = false,
+    onRememberPasswordChange: (Boolean) -> Unit = {},
 ) {
     Column(
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -63,6 +68,15 @@ fun SettingsScreen(
             }
         }
         monitoringSettings?.invoke()
+        NetisPanel {
+            ListItem(
+                modifier = Modifier.toggleable(rememberPassword, role = Role.Switch, onValueChange = onRememberPasswordChange),
+                colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                headlineContent = { Text(stringResource(R.string.login_remember)) },
+                supportingContent = { Text(stringResource(R.string.settings_remember_password_hint)) },
+                trailingContent = { Switch(checked = rememberPassword, onCheckedChange = null) },
+            )
+        }
         ExportSection(onExport = onExport, message = exportMessage)
         Button(
             onClick = { onLogout(false) },

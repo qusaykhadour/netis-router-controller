@@ -14,6 +14,7 @@ data class BaseInfo(
     val identity: RouterIdentity,
     val connected: Boolean?,
     val wlanSlotFlags: List<WlanSlotFlag>,
+    val wanMac: String? = null,
 )
 
 data class WlanSlotFlag(

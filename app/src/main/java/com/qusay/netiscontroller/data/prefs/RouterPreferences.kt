@@ -17,7 +17,7 @@ import javax.inject.Singleton
 
 data class AppSettings(
     val preferredHost: String? = null,
-    val rememberPassword: Boolean = true,
+    val rememberPassword: Boolean = false,
     val newDeviceNotifications: Boolean = true,
     val billingCycleStartDay: Int = 1,
     val backgroundMonitoring: Boolean = false,
@@ -35,7 +35,7 @@ class RouterPreferences @Inject constructor(
         .map { prefs ->
             AppSettings(
                 preferredHost = prefs[KEY_PREFERRED_HOST],
-                rememberPassword = prefs[KEY_REMEMBER_PASSWORD] ?: true,
+                rememberPassword = prefs[KEY_REMEMBER_PASSWORD] ?: false,
                 newDeviceNotifications = prefs[KEY_NEW_DEVICE_NOTIFICATIONS] ?: true,
                 billingCycleStartDay = prefs[KEY_BILLING_CYCLE_START_DAY] ?: 1,
                 backgroundMonitoring = prefs[KEY_BACKGROUND_MONITORING] ?: false,

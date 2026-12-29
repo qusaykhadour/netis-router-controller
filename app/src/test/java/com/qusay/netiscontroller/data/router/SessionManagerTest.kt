@@ -2,7 +2,9 @@ package com.qusay.netiscontroller.data.router
 
 import com.qusay.netiscontroller.data.prefs.RouterPreferences
 import com.qusay.netiscontroller.data.security.CredentialStore
+import com.qusay.netiscontroller.data.security.RouterCredentialTarget
 import com.qusay.netiscontroller.testutil.InMemoryPreferencesDataStore
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -15,18 +17,22 @@ import org.junit.Test
 
 class FakeCredentialStore : CredentialStore {
     var saved: String? = null
-    override fun saveRouterPassword(password: String) {
+    private var target: RouterCredentialTarget? = null
+    override fun saveRouterPassword(target: RouterCredentialTarget, password: String): Boolean {
+        this.target = target
         saved = password
+        return true
     }
 
-    override fun loadRouterPassword(): String? = saved
+    override fun loadRouterPassword(target: RouterCredentialTarget): String? = saved.takeIf { this.target == target }
 
     override fun clearRouterPassword() {
         saved = null
+        target = null
     }
 }
 
-class SessionManagerTest {
+class LoginSessionManagerTest {
 
     private lateinit var server: MockWebServer
     private lateinit var jar: InMemoryCookieJar
@@ -70,6 +76,14 @@ class SessionManagerTest {
 
     private fun pointAtServer() {
         assertTrue(client.setEndpoint("127.0.0.1", server.port))
+    }
+
+    private suspend fun rememberThenRestart(): SessionManager {
+        pointAtServer()
+        enqueue("[\"SUCCESS\"]")
+        enqueue(stateJson("1"))
+        assertTrue(session.login("test-password", remember = true) is ApiResult.Success)
+        return SessionManager(client, api, creds, prefs, discovery)
     }
 
     @Test
@@ -175,7 +189,8 @@ class SessionManagerTest {
     }
 
     @Test
-    fun `bootstrap never logs in silently with saved password`() = runBlocking {
+    fun `bootstrap never logs in silently with an old unbound password`() = runBlocking {
+        prefs.setRememberPassword(true)
         creds.saved = "saved-pw"
         enqueue(baseJson())
 
@@ -184,6 +199,75 @@ class SessionManagerTest {
         assertEquals(AuthState.LoggedOut, session.authState.value)
         assertEquals(1, server.requestCount)
         assertEquals("/cgi-bin/skk_get.cgi", server.takeRequest().path)
+    }
+
+    @Test
+    fun `login automatically uses the opted in password after restarting on the same router`() = runBlocking {
+        val restarted = rememberThenRestart()
+        enqueue(baseJson())
+        enqueue("[\"SUCCESS\"]")
+        enqueue(stateJson("1"))
+        restarted.bootstrap()
+        assertTrue(restarted.authState.value is AuthState.LoggedIn)
+        assertEquals(5, server.requestCount)
+        assertTrue(prefs.settings.first().rememberPassword)
+    }
+
+    @Test
+    fun `login stays manual when a different router uses the same address`() = runBlocking {
+        val restarted = rememberThenRestart()
+        enqueue(baseJson().replace(Regex("\"st_wanMacAddr\":\"[^\"]+\""), "\"st_wanMacAddr\":\"10:20:30:40:50:60\""))
+        restarted.bootstrap()
+        assertEquals(AuthState.LoggedOut, restarted.authState.value)
+        assertEquals(3, server.requestCount)
+    }
+
+    @Test
+    fun `rejected automatic login is not retried and no longer uses that password`() = runBlocking {
+        val restarted = rememberThenRestart()
+        enqueue(baseJson())
+        enqueue("[\"21\"]")
+        restarted.bootstrap()
+        assertEquals(AuthState.Failed(ApiFailure.LoginRejected), restarted.authState.value)
+        assertNull(creds.saved)
+        prefs.setPreferredHost(null) // Our loopback fixture uses an ephemeral port, not port 80.
+        enqueue(baseJson())
+        restarted.bootstrap()
+        assertEquals(5, server.requestCount)
+    }
+
+    @Test
+    fun `login stays signed out after normal logout until another app launch`() = runBlocking {
+        rememberThenRestart()
+        session.logout()
+        enqueue(baseJson())
+        session.bootstrap()
+        assertEquals(AuthState.LoggedOut, session.authState.value)
+        assertEquals("test-password", creds.saved)
+        assertEquals(3, server.requestCount)
+    }
+
+    @Test
+    fun `disabling automatic login in settings forgets the secret without ending the session`() = runBlocking {
+        val restarted = rememberThenRestart()
+        session.setRememberPassword(false)
+        assertTrue(session.authState.value is AuthState.LoggedIn)
+        assertNull(creds.saved)
+        assertEquals(false, prefs.settings.first().rememberPassword)
+        enqueue(baseJson())
+        restarted.bootstrap()
+        assertEquals(AuthState.LoggedOut, restarted.authState.value)
+        assertEquals(3, server.requestCount)
+    }
+
+    @Test
+    fun `login never sends another request on a redirect`() = runBlocking {
+        pointAtServer()
+        server.enqueue(MockResponse().setResponseCode(307).setHeader("Location", "/unexpected"))
+        enqueue("[\"SUCCESS\"]")
+        assertEquals(ApiResult.Failure(ApiFailure.Http(307)), session.login("test-password", true))
+        assertEquals(1, server.requestCount)
+        assertNull(creds.saved)
     }
 
     @Test
@@ -229,6 +313,7 @@ class SessionManagerTest {
         server.takeRequest()
 
         enqueue("<html>login</html>")
+        enqueue(baseJson())
         enqueue("[\"SUCCESS\"]")
         enqueue(stateJson("1"))
         enqueue(stateJson("1"))
@@ -236,6 +321,7 @@ class SessionManagerTest {
         val result = session.authorized { api.readRouterState() }
         assertTrue(result is ApiResult.Success)
         assertEquals("/cgi-bin/skk_get.cgi", server.takeRequest().path)
+        assertEquals("mode_name=skk_get&wl_link=0&app=base", server.takeRequest().body.readUtf8())
         assertEquals("/cgi-bin/login.cgi", server.takeRequest().path)
         assertEquals("/cgi-bin/skk_get.cgi", server.takeRequest().path)
         assertEquals("/cgi-bin/skk_get.cgi", server.takeRequest().path)
@@ -253,6 +339,7 @@ class SessionManagerTest {
         server.takeRequest()
 
         enqueue("<html>login</html>")
+        enqueue(baseJson())
         enqueue("[\"FAIL\"]")
 
         val result = session.authorized { api.readRouterState() }
@@ -271,6 +358,7 @@ class SessionManagerTest {
         server.takeRequest()
 
         enqueue("<html>login</html>")
+        enqueue(baseJson())
         enqueue("[\"SUCCESS\"]")
         enqueue(stateJson("1"))
         enqueue("<html>login</html>")
@@ -278,7 +366,7 @@ class SessionManagerTest {
         val before = server.requestCount
         val result = session.authorized { api.readRouterState() }
         assertEquals(ApiResult.Failure(ApiFailure.SessionExpired), result)
-        assertEquals(before + 4, server.requestCount)
+        assertEquals(before + 5, server.requestCount)
         assertTrue(session.authState.value is AuthState.SessionExpired)
     }
 
@@ -294,6 +382,7 @@ class SessionManagerTest {
         session.logout(clearSavedPassword = true)
         assertEquals(AuthState.LoggedOut, session.authState.value)
         assertNull(creds.saved)
+        assertEquals(false, prefs.settings.first().rememberPassword)
         assertEquals(requestsBefore, server.requestCount)
     }
 }

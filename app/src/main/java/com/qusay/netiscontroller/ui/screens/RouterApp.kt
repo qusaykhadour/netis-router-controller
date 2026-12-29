@@ -115,6 +115,7 @@ fun RouterApp(viewModel: AppViewModel = hiltViewModel()) {
         onConnectHost = viewModel::connectToHost,
         onRetry = viewModel::retry,
         onLogout = viewModel::logout,
+        onRememberPasswordChange = viewModel::setRememberPassword,
         onPoll = viewModel::pollOnce,
         devices = if (loggedIn) devices else emptyList(),
         todayUsage = if (loggedIn) todayUsage else null,
@@ -153,6 +154,7 @@ fun RouterAppContent(
     onToggleMacFilter: (KnownDeviceView) -> Unit = {},
     macFilterActionRunning: Boolean = false,
     monitoringSettings: (@Composable () -> Unit)? = null,
+    onRememberPasswordChange: (Boolean) -> Unit = {},
 ) {
     if (uiState.auth is AuthState.LoggedIn) {
         LoggedInScaffold(
@@ -168,6 +170,8 @@ fun RouterAppContent(
             onToggleMacFilter = onToggleMacFilter,
             macFilterActionRunning = macFilterActionRunning,
             monitoringSettings = monitoringSettings,
+            rememberPassword = uiState.rememberPassword,
+            onRememberPasswordChange = onRememberPasswordChange,
         )
     } else {
         LoginScreen(
@@ -180,6 +184,7 @@ fun RouterAppContent(
             onLogin = onLogin,
             onConnectHost = onConnectHost,
             onRetry = onRetry,
+            rememberPasswordEnabled = uiState.rememberPassword,
         )
     }
 }
@@ -198,6 +203,8 @@ private fun LoggedInScaffold(
     onToggleMacFilter: (KnownDeviceView) -> Unit,
     macFilterActionRunning: Boolean,
     monitoringSettings: (@Composable () -> Unit)?,
+    rememberPassword: Boolean,
+    onRememberPasswordChange: (Boolean) -> Unit,
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -301,6 +308,8 @@ private fun LoggedInScaffold(
                         exportMessage = exportMessage,
                         onExport = onExport,
                         monitoringSettings = monitoringSettings,
+                        rememberPassword = rememberPassword,
+                        onRememberPasswordChange = onRememberPasswordChange,
                     )
                 }
                 composable(AppRoutes.ROUTER_INFO) {

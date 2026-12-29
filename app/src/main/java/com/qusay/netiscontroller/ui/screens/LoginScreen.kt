@@ -74,9 +74,10 @@ fun LoginScreen(
     onLogin: (String, Boolean) -> Unit,
     onConnectHost: (String) -> Unit,
     onRetry: () -> Unit,
+    rememberPasswordEnabled: Boolean = false,
 ) {
-    var password by remember { mutableStateOf("") }
-    var rememberPassword by remember { mutableStateOf(true) }
+    var password by remember(detectedHost) { mutableStateOf("") }
+    var rememberPassword by remember(rememberPasswordEnabled) { mutableStateOf(rememberPasswordEnabled) }
     var passwordVisible by remember { mutableStateOf(false) }
     var showHostDialog by remember { mutableStateOf(false) }
     var hostInput by remember { mutableStateOf(detectedHost.orEmpty()) }

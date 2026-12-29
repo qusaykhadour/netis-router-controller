@@ -3,12 +3,17 @@ package com.qusay.netiscontroller.data.router
 import android.net.Network
 import com.qusay.netiscontroller.data.prefs.RouterPreferences
 import com.qusay.netiscontroller.data.security.CredentialStore
+import com.qusay.netiscontroller.data.security.RouterCredentialTarget
 import com.qusay.netiscontroller.utils.NetworkUtils
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -23,7 +28,7 @@ sealed interface AuthState {
 
 /**
  * Owns login state. Login succeeds only when login.cgi returns "SUCCESS", routerState
- * confirms an initialized router. Discovery and stale refreshes cannot open a session.
+ * confirms an initialized router. Discovery alone cannot open a session.
  */
 @Singleton
 class SessionManager @Inject constructor(
@@ -38,6 +43,8 @@ class SessionManager @Inject constructor(
     val authState: StateFlow<AuthState> = _authState.asStateFlow()
 
     private val mutex = Mutex()
+    private var skipAutomaticLogin = false
+    private var activeTarget: RouterCredentialTarget? = null
     @Volatile private var reauthEpoch = 0
     @Volatile internal var monitoringNetwork: Network? = null
         private set
@@ -52,27 +59,92 @@ class SessionManager @Inject constructor(
             _authState.value = AuthState.Failed(discovered.failure)
             return@withLock discovered
         }
-        // A remembered password is for renewing an active session, never for discovery.
-        val identity = (discovered as ApiResult.Success).value.base.identity
-        _authState.value = if (identity.passwdRaw == "0") {
-            AuthState.NeedsInitialPassword(discovered.value.candidate.host, identity)
-        } else {
-            AuthState.LoggedOut
+        val router = (discovered as ApiResult.Success).value
+        showDiscoveredRouter(router)
+        val target = router.base.credentialTarget()
+        if (!skipAutomaticLogin && target != null && client.currentEndpoint() == router.candidate) {
+            val saved = loadRememberedPassword(target)
+            if (saved != null) {
+                skipAutomaticLogin = true
+                val result = loginInternal(saved, expectedTarget = target)
+                forgetIfRejected(result)
+            }
         }
         discovered
     }
 
     suspend fun connect(manualHost: String? = null): ApiResult<DiscoveredRouter> = mutex.withLock {
         if (_authState.value is AuthState.LoggedIn) return@withLock ApiResult.Failure(ApiFailure.RejectedHost)
-        discovery.discover(manualHost)
+        skipAutomaticLogin = true
+        discovery.discover(manualHost).also {
+            if (it is ApiResult.Success) showDiscoveredRouter(it.value)
+        }
     }
 
     suspend fun login(password: String, remember: Boolean): ApiResult<RouterIdentity> {
         if (password.isBlank()) return ApiResult.Failure(ApiFailure.LoginRejected)
-        return mutex.withLock { loginInternal(password, remember) }
+        return mutex.withLock {
+            val active = _authState.value as? AuthState.LoggedIn
+            if (active != null) return@withLock ApiResult.Success(active.router)
+            skipAutomaticLogin = true
+            if (!remember) forgetPassword()
+            loginInternal(password, remember = remember)
+        }
     }
 
-    private suspend fun loginInternal(password: String, remember: Boolean, renewing: Boolean = false): ApiResult<RouterIdentity> {
+    /** Enabling from Settings applies at the next successful manual login. */
+    suspend fun setRememberPassword(enabled: Boolean) = mutex.withLock {
+        if (enabled) persistRememberOption(true) else forgetPassword()
+    }
+
+    private fun showDiscoveredRouter(router: DiscoveredRouter) {
+        val identity = router.base.identity
+        _authState.value = if (identity.passwdRaw == "0") {
+            AuthState.NeedsInitialPassword(router.candidate.host, identity)
+        } else {
+            AuthState.LoggedOut
+        }
+    }
+
+    private fun BaseInfo.credentialTarget() = credentialTarget(identity, wanMac)
+
+    // A private IP can be shared by unrelated routers. The reported MAC is an additional
+    // identity check, not cryptographic server authentication (this firmware uses HTTP).
+    private fun credentialTarget(identity: RouterIdentity, rawMac: String?): RouterCredentialTarget? {
+        if (identity.vender != "NETIS" || identity.model != "WF2409E" || identity.passwdRaw != "1") return null
+        val endpoint = client.currentEndpoint() ?: return null
+        val mac = rawMac?.trim()?.lowercase()?.takeIf { WAN_MAC.matches(it) } ?: return null
+        if (mac == "00:00:00:00:00:00" || mac == "02:00:00:00:00:00" || mac.take(2).toInt(16) % 2 != 0) return null
+        return RouterCredentialTarget(endpoint.host, endpoint.port, mac)
+    }
+
+    private suspend fun loadRememberedPassword(target: RouterCredentialTarget): String? {
+        if (!prefs.settings.first().rememberPassword) return null
+        return withContext(Dispatchers.IO) { credentials.loadRouterPassword(target) }?.takeIf { it.isNotBlank() }
+    }
+
+    private suspend fun persistRememberOption(enabled: Boolean): Boolean = try {
+        prefs.setRememberPassword(enabled)
+        true
+    } catch (_: IOException) {
+        false
+    }
+
+    private suspend fun forgetPassword() {
+        persistRememberOption(false)
+        withContext(Dispatchers.IO) { credentials.clearRouterPassword() }
+    }
+
+    private suspend fun forgetIfRejected(result: ApiResult<RouterIdentity>) {
+        if (result == ApiResult.Failure(ApiFailure.LoginRejected)) forgetPassword()
+    }
+
+    private suspend fun loginInternal(
+        password: String,
+        remember: Boolean = false,
+        renewing: Boolean = false,
+        expectedTarget: RouterCredentialTarget? = null,
+    ): ApiResult<RouterIdentity> {
         val loginHost = currentHost()
         val loginNetwork = if (renewing) null else networkUtils?.directGatewayNetwork(loginHost)
         if (!renewing) _authState.value = AuthState.LoggingIn
@@ -88,22 +160,33 @@ class SessionManager @Inject constructor(
             _authState.value = AuthState.Failed(stateResult.failure)
             return stateResult
         }
-        val identity = (stateResult as ApiResult.Success).value.identity
+        val state = (stateResult as ApiResult.Success).value
+        val identity = state.identity
         val host = currentHost()
         if (identity.passwdRaw == "0") {
             _authState.value = AuthState.NeedsInitialPassword(host, identity)
             return ApiResult.Failure(ApiFailure.LoginRejected)
         }
-        if (identity.passwdRaw != "1" || identity.model.isNullOrBlank()) {
+        val target = credentialTarget(identity, state.stWanMacAddr)
+        if (identity.passwdRaw != "1" || identity.model.isNullOrBlank() ||
+            (expectedTarget != null && expectedTarget != target)
+        ) {
+            client.clearCookies()
             _authState.value = AuthState.Failed(ApiFailure.InvalidResponse)
             return ApiResult.Failure(ApiFailure.InvalidResponse)
         }
         if (!renewing) {
-            if (remember) credentials.saveRouterPassword(password) else credentials.clearRouterPassword()
+            if (remember) {
+                val saved = target != null && withContext(Dispatchers.IO) {
+                    credentials.saveRouterPassword(target, password)
+                }
+                if (!saved || !persistRememberOption(true)) forgetPassword()
+            }
             monitoringNetwork = loginNetwork?.takeIf {
                 host == loginHost && it == networkUtils?.directGatewayNetwork(host)
             }
         }
+        activeTarget = target
         reauthEpoch++
         _authState.value = AuthState.LoggedIn(identity, host)
         return ApiResult.Success(identity)
@@ -121,15 +204,20 @@ class SessionManager @Inject constructor(
             if (reauthEpoch != epochAtStart) {
                 return@withLock true
             }
-            val saved = credentials.loadRouterPassword()
-            if (saved.isNullOrBlank()) {
+            val target = activeTarget
+            val endpoint = client.currentEndpoint()
+            val saved = if (target != null && endpoint == RouterCandidate(target.host, target.port)) {
+                loadRememberedPassword(target)
+            } else null
+            if (saved == null || target == null || !routerStillMatches(target)) {
                 _authState.value = AuthState.SessionExpired(currentHost())
                 return@withLock false
             }
-            val reauth = loginInternal(saved, remember = true, renewing = true)
+            val reauth = loginInternal(saved, renewing = true, expectedTarget = target)
             if (reauth is ApiResult.Success) {
                 true
             } else {
+                forgetIfRejected(reauth)
                 _authState.value = AuthState.SessionExpired(currentHost())
                 false
             }
@@ -150,6 +238,11 @@ class SessionManager @Inject constructor(
         return second
     }
 
+    private suspend fun routerStillMatches(expected: RouterCredentialTarget): Boolean {
+        val base = api.readBase()
+        return base is ApiResult.Success && base.value.credentialTarget() == expected
+    }
+
     /** Serializes read-only background work with login/logout without refreshing credentials. */
     internal suspend fun withActiveReadSession(expected: AuthState.LoggedIn, read: suspend () -> Unit) {
         mutex.withLock {
@@ -159,12 +252,16 @@ class SessionManager @Inject constructor(
 
     suspend fun logout(clearSavedPassword: Boolean = false) {
         mutex.withLock {
+            skipAutomaticLogin = true
+            activeTarget = null
             monitoringNetwork = null
             client.clearCookies()
-            if (clearSavedPassword) {
-                credentials.clearRouterPassword()
-            }
+            if (clearSavedPassword) forgetPassword()
             _authState.value = AuthState.LoggedOut
         }
+    }
+
+    private companion object {
+        val WAN_MAC = Regex("(?:[0-9a-f]{2}:){5}[0-9a-f]{2}")
     }
 }

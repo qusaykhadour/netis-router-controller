@@ -95,7 +95,7 @@
     <string name="this_action_cannot_be_undone">This action cannot be undone.</string>
     <string name="current_value">Current Value</string>
     <string name="new_value">New Value</string>
-    <string name="login_remember">Save password on this device for session renewal</string>
+    <string name="login_remember">Remember password for automatic login</string>
     <string name="login_show_password">Show password</string>
     <string name="login_hide_password">Hide password</string>
     <string name="login_change_router">Change router address</string>
@@ -142,6 +142,7 @@
     <string name="devices_placeholder">The devices list will be added in Phase 2.</string>
     <string name="settings_placeholder">Settings will be completed in Phase 4.</string>
     <string name="settings_logout_forget">Log out and forget saved password</string>
+    <string name="settings_remember_password_hint">Turning this on saves the password after your next successful sign-in, encrypted on this device. Turning it off forgets the saved password.</string>
     <string name="back">Back</string>
     <string name="label_status">Status</string>
     <string name="dashboard_health">Health</string>

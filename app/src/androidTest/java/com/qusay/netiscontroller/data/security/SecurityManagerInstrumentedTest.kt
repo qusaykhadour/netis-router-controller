@@ -20,6 +20,7 @@ class SecurityManagerInstrumentedTest {
 
     private lateinit var context: Context
     private lateinit var manager: SecurityManager
+    private val target = RouterCredentialTarget("192.168.1.1", 80, "10:20:30:40:50:60")
 
     @Before
     fun setUp() {
@@ -39,31 +40,34 @@ class SecurityManagerInstrumentedTest {
 
     @Test
     fun saveLoadAndClearPassword() {
-        manager.saveRouterPassword("secret-pw")
-        assertEquals("secret-pw", manager.loadRouterPassword())
+        manager.saveRouterPassword(target, "secret-pw")
+        assertEquals("secret-pw", SecurityManager(context).loadRouterPassword(target))
+        assertNull(manager.loadRouterPassword(target.copy(host = "192.168.1.2")))
+        assertNull(manager.loadRouterPassword(target.copy(port = 81)))
+        assertNull(manager.loadRouterPassword(target.copy(wanMac = "10:20:30:40:50:61")))
 
         val prefs = context.getSharedPreferences("secure_router_prefs", Context.MODE_PRIVATE)
-        val stored = prefs.getString("enc_router_password", null)
+        val stored = prefs.getString("enc_router_password_v2", null)
         assertNotNull(stored)
         assertNotEquals("secret-pw", stored)
         assertNotEquals(Base64.encodeToString("secret-pw".toByteArray(), Base64.NO_WRAP), stored)
 
         manager.clearRouterPassword()
-        assertNull(manager.loadRouterPassword())
+        assertNull(manager.loadRouterPassword(target))
     }
 
     @Test
     fun clearAllRemovesStoredPassword() {
-        manager.saveRouterPassword("secret-pw")
+        manager.saveRouterPassword(target, "secret-pw")
         manager.clearAll()
-        assertNull(manager.loadRouterPassword())
+        assertNull(manager.loadRouterPassword(target))
         val prefs = context.getSharedPreferences("secure_router_prefs", Context.MODE_PRIVATE)
         assertEquals(0, prefs.all.size)
     }
 
     @Test
     fun legacyKeysNeverExist() {
-        manager.saveRouterPassword("secret-pw")
+        manager.saveRouterPassword(target, "secret-pw")
         val prefs = context.getSharedPreferences("secure_router_prefs", Context.MODE_PRIVATE)
         assertNull(prefs.getString("enc_username", null))
         assertNull(prefs.getString("enc_session", null))
