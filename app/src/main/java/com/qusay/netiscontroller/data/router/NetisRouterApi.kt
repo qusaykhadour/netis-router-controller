@@ -4,6 +4,8 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.qusay.netiscontroller.data.operations.networkFields
+import com.qusay.netiscontroller.data.operations.Feature
+import com.qusay.netiscontroller.data.operations.snapshot
 import com.qusay.netiscontroller.data.operations.modeFields
 import com.qusay.netiscontroller.data.operations.reservations
 import javax.inject.Inject
@@ -173,10 +175,18 @@ class NetisRouterApi @Inject constructor(
     internal suspend fun addressReservations() = readApp("dhcpInfo", ::reservations)
     internal suspend fun operationMode() = readApp("mode", ::modeFields)
 
-    private suspend fun <T> readApp(app: String, map: (JsonObject) -> T): ApiResult<T> {
+    internal suspend fun readPreview(page: Feature) = readApp(requireNotNull(page.readApp), page == Feature.LOG) {
+        snapshot(page, it)
+    }
+
+    private suspend fun <T> readApp(app: String, map: (JsonObject) -> T): ApiResult<T> = readApp(app, false, map)
+
+    private suspend fun <T> readApp(app: String, timestamp: Boolean, map: (JsonObject) -> T): ApiResult<T> {
         val outcome = client.postForm(
             NetisPaths.SKK_GET,
-            linkedMapOf("mode_name" to "skk_get", "wl_link" to "0", "app" to app),
+            linkedMapOf("mode_name" to "skk_get", "wl_link" to "0", "app" to app).apply {
+                if (timestamp) put("time", System.currentTimeMillis().toString())
+            },
         )
         return when (outcome) {
             is CgiOutcome.NetworkError -> ApiResult.Failure(ApiFailure.Network(outcome.cause))
@@ -190,7 +200,12 @@ class NetisRouterApi @Inject constructor(
                     if (!element.isJsonObject) {
                         return ApiResult.Failure(ApiFailure.InvalidResponse)
                     }
-                    ApiResult.Success(map(element.asJsonObject))
+                    val json = element.asJsonObject
+                    // A missing list is not evidence of an empty log on an explicit refresh.
+                    if (timestamp && app == "sys_log" && json["sys_log_list"]?.isJsonArray != true) {
+                        return ApiResult.Failure(ApiFailure.InvalidResponse)
+                    }
+                    ApiResult.Success(map(json))
                 }
             }
         }

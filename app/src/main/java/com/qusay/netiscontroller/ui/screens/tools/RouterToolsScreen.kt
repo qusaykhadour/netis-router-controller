@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -55,6 +56,7 @@ import com.qusay.netiscontroller.data.operations.validDiagnosticTarget
 import com.qusay.netiscontroller.ui.components.InfoCard
 import com.qusay.netiscontroller.ui.components.NetisPanel
 import com.qusay.netiscontroller.ui.components.StatusBanner
+import com.qusay.netiscontroller.ui.screens.pulseBackground
 import com.qusay.netiscontroller.ui.theme.latencyCautionAccent
 import com.qusay.netiscontroller.ui.theme.successAccent
 
@@ -83,7 +85,7 @@ internal fun RouterToolsContent(
     val clipboard = LocalClipboardManager.current
 
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        modifier = Modifier.fillMaxSize().pulseBackground().imePadding().verticalScroll(rememberScrollState()).padding(17.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(Modifier.widthIn(max = 600.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {

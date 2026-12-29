@@ -1,6 +1,7 @@
 package com.qusay.netiscontroller.data.router
 
 import com.google.gson.Gson
+import com.qusay.netiscontroller.data.operations.Feature
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -43,6 +44,41 @@ class NetisRouterApiReadsTest {
     private suspend fun <T> success(result: ApiResult<T>): T {
         assertTrue("expected Success but was $result", result is ApiResult.Success)
         return (result as ApiResult.Success).value
+    }
+
+    @Test
+    fun `all Pulse reloads use read only path and only log adds timestamp`() = runBlocking {
+        for (page in Feature.entries.filter { it.readApp != null }) {
+            enqueue(if (page == Feature.LOG) """{"sys_log_list":[]}""" else "{}")
+            success(api.readPreview(page))
+            val request = server.takeRequest()
+            assertEquals("/cgi-bin/skk_get.cgi", request.path)
+            val expected = "mode_name=skk_get&wl_link=0&app=${page.readApp}"
+            val body = request.body.readUtf8()
+            if (page == Feature.LOG) assertTrue(body.matches(Regex("${Regex.escape(expected)}&time=[0-9]+")))
+            else assertEquals(expected, body)
+        }
+    }
+
+    @Test
+    fun `actions have no read path even for backup or reset preflight`() = runBlocking {
+        for (page in listOf(Feature.BACKUP, Feature.RESET, Feature.REBOOT, Feature.PASSWORD, Feature.DIAGNOSTIC, Feature.WIFI_SCHEDULE)) {
+            assertTrue(runCatching { api.readPreview(page) }.exceptionOrNull() is IllegalArgumentException)
+        }
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test
+    fun `log reload rejects missing array rather than misreporting empty log`() = runBlocking {
+        enqueue("{}")
+        assertTrue(api.readPreview(Feature.LOG) is ApiResult.Failure)
+    }
+
+    @Test
+    fun `wireless editor reads only the designated guest and excludes credentials`() = runBlocking {
+        enqueue("""{"wl2g_idx":0,"wlan":[{},{},{"ssid":"Z3Vlc3Q=","encrypt":4,"wpaPsk":"private","pin_code":"private"}]}""")
+        val data = success(api.readPreview(Feature.GUEST))
+        assertEquals(mapOf("radio" to "0", "ssid" to "guest", "encrypt" to "4"), data.values)
     }
 
     @Test

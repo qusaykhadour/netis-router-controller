@@ -24,6 +24,9 @@ import com.qusay.netiscontroller.domain.devices.DeviceStatus
 import com.qusay.netiscontroller.domain.devices.KnownDeviceView
 import com.qusay.netiscontroller.domain.model.*
 import com.qusay.netiscontroller.ui.navigation.AppRoutes
+import com.qusay.netiscontroller.ui.screens.settings.ApplicationCards
+import com.qusay.netiscontroller.ui.screens.settings.Glass
+import com.qusay.netiscontroller.ui.screens.settings.WirelessCards
 import com.qusay.netiscontroller.ui.theme.*
 import java.util.Locale
 import kotlin.math.max
@@ -48,7 +51,7 @@ private val late = CubicBezierEasing(.17f,.68f,.23f,1.04f)
     val c = MaterialTheme.colorScheme
     val dark = c.background == NightBackground
     val active = when(route) {
-        PulseRoutes.NETWORK, PulseRoutes.GUEST, AppRoutes.NETWORK, PulseRoutes.WAN, PulseRoutes.LAN -> 1
+        PulseRoutes.NETWORK, PulseRoutes.GUEST, AppRoutes.NETWORK, AppRoutes.WIFI, PulseRoutes.WAN, PulseRoutes.LAN -> 1
         PulseRoutes.APPS, PulseRoutes.QOS, AppRoutes.USAGE -> 2
         AppRoutes.SETTINGS, AppRoutes.ROUTER_INFO, AppRoutes.ROUTER_TOOLS -> 3
         else -> 0
@@ -222,28 +225,23 @@ private val late = CubicBezierEasing(.17f,.68f,.23f,1.04f)
         PulseRoutes.GUEST->R.string.wifi_guest_networks
         else->R.string.pulse_blacklist
     }
-    Column(Modifier.fillMaxSize().pulseBackground().verticalScroll(rememberScrollState()).padding(21.dp),verticalArrangement=Arrangement.spacedBy(7.dp)) {
-        Text(stringResource(title),fontSize=28.sp,fontWeight=FontWeight.Bold,color=c.onBackground,modifier=Modifier.padding(vertical=12.dp))
+    Column(Modifier.fillMaxSize().pulseBackground().imePadding().verticalScroll(rememberScrollState()).padding(horizontal=17.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+        Text(stringResource(title),fontSize=26.sp,fontWeight=FontWeight.Bold,color=c.onBackground,modifier=Modifier.pulseIn().padding(vertical=10.dp))
         @Composable fun item(mark: Mark,id: Int,target: String,value: String="") {
-            Box(Modifier.fillMaxWidth().background(c.surface,RoundedCornerShape(21.dp)).padding(horizontal=15.dp)) {
+            Glass(1) {
                 PulseLine(mark,stringResource(id),value) { open(target) }
             }
         }
         when(route) {
-            PulseRoutes.APPS -> {
-                item(Mark.Speed,R.string.pulse_limits,PulseRoutes.QOS)
-                item(Mark.Ban,R.string.pulse_blacklist,PulseRoutes.BLOCKED)
-                item(Mark.Clock,R.string.usage,AppRoutes.USAGE)
-            }
+            PulseRoutes.APPS -> ApplicationCards(open)
             PulseRoutes.GUEST -> {
-                val guest=state.wlan?.let { data -> data.wl2gIdx?.let { idx -> data.slots.find { it.index==idx+2 } } }
-                item(Mark.Wifi,R.string.pulse_wifi,AppRoutes.WIFI,guest?.ssid ?: "—")
-                Text(stringResource(R.string.wifi_guest_read_only),color=c.onSurfaceVariant)
+                WirelessCards(state.wlan, guestOnly = true)
+                item(Mark.Wifi,R.string.pulse_wifi,AppRoutes.WIFI)
             }
             PulseRoutes.BLOCKED -> {
                 val denied=state.filter?.list?.filter { it.rule==0 }
                 item(Mark.Clients,R.string.pulse_clients,AppRoutes.DEVICES,denied?.size?.toString() ?: "—")
-                denied?.forEach { Text(it.mac,color=c.onSurface,modifier=Modifier.padding(14.dp)) }
+                denied?.forEach { Glass(2) { Text(it.mac,color=c.onSurface,modifier=Modifier.padding(vertical=14.dp)) } }
             }
         }
     }

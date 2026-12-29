@@ -1,4 +1,26 @@
+# تسليم Pulse النهائي — 2026-12-29
+
+## 1. الهدف ومعيار القبول
+اكتمل تنفيذ تصميم Pulse وإعدادات التبويبات بالكامل ضمن نطاق التحرير والمعاينة المتفق عليه، بما فيه Wireless المتقدّم وApplication وSystem، مع إبقاء الكتابة على الراوتر مقفلة. اجتازت الدفعة اختبارات JVM وLint. التحقق البصري على الجهاز الفعلي مرحلة منفصلة لم تُنفّذ بعد.
+
+## 2. المنجَز
+- ضمن `app/src/main/java/com/qusay/netiscontroller/`: مشاركة `PulseCard` و`Glass` من `ui/screens/settings/NetworkEditor.kt`، وربط `PulseEditors.kt` و`ApplicationForms.kt` و`SystemForms.kt` بالتبويبات والضيوف وإعدادات Wi-Fi مع الحفاظ على الأدوات وQoS. موارد `app/src/main/res/values{,-ar}/pulse_editors.xml`.
+- `data/operations/{PulsePreview,ApplicationPreview,SystemPreview,PulseSnapshot}.kt`: تحقق ومعاينة محجوبة الأسرار. `data/router/NetisRouterApi.kt` يقرَأ الوحدات المحددة عند طلب المستخدم، دون إضافة منفّذ كتابة. تحديث السجل وحده يضيف الطابع الزمني ويرفض الرد الناقص.
+
+## 3. التحقّق
+بعد إضافة 39 اختباراً ضمن `ApplicationPreviewTest` و`SystemPreviewTest` و`NetisRouterApiReadsTest`، نجح `gradlew.bat testDebugUnitTest --offline --console=plain` (292/292، دون أخطاء أو فشل أو تخطٍّ) ثم `gradlew.bat lintDebug --offline --console=plain` (0 أخطاء، 101 تحذير). تطابق 112 مفتاحاً جديداً في اللغتين. `git diff --check -- app` نظيف.
+
+## 4. الخطوة التالية
+الخطوة التالية هي بناء APK ثم تثبيته للمعاينة البصرية على الجهاز الفعلي، ومراجعة بطاقات التبويبات وحركاتها في الوضعين الفاتح والداكن وبالعربية والإنكليزية. أبقِ بوابات الكتابة مقفلة. الأقسام التالية بعد الفاصل تاريخية وليست تعليمات لتنفيذ دفعات سابقة.
+
+## 5. حدود التحقّق
+لا اختبار مرئي على هاتف أو محاكي ولا طلبات للراوتر الحقيقي. المكرّر Range Extender يدوي لا WDS مستقل؛ جدول Wi-Fi معاينة محلية بلا مؤقّت، والجدولة الموثّقة لإعادة التشغيل فقط. منتقي الاستعادة والتحديث يفحص الاسم فقط، بلا فتح محتويات أو رفع ملفات.
+
+---
+
 # تسليم تصميم Pulse — 2026-12-29
+
+**تم رفع دفعة Network بالكامل ضمن النطاق المتفق عليه إلى `origin/main`** في [52f35da](https://github.com/qusaykhadour/netis-router-controller/commit/52f35daf343b577b5f962c947529efe0b41443b2). تأكّد تطابق `HEAD` مع الفرع البعيد عبر `git ls-remote`. المتبقّي للتصميم هو الجلسة الثانية والأخيرة: **التطبيقات Application ثم النظام System**.
 
 هذا هو التسليم الحالي. الأقسام المؤرّخة أدناه سجلّ تاريخي؛ لا تُعِد خطوات الرفع القديمة.
 

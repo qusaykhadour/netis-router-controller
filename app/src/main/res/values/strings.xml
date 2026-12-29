@@ -198,7 +198,7 @@
     <string name="wifi_password_masked">Password to apply: ••••••••</string>
     <string name="wifi_apply">Apply changes</string>
     <string name="wifi_write_unavailable">You can preview changes. Applying changes is unavailable until router verification is complete and the router is connected.</string>
-    <string name="wifi_guest_read_only">Guest networks are read only.</string>
+    <string name="wifi_guest_read_only">This list shows all guest slots. Use the Multiple SSID card below to preview changes to the web panel’s guest network.</string>
     <string name="wifi_saving">Applying and verifying Wi-Fi settings…</string>
     <string name="wifi_saved_verified">Wi-Fi settings applied and verified.</string>
     <string name="wifi_router_busy">The router is busy. Refresh its settings before trying again.</string>

@@ -95,38 +95,19 @@ internal fun NetworkEditor(state: RouterRepositoryState, route: String, open: (S
                 Panel.MODE -> when (snapshot?.mode?.get("opMode")) { "0" -> "Router"; "2" -> "WISP"; "1" -> "AP / Extender"; else -> null }
                 Panel.STATUS -> null
             }
-            Glass(panel.ordinal + 1) {
-                val expanded = selected == panel
-                val angle by animateFloatAsState(if (expanded) 180f else 0f, tween(240), label = "disclosure")
-                val description = stringResource(if (expanded) R.string.net_expanded else R.string.net_collapsed)
-                Row(Modifier.fillMaxWidth().heightIn(min = 62.dp).semantics { stateDescription = description }
-                    .clickable(role = Role.Button) { selected = if (expanded) null else panel },
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Box(Modifier.size(37.dp).background(c.primary.copy(alpha = .12f), RoundedCornerShape(12.dp)),
-                        contentAlignment = Alignment.Center) { Glyph(panel.icon) }
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(panel.label), color = c.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
-                        if (!summary.isNullOrBlank()) Text(summary, color = c.onSurfaceVariant, fontSize = 13.sp)
-                    }
-                    Icon(Icons.Default.KeyboardArrowDown, null, Modifier.rotate(angle), tint = c.primary)
-                }
-                AnimatedVisibility(visible = expanded, enter = expandVertically(tween(270)) + fadeIn(tween(220)),
-                    exit = shrinkVertically(tween(210)) + fadeOut(tween(120))) {
-                    Column(Modifier.fillMaxWidth().padding(bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                        HorizontalDivider()
-                        if (panel == Panel.STATUS) NetworkStatus(state)
-                        else if (snapshot == null) Hint(R.string.net_missing)
-                        else key(snapshot) {
-                            val actions = EditorActions(snapshot, vm.canWrite, vm.canBlock, editor.busy,
-                                { vm.apply(snapshot, it) }, { row, deny -> vm.block(snapshot, row, deny) })
-                            when (panel) {
-                                Panel.WAN -> WanEditor(actions)
-                                Panel.LAN -> LanEditor(actions) { selected = Panel.BINDINGS }
-                                Panel.MODE -> ModeEditor(actions)
-                                Panel.BINDINGS -> BindingEditor(actions, state.filter)
-                                Panel.STATUS -> Unit
-                            }
-                        }
+            PulseCard(panel.ordinal + 1, panel.icon, panel.label, summary, selected == panel,
+                { selected = if (selected == panel) null else panel }) {
+                if (panel == Panel.STATUS) NetworkStatus(state)
+                else if (snapshot == null) Hint(R.string.net_missing)
+                else key(snapshot) {
+                    val actions = EditorActions(snapshot, vm.canWrite, vm.canBlock, editor.busy,
+                        { vm.apply(snapshot, it) }, { row, deny -> vm.block(snapshot, row, deny) })
+                    when (panel) {
+                        Panel.WAN -> WanEditor(actions)
+                        Panel.LAN -> LanEditor(actions) { selected = Panel.BINDINGS }
+                        Panel.MODE -> ModeEditor(actions)
+                        Panel.BINDINGS -> BindingEditor(actions, state.filter)
+                        Panel.STATUS -> Unit
                     }
                 }
             }
@@ -136,12 +117,40 @@ internal fun NetworkEditor(state: RouterRepositoryState, route: String, open: (S
 }
 
 @Composable
-private fun Glass(order: Int, content: @Composable ColumnScope.() -> Unit) {
+internal fun PulseCard(order: Int, icon: Mark, label: Int, summary: String?, expanded: Boolean,
+                       toggle: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Glass(order) {
+        val angle by animateFloatAsState(if (expanded) 180f else 0f, tween(240), label = "disclosure")
+        val description = stringResource(if (expanded) R.string.net_expanded else R.string.net_collapsed)
+        Row(Modifier.fillMaxWidth().heightIn(min = 62.dp).semantics { stateDescription = description }
+            .clickable(role = Role.Button, onClick = toggle), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(Modifier.size(37.dp).background(c.primary.copy(alpha = .12f), RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center) { Glyph(icon) }
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(label), color = c.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+                if (!summary.isNullOrBlank()) Text(summary, color = c.onSurfaceVariant, fontSize = 13.sp)
+            }
+            Icon(Icons.Default.KeyboardArrowDown, null, Modifier.rotate(angle), tint = c.primary)
+        }
+        AnimatedVisibility(visible = expanded, enter = expandVertically(tween(270)) + fadeIn(tween(220)),
+            exit = shrinkVertically(tween(210)) + fadeOut(tween(120))) {
+            Column(Modifier.fillMaxWidth().padding(bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                HorizontalDivider()
+                content()
+            }
+        }
+    }
+}
+
+@Composable
+internal fun Glass(order: Int, content: @Composable ColumnScope.() -> Unit) {
     val c = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(21.dp)
     val tint = if (c.background == NightBackground) listOf(Color(0xe0152538), Color(0xd6111e2f))
         else listOf(c.surface.copy(alpha = .98f), c.surface.copy(alpha = .83f))
-    Column(Modifier.fillMaxWidth().pulseIn(440, order * 38).clip(shape).background(Brush.linearGradient(tint))
+    Column(Modifier.fillMaxWidth().pulseIn(440, order.coerceAtMost(6) * 38).clip(shape).background(Brush.linearGradient(tint))
         .border(1.dp, c.outlineVariant, shape).padding(horizontal = 14.dp), content = content)
 }
 
@@ -151,30 +160,39 @@ private fun Glass(order: Int, content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable internal fun Field(label: Int, value: String, secret: Boolean = false, number: Boolean = false,
+                              max: Int = 127, change: (String) -> Unit) =
+    Field(stringResource(label), value, secret, number, max, change)
+
+@Composable internal fun Field(label: String, value: String, secret: Boolean = false, number: Boolean = false,
                               max: Int = 127, change: (String) -> Unit) {
     OutlinedTextField(value, { if (it.length <= max) change(it) }, Modifier.fillMaxWidth(), singleLine = true,
-        label = { Text(stringResource(label)) }, shape = RoundedCornerShape(13.dp),
+        label = { Text(label) }, shape = RoundedCornerShape(13.dp),
         textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.ContentOrLtr),
         keyboardOptions = KeyboardOptions(autoCorrect = false, keyboardType = when {
             secret -> KeyboardType.Password; number -> KeyboardType.Number; else -> KeyboardType.Text
         }), visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None)
 }
 
-@Composable internal fun Toggle(label: Int, value: Boolean, change: (Boolean) -> Unit) {
+@Composable internal fun Toggle(label: Int, value: Boolean, change: (Boolean) -> Unit) = Toggle(stringResource(label), value, change)
+
+@Composable internal fun Toggle(label: String, value: Boolean, change: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(value, role = Role.Switch, onValueChange = change),
         verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(label), Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface)
+        Text(label, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface)
         Switch(checked = value, onCheckedChange = null)
     }
 }
 
-@Composable internal fun Choice(label: Int, values: List<String>, selected: Int, change: (Int) -> Unit) {
+@Composable internal fun Choice(label: Int, values: List<String>, selected: Int, change: (Int) -> Unit) =
+    Choice(stringResource(label), values, selected, change)
+
+@Composable internal fun Choice(label: String, values: List<String>, selected: Int, change: (Int) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
-    Hint(label)
+    Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
     Box {
         OutlinedButton(onClick = { expanded = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = RoundedCornerShape(13.dp)) {
             Text(values.getOrNull(selected) ?: "—", Modifier.weight(1f))
-            Icon(Icons.Default.KeyboardArrowDown, contentDescription = stringResource(label))
+            Icon(Icons.Default.KeyboardArrowDown, contentDescription = label)
         }
         DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
             values.forEachIndexed { i, text -> DropdownMenuItem(text = { Text(text) }, onClick = { expanded = false; if (i != selected) change(i) }) }

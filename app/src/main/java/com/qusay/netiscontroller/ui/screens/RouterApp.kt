@@ -24,6 +24,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -67,6 +68,8 @@ import com.qusay.netiscontroller.ui.screens.export.ExportAction
 import com.qusay.netiscontroller.ui.screens.export.ExportMessage
 import com.qusay.netiscontroller.ui.screens.export.ExportViewModel
 import com.qusay.netiscontroller.ui.screens.settings.NetworkScreen
+import com.qusay.netiscontroller.ui.screens.settings.LocalPulseReader
+import com.qusay.netiscontroller.ui.screens.settings.PulseReader
 import com.qusay.netiscontroller.ui.screens.settings.MonitoringSettings
 import com.qusay.netiscontroller.ui.screens.settings.MonitoringSettingsViewModel
 import com.qusay.netiscontroller.ui.screens.settings.RouterInfoScreen
@@ -113,6 +116,8 @@ fun RouterApp(viewModel: AppViewModel = hiltViewModel()) {
         }
     }
 
+    val reader: PulseReader = hiltViewModel()
+    CompositionLocalProvider(LocalPulseReader provides reader) {
     RouterPresentation(appearance) {
         val snackbar = remember { SnackbarHostState() }
         val errorMessage by rememberUpdatedState(stringResource(R.string.appearance_save_failed))
@@ -151,6 +156,7 @@ fun RouterApp(viewModel: AppViewModel = hiltViewModel()) {
             )
             SnackbarHost(snackbar, Modifier.align(Alignment.TopCenter).safeDrawingPadding())
         }
+    }
     }
 }
 

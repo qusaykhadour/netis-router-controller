@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -41,6 +42,8 @@ import com.qusay.netiscontroller.ui.components.InfoCard
 import com.qusay.netiscontroller.ui.components.InfoRow
 import com.qusay.netiscontroller.ui.components.ScreenHeader
 import com.qusay.netiscontroller.ui.screens.settings.SettingsViewModel
+import com.qusay.netiscontroller.ui.screens.settings.WirelessCards
+import com.qusay.netiscontroller.ui.screens.pulseBackground
 
 @Composable
 fun WifiScreen(
@@ -84,8 +87,8 @@ fun WifiContent(
     val mainIndex = wlan?.wl2gIdx ?: 0
     val main = wlan?.slots?.firstOrNull { it.index == mainIndex }
     Column(
-        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = modifier.fillMaxSize().pulseBackground().imePadding().verticalScroll(rememberScrollState()).padding(17.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp),
     ) {
         if (wlan == null || main == null) {
             Text(
@@ -134,6 +137,8 @@ fun WifiContent(
                     for (guest in guests) {
                         GuestRow(guest)
                     }
+                    Text(stringResource(R.string.wifi_guest_read_only), style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
 
@@ -167,7 +172,7 @@ fun WifiContent(
                     text = stringResource(when {
                         editable == null -> R.string.wifi_read_only_note
                         !canApplyWifi -> R.string.wifi_write_unavailable
-                        else -> R.string.wifi_guest_read_only
+                        else -> R.string.pe_guest_slot
                     }),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -178,6 +183,7 @@ fun WifiContent(
                 }
             }
         }
+        WirelessCards(wlan)
     }
 }
 

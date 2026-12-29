@@ -198,7 +198,7 @@
     <string name="wifi_password_masked">كلمة المرور المراد تطبيقها: ••••••••</string>
     <string name="wifi_apply">تطبيق التغييرات</string>
     <string name="wifi_write_unavailable">يمكنك معاينة التغييرات. التطبيق غير متاح حتى اكتمال التحقق من الراوتر ووجود اتصال به.</string>
-    <string name="wifi_guest_read_only">شبكات الضيوف للقراءة فقط.</string>
+    <string name="wifi_guest_read_only">تعرض القائمة كل فتحات الضيوف. استخدم بطاقة Multiple SSID أدناه لمعاينة تعديل شبكة الضيوف التي تعرضها لوحة الويب.</string>
     <string name="wifi_saving">جارٍ تطبيق إعدادات Wi-Fi والتحقق منها…</string>
     <string name="wifi_saved_verified">تم تطبيق إعدادات Wi-Fi والتحقق منها.</string>
     <string name="wifi_router_busy">الراوتر مشغول. حدّث إعداداته قبل إعادة المحاولة.</string>

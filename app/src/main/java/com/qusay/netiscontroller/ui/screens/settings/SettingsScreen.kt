@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
@@ -30,6 +31,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+import com.qusay.netiscontroller.ui.screens.pulseBackground
+import com.qusay.netiscontroller.ui.screens.pulseIn
 import com.qusay.netiscontroller.domain.usage.DateRange
 import com.qusay.netiscontroller.R
 import com.qusay.netiscontroller.data.prefs.AppAppearance
@@ -59,14 +64,15 @@ fun SettingsScreen(
     onThemeChange: (AppTheme) -> Unit = {},
 ) {
     Column(
-        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = modifier.fillMaxSize().pulseBackground().imePadding().verticalScroll(rememberScrollState())
+            .padding(horizontal = 17.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp),
     ) {
         Text(
-            text = stringResource(R.string.settings),
-            style = MaterialTheme.typography.headlineMedium,
+            text = stringResource(R.string.pulse_system), color = MaterialTheme.colorScheme.onBackground,
+            fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.pulseIn().padding(vertical = 10.dp),
         )
-        AppearanceSettings(appearance, onLanguageChange, onThemeChange)
+        SystemCards(onOpenTools)
         NetisPanel {
             Column {
                 SettingsLink(R.string.settings_router_info, Icons.Outlined.Router, onOpenRouterInfo)
@@ -75,6 +81,8 @@ fun SettingsScreen(
                 if (onOpenTools != null) SettingsLink(R.string.tools_title, Icons.Outlined.MonitorHeart, onOpenTools)
             }
         }
+        Caption(stringResource(R.string.pe_settings))
+        AppearanceSettings(appearance, onLanguageChange, onThemeChange)
         monitoringSettings?.invoke()
         NetisPanel {
             ListItem(

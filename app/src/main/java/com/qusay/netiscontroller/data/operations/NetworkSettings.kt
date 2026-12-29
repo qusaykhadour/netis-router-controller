@@ -35,7 +35,7 @@ private fun Fields.withBit(bit: Int, on: Boolean): String {
     return (if (on) bits or bit else bits and bit.inv()).toString()
 }
 
-private fun String.ip4(): Long {
+internal fun String.ip4(): Long {
     val octets = split('.')
     require(octets.size == 4)
     return octets.fold(0L) { n, octet ->
@@ -44,7 +44,7 @@ private fun String.ip4(): Long {
     }
 }
 
-private fun String.ip6(): String {
+internal fun String.ip6(): String {
     // Accept literals only. No DNS lookup, scope identifiers or hostnames.
     require(length in 2..39 && ':' in this && all { it == ':' || it in "0123456789abcdefABCDEF" })
     require(runCatching { InetAddress.getByName(this) }.getOrNull() is Inet6Address)
