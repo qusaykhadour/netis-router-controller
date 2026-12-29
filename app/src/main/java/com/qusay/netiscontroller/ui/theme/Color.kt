@@ -6,7 +6,7 @@ import androidx.compose.ui.graphics.Color
 
 // Darken the semantic accents in light mode so small status labels stay legible.
 val successAccent: Color
-    @Composable get() = if (MaterialTheme.colorScheme.background == NightBackground) Color(0xFF79DFBF) else Color(0xFF006B52)
+    @Composable get() = if (MaterialTheme.colorScheme.background == NightBackground) Color(0xFF51E5B7) else Color(0xFF006B52)
 
 val warningAccent: Color
     @Composable get() = if (MaterialTheme.colorScheme.background == NightBackground) Color(0xFFFFC487) else Color(0xFF874500)
@@ -14,4 +14,9 @@ val warningAccent: Color
 internal val latencyCautionAccent: Color
     @Composable get() = if (MaterialTheme.colorScheme.background == NightBackground) Color(0xFFF8D879) else Color(0xFF765500)
 
-internal val NightBackground = Color(0xFF0D1D2A)
+internal val NightBackground = Color(0xFF070F1B)
+internal val PulseInk = Color(0xFFF3F9FF)
+internal val PulseSurface = Color(0xFF111E2F)
+internal val PulseBlue = Color(0xFF66D8FF)
+internal val PulseEdge = Color(0x20B2D5FF)
+internal val PulseTint = Color(0x1653CFFF)

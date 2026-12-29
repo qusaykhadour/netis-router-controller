@@ -13,7 +13,9 @@ class NetisPaletteTest {
         val light = netisColorScheme(darkTheme = false)
         val dark = netisColorScheme(darkTheme = true)
         assertEquals(Color(0xFF006D9E), light.primary)
-        assertEquals(Color(0xFF82D2FF), dark.primary)
+        assertEquals(Color(0xFF66D8FF), dark.primary)
+        assertEquals(Color(0xFF031C31), dark.onPrimary)
+        assertEquals(Color(0xFFA1B4CA), dark.onSurfaceVariant)
         assertTrue(light.background.luminance() > dark.background.luminance())
         for (scheme in listOf(light, dark)) {
             assertContrast(scheme.onPrimary, scheme.primary)

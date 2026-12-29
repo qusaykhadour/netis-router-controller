@@ -32,6 +32,8 @@ data class OperationRequest(
     val fields: Map<String, String>,
     val targetMac: String? = null,
     val wifiBaseline: WifiSettings? = null,
+    val qosBaseline: QosSnapshot? = null,
+    val disableConfirmed: Boolean = false,
 ) {
     // Form fields can contain reversible Wi-Fi credentials. Never include them in logs.
     override fun toString(): String = "OperationRequest(type=$type)"
@@ -75,13 +77,14 @@ data class OperationRequest(
             mac: String,
             id: Int,
             modifying: Boolean,
-            upMbps: Long,
-            downMbps: Long,
+            upKBps: Long,
+            downKBps: Long,
             commentB64: String = "",
-        ) = OperationRequest(
+        ): OperationRequest {
+            require(id >= 0 && upKBps in 0L..65535L && downKBps in 0L..65535L)
+            return OperationRequest(
             OperationType.QosLimit,
             mapOf(
-                "mode_name" to "skk_set",
                 "app" to "qos",
                 "qosList" to if (modifying) "mod" else "add",
                 "id" to id.toString(),
@@ -89,12 +92,13 @@ data class OperationRequest(
                 "comment" to commentB64,
                 "rate_up" to "0",
                 "rate_down" to "0",
-                "ceil_up" to upMbps.toString(),
-                "ceil_down" to downMbps.toString(),
+                "ceil_up" to upKBps.toString(),
+                "ceil_down" to downKBps.toString(),
                 "wl_link" to "0",
             ),
             targetMac = mac,
         )
+        }
 
         fun wifi(
             enabled: Boolean,

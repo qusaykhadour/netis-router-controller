@@ -24,15 +24,15 @@ private val DayScheme = lightColorScheme(
 )
 
 private val NightScheme = darkColorScheme(
-    primary = Color(0xFF82D2FF), onPrimary = Color(0xFF00344E),
+    primary = PulseBlue, onPrimary = Color(0xFF031C31),
     primaryContainer = Color(0xFF153F57), onPrimaryContainer = Color(0xFFD1EEFF),
     secondary = Color(0xFF87D9DD), onSecondary = Color(0xFF00373B),
     secondaryContainer = Color(0xFF15494D), onSecondaryContainer = Color(0xFFBCF1F2),
-    background = NightBackground, onBackground = Color(0xFFEDF6FC),
-    surface = Color(0xFF162A3A), onSurface = Color(0xFFEDF6FC),
-    surfaceVariant = Color(0xFF1E3547), onSurfaceVariant = Color(0xFFB7CAD6),
-    surfaceContainer = Color(0xFF162A3A), surfaceContainerHigh = Color(0xFF1E3547),
-    outline = Color(0xFF8BA5B6), outlineVariant = Color(0xFF3E5869),
+    background = NightBackground, onBackground = PulseInk,
+    surface = PulseSurface, onSurface = PulseInk,
+    surfaceVariant = Color(0xFF122338), onSurfaceVariant = Color(0xFFA1B4CA),
+    surfaceContainer = PulseSurface, surfaceContainerHigh = Color(0xFF122338),
+    outline = Color(0xFF8BA5B6), outlineVariant = PulseEdge,
 )
 
 internal fun netisColorScheme(darkTheme: Boolean): ColorScheme = if (darkTheme) NightScheme else DayScheme

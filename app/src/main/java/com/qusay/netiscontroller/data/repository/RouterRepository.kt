@@ -1,6 +1,7 @@
 package com.qusay.netiscontroller.data.repository
 
 import com.qusay.netiscontroller.data.router.ApiFailure
+import com.qusay.netiscontroller.data.operations.QosSnapshot
 import com.qusay.netiscontroller.data.router.ApiResult
 import com.qusay.netiscontroller.data.router.AuthState
 import com.qusay.netiscontroller.data.router.DiscoveredRouter
@@ -320,6 +321,15 @@ class RouterRepository @Inject constructor(
             _state.update { it.copy(qos = result.value, qosUpdatedAt = at) }
         }
         return result
+    }
+
+    internal suspend fun qosSnapshot(): QosSnapshot? {
+        val active = session.authState.value as? AuthState.LoggedIn ?: return null
+        val core = (session.authorized { api.readRouterState() } as? ApiResult.Success)?.value ?: return null
+        val router = core.stWanMacAddr?.let(DeviceMerger::normalizeMac) ?: return null
+        val qos = (refreshQos() as? ApiResult.Success)?.value ?: return null
+        if (session.authState.value != active || core.qosEnabled != qos.enabled || core.qosRuleNum != qos.ruleCount) return null
+        return QosSnapshot(qos, core.arpList, router)
     }
 
     /** Refreshes the MAC filter and updates the read-only state/snapshot. */

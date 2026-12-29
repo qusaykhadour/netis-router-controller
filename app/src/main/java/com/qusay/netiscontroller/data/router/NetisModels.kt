@@ -139,6 +139,7 @@ data class WanLanData(
     val nic0Addr: String?,
     val nic1Addr: String?,
     val lanAutoDns: Int?,
+    val connectionType: String? = null,
 )
 
 data class TimeData(
@@ -175,6 +176,7 @@ data class QosData(
     val speedDown: Long?,
     val ruleCount: Int?,
     val rules: List<QosRule>,
+    val wireRateMbps: Int? = null,
 )
 
 data class SysLogEntry(

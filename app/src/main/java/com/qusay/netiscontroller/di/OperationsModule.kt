@@ -7,6 +7,11 @@ import com.qusay.netiscontroller.data.operations.OperationExecutor
 import com.qusay.netiscontroller.data.operations.OperationHistoryWriter
 import com.qusay.netiscontroller.data.operations.OperationRequest
 import com.qusay.netiscontroller.data.operations.OperationType
+import com.qusay.netiscontroller.data.operations.QosGateway
+import com.qusay.netiscontroller.data.repository.RouterRepository
+import com.qusay.netiscontroller.data.router.CgiOutcome
+import com.qusay.netiscontroller.data.router.LenientJson
+import javax.inject.Provider
 import com.qusay.netiscontroller.data.operations.RouterOperationGateway
 import com.qusay.netiscontroller.data.operations.RouterToolsGateway
 import com.qusay.netiscontroller.data.operations.RouterWriteGate
@@ -30,6 +35,10 @@ annotation class WifiWrites
 @Retention(AnnotationRetention.BINARY)
 annotation class ToolsWrites
 
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class QosWrites
+
 @Module
 @InstallIn(SingletonComponent::class)
 object OperationsModule {
@@ -46,6 +55,9 @@ object OperationsModule {
     @Singleton
     @ToolsWrites
     fun provideToolsWriteGate(): RouterWriteGate = DisabledRouterWriteGate()
+
+    @Provides @Singleton @QosWrites
+    fun provideQosWriteGate(): RouterWriteGate = DisabledRouterWriteGate()
 
     @Provides
     @Singleton
@@ -66,7 +78,14 @@ object OperationsModule {
         writeGate: RouterWriteGate,
         @WifiWrites wifiGate: RouterWriteGate,
         tools: RouterToolsGateway,
+        @QosWrites qosGate: RouterWriteGate,
+        repository: Provider<RouterRepository>,
     ): OperationExecutor {
+        val qos = QosGateway(qosGate, { repository.get().qosSnapshot() }) { path, fields ->
+            (transport.postForm(path, fields) as? CgiOutcome.Http)?.takeIf { it.code in 200..299 }
+                ?.body?.let(LenientJson::parseArray)?.firstOrNull()
+                ?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString
+        }
         val mac = MacFilterOperationGateway(transport, api, history, writeGate)
         val wifi = WifiOperationGateway(transport, history, wifiGate)
         return OperationExecutor(object : RouterOperationGateway {
@@ -74,6 +93,7 @@ object OperationsModule {
 
             override suspend fun execute(request: OperationRequest, onRebootTick: (Int) -> Unit) = when (request.type) {
                 OperationType.Wifi -> wifi.execute(request)
+                OperationType.QosLimit -> qos.execute(request)
                 OperationType.Diagnostic, OperationType.Reboot -> tools.execute(request, onRebootTick)
                 else -> mac.execute(request)
             }

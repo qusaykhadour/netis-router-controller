@@ -68,7 +68,8 @@ class OperationExecutorTest {
     fun `qos and wifi command builders use documented fields`() {
         val block = OperationRequest.blockMac("02:00:00:00:00:02", nextRuleId = 3, commentB64 = "dGVzdA==")
         val unblock = OperationRequest.unblockMac(3, "02:00:00:00:00:02", commentB64 = "dGVzdA==")
-        val qos = OperationRequest.qosLimit("AA:BB:CC:DD:EE:02", id = 4, modifying = true, upMbps = 5, downMbps = 10)
+        val qos = OperationRequest.qosLimit("AA:BB:CC:DD:EE:02", id = 4, modifying = true, upKBps = 5, downKBps = 10)
+        assertTrue("mode_name" !in qos.fields)
         val wifi = OperationRequest.wifi(
             enabled = true,
             hidden = false,

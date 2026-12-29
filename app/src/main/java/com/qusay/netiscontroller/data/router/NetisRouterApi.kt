@@ -114,6 +114,17 @@ class NetisRouterApi @Inject constructor(
             nic0Addr = json.str("nic0Addr"),
             nic1Addr = json.str("nic1Addr"),
             lanAutoDns = json.int("lanAutoDns"),
+            connectionType = json.arrayOrEmpty("wan").firstOrNull()?.takeIf { it.isJsonObject }?.asJsonObject?.let {
+                when (it.int("type") to it.int("dhcp")) {
+                    1 to 0 -> "DHCP"
+                    1 to 1 -> "Static IP"
+                    2 to 2 -> "PPPoE"
+                    2 to 0, 2 to 1 -> "Dual Access PPPoE"
+                    3 to 0, 3 to 1 -> "L2TP"
+                    4 to 0, 4 to 1 -> "PPTP"
+                    else -> null
+                }
+            },
         )
     }
 
@@ -145,6 +156,7 @@ class NetisRouterApi @Inject constructor(
             speedDown = json.long("qosSpeed_down"),
             ruleCount = json.int("qosRuleNum"),
             rules = json.qosRules(),
+            wireRateMbps = json.str("wire_rate")?.trim()?.takeWhile { it in '0'..'9' }?.toIntOrNull(),
         )
     }
 

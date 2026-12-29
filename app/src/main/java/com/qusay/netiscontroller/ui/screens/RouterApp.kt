@@ -1,29 +1,23 @@
 package com.qusay.netiscontroller.ui.screens
 
 import android.net.Uri
-import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ShowChart
-import androidx.compose.material.icons.automirrored.outlined.ShowChart
-import androidx.compose.material.icons.filled.Devices
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.outlined.Devices
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -36,8 +30,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -184,7 +176,11 @@ fun RouterAppContent(
     onLanguageChange: (AppLanguage) -> Unit = {},
     onThemeChange: (AppTheme) -> Unit = {},
 ) {
-    if (uiState.auth is AuthState.LoggedIn) {
+    val signedIn = uiState.auth is AuthState.LoggedIn
+    val exitEase = CubicBezierEasing(.5f,.05f,.27f,1f)
+    val away = with(LocalDensity.current) { 20.dp.roundToPx() }
+    Box(Modifier.fillMaxSize()) {
+    if (signedIn) {
         LoggedInScaffold(
             repository = uiState.repository,
             devices = devices,
@@ -204,10 +200,13 @@ fun RouterAppContent(
             onLanguageChange = onLanguageChange,
             onThemeChange = onThemeChange,
         )
-    } else {
+    }
+    AnimatedVisibility(visible = !signedIn, enter = EnterTransition.None,
+        exit = fadeOut(tween(440,easing=exitEase)) + scaleOut(tween(440,easing=exitEase),targetScale=1.065f) +
+            slideOutVertically(tween(440,easing=exitEase)) { -away }) {
         LoginScreen(
             auth = uiState.auth,
-            isLoggingIn = uiState.isLoggingIn,
+            isLoggingIn = uiState.isLoggingIn || signedIn,
             failure = uiState.loginFailure,
             detectedHost = uiState.detectedHost,
             detectedModel = uiState.detectedModel,
@@ -220,6 +219,7 @@ fun RouterAppContent(
             onLanguageChange = onLanguageChange,
             onThemeChange = onThemeChange,
         )
+    }
     }
 }
 
@@ -247,13 +247,17 @@ private fun LoggedInScaffold(
     val backStackEntry by navController.currentBackStackEntryAsState()
     // NavHost remembers destination lambdas; read the latest selection when Settings recomposes.
     val currentAppearance by rememberUpdatedState(appearance)
-    val currentRoute = backStackEntry?.destination?.route ?: AppRoutes.DEVICES
+    val currentRoute = backStackEntry?.destination?.route ?: PulseRoutes.HOME
+    val currentRepository by rememberUpdatedState(repository)
+    val currentDevices by rememberUpdatedState(devices)
+    val lift = with(LocalDensity.current) { 19.dp.roundToPx() }
+    fun open(route: String) { navController.navigate(route) { launchSingleTop = true } }
 
     fun openTab(route: String) {
         navController.navigate(route) {
-            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+            // A tab always opens its own root; never restore an old editor over the requested tab.
+            popUpTo(navController.graph.findStartDestination().id)
             launchSingleTop = true
-            restoreState = true
         }
     }
 
@@ -261,41 +265,7 @@ private fun LoggedInScaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
             if (currentRoute != AppRoutes.DEVICE_DETAIL) {
-                val colors = MaterialTheme.colorScheme
-                val shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
-                NavigationBar(
-                    modifier = Modifier.clip(shape).border(1.dp, colors.outlineVariant, shape),
-                    containerColor = colors.surface,
-                    tonalElevation = 4.dp,
-                ) {
-                    val tabs = listOf(
-                        NetisTab(AppRoutes.DEVICES, R.string.devices, Icons.Outlined.Devices, Icons.Filled.Devices),
-                        NetisTab(AppRoutes.USAGE, R.string.usage, Icons.AutoMirrored.Outlined.ShowChart, Icons.AutoMirrored.Filled.ShowChart),
-                        NetisTab(AppRoutes.SETTINGS, R.string.settings, Icons.Outlined.Settings, Icons.Filled.Settings),
-                    )
-                    tabs.forEach { tab ->
-                        val selected = currentRoute == tab.route || currentRoute.startsWith("${tab.route}/")
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = { if (!selected || currentRoute != tab.route) openTab(tab.route) },
-                            label = { Text(stringResource(tab.label)) },
-                            icon = {
-                                AnimatedContent(
-                                    targetState = selected,
-                                    transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(110)) },
-                                    label = "Tab icon",
-                                ) { active -> Icon(if (active) tab.filled else tab.outlined, null) }
-                            },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = colors.onPrimaryContainer,
-                                indicatorColor = colors.primaryContainer,
-                                selectedTextColor = colors.primary,
-                                unselectedIconColor = colors.onSurfaceVariant,
-                                unselectedTextColor = colors.onSurfaceVariant,
-                            ),
-                        )
-                    }
-                }
+                PulseTabs(currentRoute, ::openTab)
             }
         },
     ) { paddingValues ->
@@ -309,15 +279,26 @@ private fun LoggedInScaffold(
             }
             NavHost(
                 navController = navController,
-                startDestination = AppRoutes.DEVICES,
+                startDestination = PulseRoutes.HOME,
                 modifier = Modifier.weight(1f),
-                enterTransition = { fadeIn(tween(180)) },
-                exitTransition = { fadeOut(tween(120)) },
+                enterTransition = {
+                    if (targetState.destination.route == PulseRoutes.HOME) EnterTransition.None
+                    else fadeIn(tween(300,easing=cssEase)) + slideInVertically(tween(300,easing=cssEase)) { lift }
+                },
+                exitTransition = { ExitTransition.None },
             ) {
+                composable(PulseRoutes.HOME) { HomeScreen(currentRepository,currentDevices,::open) }
+                listOf(PulseRoutes.NETWORK,PulseRoutes.APPS,PulseRoutes.GUEST,PulseRoutes.BLOCKED,PulseRoutes.LAN,PulseRoutes.WAN).forEach { route ->
+                    composable(route) { PulseSection(route,currentRepository,::open) }
+                }
+                composable(PulseRoutes.QOS) { BandwidthScreen(false,currentDevices,::open) }
+                composable(PulseRoutes.CLIENTS) { BandwidthScreen(true,currentDevices,::open) }
                 composable(AppRoutes.DEVICES) {
+                    Column(Modifier.fillMaxSize()) {
+                    TextButton(onClick={ open(PulseRoutes.CLIENTS) }) { Text(stringResource(R.string.pulse_per_device)) }
                     DevicesTabContent(
-                        devices = devices,
-                        routerState = repository,
+                        devices = currentDevices,
+                        routerState = currentRepository,
                         onOpenDevice = { mac -> navController.navigate(AppRoutes.deviceDetail(mac)) },
                         onRefresh = onRetry,
                         todayUsage = todayUsage,
@@ -327,6 +308,7 @@ private fun LoggedInScaffold(
                         onToggleMacFilter = onToggleMacFilter,
                         macFilterActionRunning = macFilterActionRunning,
                     )
+                    }
                 }
                 composable(
                     route = AppRoutes.DEVICE_DETAIL,
@@ -370,5 +352,3 @@ private fun LoggedInScaffold(
         }
     }
 }
-
-private data class NetisTab(val route: String, val label: Int, val outlined: ImageVector, val filled: ImageVector)
