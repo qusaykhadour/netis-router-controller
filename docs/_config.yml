@@ -1,0 +1,10 @@
+# Publish the showcase, not the historical working notes or test captures.
+exclude:
+  - archive
+  - screenshots
+  - superpowers
+  - design.md
+  - IMPLEMENTATION_PLAN.md
+  - router-api.md
+  - TEST_REPORT.md
+  - WORK_STATUS.md

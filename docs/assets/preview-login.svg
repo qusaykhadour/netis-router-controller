@@ -1,0 +1,167 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 412 830" width="1236" height="2490" role="img" aria-label="Sign in" font-family="Segoe UI, Tahoma, DejaVu Sans, sans-serif">
+<title>Sign in</title>
+<defs>
+<linearGradient id="ice" x2="1" y2="1">
+<stop offset="0%" stop-color="#a6f9ff" stop-opacity="1"/>
+<stop offset="50%" stop-color="#52d5ff" stop-opacity="1"/>
+<stop offset="100%" stop-color="#378aff" stop-opacity="1"/>
+</linearGradient>
+<linearGradient id="shell" x2="1" y2="1">
+<stop offset="0%" stop-color="#244765" stop-opacity="1"/>
+<stop offset="50%" stop-color="#11273d" stop-opacity="1"/>
+<stop offset="100%" stop-color="#070f1b" stop-opacity="1"/>
+</linearGradient>
+<radialGradient id="sky">
+<stop stop-color="#21baff"/>
+<stop offset="1" stop-color="#21baff" stop-opacity="0"/>
+</radialGradient>
+<radialGradient id="blue">
+<stop stop-color="#125fff"/>
+<stop offset="1" stop-color="#125fff" stop-opacity="0"/>
+</radialGradient>
+<radialGradient id="deep">
+<stop stop-color="#061828"/>
+<stop offset="1" stop-color="#061828" stop-opacity="0"/>
+</radialGradient>
+<radialGradient id="shine">
+<stop stop-color="#89faff"/>
+<stop offset="1" stop-color="#89faff" stop-opacity="0"/>
+</radialGradient>
+</defs>
+<defs>
+<linearGradient id="canvas" x2="0" y2="1">
+<stop offset="0%" stop-color="#132d48" stop-opacity="1"/>
+<stop offset="50%" stop-color="#0a1728" stop-opacity="1"/>
+<stop offset="100%" stop-color="#060e19" stop-opacity="1"/>
+</linearGradient>
+<linearGradient id="hero" x2="1" y2="1">
+<stop offset="0%" stop-color="#183651" stop-opacity="1"/>
+<stop offset="100%" stop-color="#111f32" stop-opacity="1"/>
+</linearGradient>
+</defs>
+<rect x="4" y="4" width="404" height="822" rx="48" fill="url(#canvas)" stroke="#2a435d" stroke-width="2"/>
+<text x="39" y="36" font-weight="650" font-size="15" text-anchor="start" fill="#f3f9ff">9:41</text>
+<circle cx="206" cy="27" r="8" fill="#030810" stroke="#2b3f51" stroke-width="1"/>
+<g transform="translate(316.5 20.5) scale(0.7916666666666666)">
+<path d="M2 8.4Q12-.5 22 8.4M5.5 12Q12 6 18.5 12M9 15.5Q12 12.7 15 15.5M11.7 19a.3.3 0 1 0 .6 0 .3.3 0 1 0-.6 0" stroke="#f3f9ff" fill="none" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<rect x="345" y="24" width="25" height="12" rx="3" fill="none" stroke="#f3f9ff" stroke-width="1.4"/>
+<rect x="348" y="27" width="17" height="6" rx="1" fill="#f3f9ff" stroke="none" stroke-width="1"/>
+<rect x="371" y="28" width="2" height="4" rx="1" fill="#f3f9ff" stroke="none" stroke-width="1"/>
+<rect x="143" y="809" width="126" height="4" rx="2" fill="#a1b4ca" stroke="none" stroke-width="1"/>
+<g transform="translate(33 68) scale(0.4)">
+<rect x="2" y="2" width="96" height="96" rx="26" fill="url(#shell)" stroke="#4484ab" stroke-width="1.2"/>
+<ellipse cx="50" cy="77" rx="43" ry="20" fill="url(#sky)" opacity="0.18"/>
+<path d="M19 55 35 28M37 72 64 28M64 72 82 43" stroke="url(#ice)" fill="none" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<text x="79" y="96" font-weight="700" font-size="24" text-anchor="start" fill="#f3f9ff">Netis</text>
+<g transform="translate(242.5 77.5) scale(0.7916666666666666)">
+<path d="M2.4 12a9.6 9.6 0 1 0 19.2 0 9.6 9.6 0 1 0-19.2 0M2.5 12h19M12 2.4C6.6 7 6.6 17 12 21.6C17.4 17 17.4 7 12 2.4Z" stroke="#a1b4ca" fill="none" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<text x="269" y="93" font-weight="500" font-size="16" text-anchor="start" fill="#f3f9ff">English</text>
+<g transform="translate(348 76) scale(0.9166666666666666)">
+<path d="M2.5 12a9.5 9.5 0 1 0 19 0 9.5 9.5 0 1 0-19 0M12 2.5V21.5M15 4V20M18 6V18" stroke="#f3f9ff" fill="none" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<g transform="translate(0 130) scale(1)">
+<defs>
+<linearGradient id="rod" x2="1" y2="0">
+<stop offset="0%" stop-color="#8edcff" stop-opacity="1"/>
+<stop offset="25%" stop-color="#43617f" stop-opacity="1"/>
+<stop offset="50%" stop-color="#263c59" stop-opacity="1"/>
+<stop offset="75%" stop-color="#07131f" stop-opacity="1"/>
+<stop offset="100%" stop-color="#477aa2" stop-opacity="1"/>
+</linearGradient>
+<linearGradient id="face" x2="0" y2="1">
+<stop offset="0%" stop-color="#284360" stop-opacity="1"/>
+<stop offset="33%" stop-color="#182b40" stop-opacity="1"/>
+<stop offset="67%" stop-color="#061322" stop-opacity="1"/>
+<stop offset="100%" stop-color="#163449" stop-opacity="1"/>
+</linearGradient>
+<linearGradient id="lid" x2="0" y2="1">
+<stop offset="0%" stop-color="#80a4c6" stop-opacity="1"/>
+<stop offset="50%" stop-color="#466583" stop-opacity="1"/>
+<stop offset="100%" stop-color="#263f5a" stop-opacity="1"/>
+</linearGradient>
+<linearGradient id="ray" x2="1" y2="0">
+<stop offset="0%" stop-color="#75efff" stop-opacity="0"/>
+<stop offset="50%" stop-color="#75efff" stop-opacity="1"/>
+<stop offset="100%" stop-color="#75efff" stop-opacity="0"/>
+</linearGradient>
+</defs>
+<circle cx="206" cy="144" r="46" fill="none" stroke="#57cfff" stroke-width=".6" opacity="0.48" />
+<circle cx="206" cy="144" r="69" fill="none" stroke="#57cfff" stroke-width=".6" opacity="0.39999999999999997" />
+<circle cx="206" cy="144" r="92" fill="none" stroke="#57cfff" stroke-width=".6" opacity="0.31999999999999995" />
+<circle cx="206" cy="144" r="115" fill="none" stroke="#57cfff" stroke-width=".6" opacity="0.24" />
+<circle cx="206" cy="144" r="138" fill="none" stroke="#57cfff" stroke-width=".6" opacity="0.15999999999999998" stroke-dasharray="1 5"/>
+<circle cx="206" cy="144" r="161" fill="none" stroke="#57cfff" stroke-width=".6" opacity="0.07999999999999996" />
+<ellipse cx="68" cy="144" rx="9" ry="9" fill="url(#sky)" opacity="0.74"/>
+<circle cx="68" cy="144" r="1.7" fill="#9dfaff" stroke="none" stroke-width="1"/>
+<ellipse cx="292" cy="67" rx="9" ry="9" fill="url(#sky)" opacity="0.74"/>
+<circle cx="292" cy="67" r="1.7" fill="#9dfaff" stroke="none" stroke-width="1"/>
+<ellipse cx="339" cy="180" rx="9" ry="9" fill="url(#sky)" opacity="0.74"/>
+<circle cx="339" cy="180" r="1.7" fill="#9dfaff" stroke="none" stroke-width="1"/>
+<ellipse cx="112" cy="80" rx="9" ry="9" fill="url(#sky)" opacity="0.74"/>
+<circle cx="112" cy="80" r="1.7" fill="#9dfaff" stroke="none" stroke-width="1"/>
+<ellipse cx="229" cy="30" rx="9" ry="9" fill="url(#sky)" opacity="0.74"/>
+<circle cx="229" cy="30" r="1.7" fill="#9dfaff" stroke="none" stroke-width="1"/>
+<ellipse cx="206" cy="198" rx="204" ry="96" fill="url(#sky)" opacity="0.35"/>
+<ellipse cx="206" cy="219" rx="145" ry="21" fill="url(#sky)" opacity="0.75"/>
+<ellipse cx="206" cy="219" rx="113" ry="10" fill="url(#deep)" opacity="0.9"/>
+<ellipse cx="206" cy="222" rx="119" ry="12" stroke="#69d9ff" stroke-width=".65" opacity="0.7" fill="none"/>
+<ellipse cx="206" cy="222" rx="149" ry="19" stroke="#69d9ff" stroke-width=".65" opacity="0.49" fill="none"/>
+<ellipse cx="206" cy="222" rx="179" ry="26" stroke="#69d9ff" stroke-width=".65" opacity="0.27999999999999997" fill="none"/>
+<g transform="translate(129 162) rotate(-9)">
+<rect x="-5.8" y="-117" width="11.6" height="119" rx="5.8" fill="url(#rod)" stroke="#8ec9f5" stroke-width="0.7"/>
+<rect x="-6.5" y="-21" width="13" height="26" rx="3" fill="url(#rod)" stroke="none" stroke-width="1"/>
+<path d="M-6-17H6 M-6-12H6" stroke="#102237" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<g transform="translate(206 154) rotate(0)">
+<rect x="-5.8" y="-117" width="11.6" height="119" rx="5.8" fill="url(#rod)" stroke="#8ec9f5" stroke-width="0.7"/>
+<rect x="-6.5" y="-21" width="13" height="26" rx="3" fill="url(#rod)" stroke="none" stroke-width="1"/>
+<path d="M-6-17H6 M-6-12H6" stroke="#102237" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<g transform="translate(283 162) rotate(9)">
+<rect x="-5.8" y="-117" width="11.6" height="119" rx="5.8" fill="url(#rod)" stroke="#8ec9f5" stroke-width="0.7"/>
+<rect x="-6.5" y="-21" width="13" height="26" rx="3" fill="url(#rod)" stroke="none" stroke-width="1"/>
+<path d="M-6-17H6 M-6-12H6" stroke="#102237" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<path d="M84 185Q82 182 91 178L127 155Q131 152 139 152H273Q281 152 285 155L321 178Q330 182 328 186L326 205Q325 213 313 214H99Q87 213 86 205Z" stroke="#69b3df" fill="url(#face)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M85 184Q84 182 91 178L127 155Q131 152 139 152H273Q281 152 285 155L321 178Q330 182 327 185Q325 189 314 189H98Q86 189 85 184Z" stroke="#c4edff" fill="url(#lid)" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M111 181l16-18M301 181l-16-18" stroke="#0d253c" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M115.3 181l16-18M296.7 181l-16-18" stroke="#0d253c" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M119.6 181l16-18M292.4 181l-16-18" stroke="#0d253c" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M123.9 181l16-18M288.1 181l-16-18" stroke="#0d253c" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M128.2 181l16-18M283.8 181l-16-18" stroke="#0d253c" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M132.5 181l16-18M279.5 181l-16-18" stroke="#0d253c" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M136.8 181l16-18M275.2 181l-16-18" stroke="#0d253c" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M141.1 181l16-18M270.9 181l-16-18" stroke="#0d253c" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M145.4 181l16-18M266.6 181l-16-18" stroke="#0d253c" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M149.7 181l16-18M262.3 181l-16-18" stroke="#0d253c" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M154 181l16-18M258 181l-16-18" stroke="#0d253c" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M94 193H318" stroke="url(#ray)" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+<ellipse cx="206" cy="193" rx="95" ry="4" fill="url(#shine)" opacity="0.49"/>
+<rect x="158" y="201" width="5" height="3.2" rx="1.6" fill="#72fbff" stroke="none" stroke-width="1"/>
+<rect x="171" y="201" width="5" height="3.2" rx="1.6" fill="#72fbff" stroke="none" stroke-width="1"/>
+<rect x="184" y="201" width="5" height="3.2" rx="1.6" fill="#72fbff" stroke="none" stroke-width="1"/>
+<rect x="197" y="201" width="5" height="3.2" rx="1.6" fill="#72fbff" stroke="none" stroke-width="1"/>
+<rect x="210" y="201" width="5" height="3.2" rx="1.6" fill="#72fbff" stroke="none" stroke-width="1"/>
+<rect x="223" y="201" width="5" height="3.2" rx="1.6" fill="#31526c" stroke="none" stroke-width="1"/>
+<rect x="236" y="201" width="5" height="3.2" rx="1.6" fill="#31526c" stroke="none" stroke-width="1"/>
+<rect x="249" y="201" width="5" height="3.2" rx="1.6" fill="#72fbff" stroke="none" stroke-width="1"/>
+<path d="M194 169Q206 162 218 169 M199 172Q206 168 213 172 M206 175h.2" stroke="#bde3ff" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<text x="206" y="446" font-weight="700" font-size="33" text-anchor="middle" fill="#f3f9ff">Welcome back</text>
+<text x="206" y="480" font-weight="500" font-size="16" text-anchor="middle" fill="#a1b4ca">Netis WF2409E   ·   192.168.1.1</text>
+<text x="206" y="541" font-weight="500" font-size="16" text-anchor="middle" fill="#f3f9ff">Admin password</text>
+<rect x="49" y="558" width="314" height="58" rx="17" fill="#0d1828" stroke="#2a435d" stroke-width="1"/>
+<g transform="translate(66.5 575.5) scale(0.9583333333333334)">
+<path d="M5 12Q5 10 7 10H17Q19 10 19 12V19Q19 21 17 21H7Q5 21 5 19ZM8 10V7a4 4 0 0 1 8 0V10M12 14V17" stroke="#66d8ff" fill="none" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<text x="106" y="595" font-weight="500" font-size="22" text-anchor="start" fill="#f3f9ff">••••••••</text>
+<g transform="translate(324 576) scale(0.9166666666666666)">
+<path d="M1.7 12Q12-3.3 22.3 12 12 27.3 1.7 12ZM9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0" stroke="#a1b4ca" fill="none" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<rect x="49" y="639" width="314" height="54" rx="16" fill="#66d8ff" stroke="none" stroke-width="1"/>
+<text x="206" y="673" font-weight="700" font-size="18" text-anchor="middle" fill="#031c31">Sign in</text>
+<text x="206" y="741" font-weight="600" font-size="17" text-anchor="middle" fill="#66d8ff">Forgot your password?</text>
+</svg>

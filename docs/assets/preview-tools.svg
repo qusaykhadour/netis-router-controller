@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 412 830" width="1236" height="2490" role="img" aria-label="System tools" font-family="Segoe UI, Tahoma, DejaVu Sans, sans-serif">
+<title>System tools</title>
+<defs>
+<linearGradient id="ice" x2="1" y2="1">
+<stop offset="0%" stop-color="#a6f9ff" stop-opacity="1"/>
+<stop offset="50%" stop-color="#52d5ff" stop-opacity="1"/>
+<stop offset="100%" stop-color="#378aff" stop-opacity="1"/>
+</linearGradient>
+<linearGradient id="shell" x2="1" y2="1">
+<stop offset="0%" stop-color="#244765" stop-opacity="1"/>
+<stop offset="50%" stop-color="#11273d" stop-opacity="1"/>
+<stop offset="100%" stop-color="#070f1b" stop-opacity="1"/>
+</linearGradient>
+<radialGradient id="sky">
+<stop stop-color="#21baff"/>
+<stop offset="1" stop-color="#21baff" stop-opacity="0"/>
+</radialGradient>
+<radialGradient id="blue">
+<stop stop-color="#125fff"/>
+<stop offset="1" stop-color="#125fff" stop-opacity="0"/>
+</radialGradient>
+<radialGradient id="deep">
+<stop stop-color="#061828"/>
+<stop offset="1" stop-color="#061828" stop-opacity="0"/>
+</radialGradient>
+<radialGradient id="shine">
+<stop stop-color="#89faff"/>
+<stop offset="1" stop-color="#89faff" stop-opacity="0"/>
+</radialGradient>
+</defs>
+<defs>
+<linearGradient id="canvas" x2="0" y2="1">
+<stop offset="0%" stop-color="#132d48" stop-opacity="1"/>
+<stop offset="50%" stop-color="#0a1728" stop-opacity="1"/>
+<stop offset="100%" stop-color="#060e19" stop-opacity="1"/>
+</linearGradient>
+<linearGradient id="hero" x2="1" y2="1">
+<stop offset="0%" stop-color="#183651" stop-opacity="1"/>
+<stop offset="100%" stop-color="#111f32" stop-opacity="1"/>
+</linearGradient>
+</defs>
+<rect x="4" y="4" width="404" height="822" rx="48" fill="url(#canvas)" stroke="#2a435d" stroke-width="2"/>
+<text x="39" y="36" font-weight="650" font-size="15" text-anchor="start" fill="#f3f9ff">9:41</text>
+<circle cx="206" cy="27" r="8" fill="#030810" stroke="#2b3f51" stroke-width="1"/>
+<g transform="translate(316.5 20.5) scale(0.7916666666666666)">
+<path d="M2 8.4Q12-.5 22 8.4M5.5 12Q12 6 18.5 12M9 15.5Q12 12.7 15 15.5M11.7 19a.3.3 0 1 0 .6 0 .3.3 0 1 0-.6 0" stroke="#f3f9ff" fill="none" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<rect x="345" y="24" width="25" height="12" rx="3" fill="none" stroke="#f3f9ff" stroke-width="1.4"/>
+<rect x="348" y="27" width="17" height="6" rx="1" fill="#f3f9ff" stroke="none" stroke-width="1"/>
+<rect x="371" y="28" width="2" height="4" rx="1" fill="#f3f9ff" stroke="none" stroke-width="1"/>
+<rect x="143" y="809" width="126" height="4" rx="2" fill="#a1b4ca" stroke="none" stroke-width="1"/>
+<rect x="31" y="75" width="40" height="40" rx="13" fill="#163451" stroke="none" stroke-width="1"/>
+<g transform="translate(39.5 83.5) scale(0.9583333333333334)">
+<path d="M4 6H13M17 6H21M4 18H7M11 18H21M4 12H7M11 12H21M13 6a2 2 0 1 0 4 0 2 2 0 0 0-4 0M7 12a2 2 0 1 0 4 0 2 2 0 0 0-4 0M7 18a2 2 0 1 0 4 0 2 2 0 0 0-4 0" stroke="#66d8ff" fill="none" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<text x="83" y="103" font-weight="700" font-size="25" text-anchor="start" fill="#f3f9ff">System tools</text>
+<g transform="translate(348 83) scale(1)">
+<path d="M21 12H3M11 4 3 12 11 20" stroke="#66d8ff" fill="none" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<rect x="24" y="149" width="364" height="367" rx="22" fill="#111e2f" stroke="#2a435d" stroke-width="1"/>
+<rect x="42" y="170" width="40" height="40" rx="13" fill="#163451" stroke="none" stroke-width="1"/>
+<g transform="translate(50.5 178.5) scale(0.9583333333333334)">
+<path d="M3.4 17.5a10 10 0 1 1 17.2 0ZM11 14a1 1 0 1 0 2 0 1 1 0 0 0-2 0M13 13 17 8M5.5 12H6.5M8 8 8.6 8.6M12 6V7" stroke="#66d8ff" fill="none" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<text x="95" y="197" font-weight="650" font-size="21" text-anchor="start" fill="#f3f9ff">Diagnostics</text>
+<rect x="45" y="232" width="322" height="46" rx="14" fill="#0d1828" stroke="none" stroke-width="1"/>
+<rect x="48" y="235" width="157" height="40" rx="12" fill="#163451" stroke="none" stroke-width="1"/>
+<text x="126" y="261" font-weight="600" font-size="17" text-anchor="middle" fill="#66d8ff">Ping</text>
+<text x="286" y="261" font-weight="500" font-size="16" text-anchor="middle" fill="#a1b4ca">Traceroute</text>
+<text x="49" y="318" font-weight="500" font-size="16" text-anchor="start" fill="#a1b4ca">Destination</text>
+<rect x="49" y="332" width="314" height="50" rx="14" fill="#0d1828" stroke="#2a435d" stroke-width="1"/>
+<text x="69" y="364" font-weight="500" font-size="17" text-anchor="start" fill="#f3f9ff">192.168.1.1</text>
+<rect x="49" y="406" width="314" height="54" rx="16" fill="#66d8ff" stroke="none" stroke-width="1"/>
+<text x="206" y="440" font-weight="700" font-size="18" text-anchor="middle" fill="#031c31">Start test</text>
+<circle cx="61" cy="487" r="4" fill="#51e5b7" stroke="none" stroke-width="1"/>
+<text x="78" y="493" font-weight="500" font-size="16" text-anchor="start" fill="#a1b4ca">Response time</text>
+<text x="357" y="493" font-weight="500" font-size="17" text-anchor="end" fill="#51e5b7">4 ms</text>
+<rect x="24" y="536" width="364" height="71" rx="22" fill="#111e2f" stroke="#2a435d" stroke-width="1"/>
+<rect x="40" y="552" width="40" height="40" rx="13" fill="#163451" stroke="none" stroke-width="1"/>
+<g transform="translate(48.5 560.5) scale(0.9583333333333334)">
+<path d="M20 10a8.4 8.4 0 1 1-2.1-4L20 8M20 3V8H15" stroke="#66d8ff" fill="none" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<text x="93" y="578" font-weight="600" font-size="17" text-anchor="start" fill="#f3f9ff">Restart router</text>
+<text x="337" y="577" font-weight="500" font-size="14" text-anchor="end" fill="#a1b4ca">
+</text>
+<g transform="translate(351.5 563.5) scale(0.7083333333333334)">
+<path d="M9 5 16 12 9 19" stroke="#a1b4ca" fill="none" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<rect x="24" y="621" width="364" height="71" rx="22" fill="#111e2f" stroke="#2a435d" stroke-width="1"/>
+<rect x="40" y="637" width="40" height="40" rx="13" fill="#163451" stroke="none" stroke-width="1"/>
+<g transform="translate(48.5 645.5) scale(0.9583333333333334)">
+<path d="M3 13Q3 11 5 11H19Q21 11 21 13V18Q21 20 19 20H5Q3 20 3 18ZM5 11V5M19 11V5M12 11V3M6 15.5H7M10 15.5H11M16 15.5H18" stroke="#66d8ff" fill="none" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<text x="93" y="663" font-weight="600" font-size="17" text-anchor="start" fill="#f3f9ff">Router information</text>
+<text x="337" y="662" font-weight="500" font-size="14" text-anchor="end" fill="#a1b4ca">
+</text>
+<g transform="translate(351.5 648.5) scale(0.7083333333333334)">
+<path d="M9 5 16 12 9 19" stroke="#a1b4ca" fill="none" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<rect x="19" y="716" width="374" height="80" rx="26" fill="#111e2f" stroke="#2a435d" stroke-width="1"/>
+<g transform="translate(54.5 732.5) scale(0.9583333333333334)">
+<path d="M3 10 12 3 21 10V19Q21 21 19 21H15V14H9V21H5Q3 21 3 19Z" stroke="#a1b4ca" fill="none" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<text x="66" y="782" font-weight="600" font-size="14" text-anchor="middle" fill="#a1b4ca">Home</text>
+<g transform="translate(147.5 732.5) scale(0.9583333333333334)">
+<path d="M9 3H15V8H9ZM3 16H9V21H3ZM15 16H21V21H15ZM12 8V12M6 16V12H18V16" stroke="#a1b4ca" fill="none" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<text x="159" y="782" font-weight="600" font-size="14" text-anchor="middle" fill="#a1b4ca">Network</text>
+<g transform="translate(240.5 732.5) scale(0.9583333333333334)">
+<path d="M3 5Q3 3 5 3H8Q10 3 10 5V8Q10 10 8 10H5Q3 10 3 8ZM14 5Q14 3 16 3H19Q21 3 21 5V8Q21 10 19 10H16Q14 10 14 8ZM3 16Q3 14 5 14H8Q10 14 10 16V19Q10 21 8 21H5Q3 21 3 19ZM17.5 14V21M14 17.5H21" stroke="#a1b4ca" fill="none" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<text x="252" y="782" font-weight="600" font-size="14" text-anchor="middle" fill="#a1b4ca">Applications</text>
+<path d="M331 722h28" stroke="#66d8ff" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+<rect x="319" y="728" width="52" height="33" rx="16" fill="#163451" stroke="none" stroke-width="1"/>
+<g transform="translate(333.5 732.5) scale(0.9583333333333334)">
+<path d="M4 6H13M17 6H21M4 18H7M11 18H21M4 12H7M11 12H21M13 6a2 2 0 1 0 4 0 2 2 0 0 0-4 0M7 12a2 2 0 1 0 4 0 2 2 0 0 0-4 0M7 18a2 2 0 1 0 4 0 2 2 0 0 0-4 0" stroke="#66d8ff" fill="none" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<text x="345" y="782" font-weight="600" font-size="14" text-anchor="middle" fill="#66d8ff">System</text>
+</svg>

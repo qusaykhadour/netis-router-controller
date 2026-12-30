@@ -5,14 +5,14 @@
 
 ## التغييرات المكتملة
 - اكتمل تعريب **114 مفتاح نص**: أُضيف 68 مفتاحاً للغتين، وحُدّثت 46 ترجمة عربية موجودة. صار في **666 مفتاحاً متطابقاً** في كل لغة، بدون نقص أو تكرار.
-- انتقلت نصوص الشاشات والنماذج والمحرّرات ورسائلها إلى [الموارد الأساسية](app/src/main/res/values/interface_text.xml) و[الموارد العربية](app/src/main/res/values-ar/interface_text.xml)، مع الحفاظ على المتغيّرات وصيغ الجمع وأوصاف الوصول وقيم بروتوكول الراوتر.
-- [القوائم والحوارات](app/src/main/java/com/qusay/netiscontroller/ui/components/PulseOverlays.kt) بتورّث إعداد لغة التطبيق وبتقرأ النصوص عبر `stringResource` مباشرةً؛ ما في `Runtime Translation Mask` أو `String Interceptor`.
+- انتقلت نصوص الشاشات والنماذج والمحرّرات ورسائلها إلى [الموارد الأساسية](../../app/src/main/res/values/interface_text.xml) و[الموارد العربية](../../app/src/main/res/values-ar/interface_text.xml)، مع الحفاظ على المتغيّرات وصيغ الجمع وأوصاف الوصول وقيم بروتوكول الراوتر.
+- [القوائم والحوارات](../../app/src/main/java/com/qusay/netiscontroller/ui/components/PulseOverlays.kt) بتورّث إعداد لغة التطبيق وبتقرأ النصوص عبر `stringResource` مباشرةً؛ ما في `Runtime Translation Mask` أو `String Interceptor`.
 - إصلاح الدخول السابق (`706b170`) بقي كما هو: الحقل بيبدأ فاضي بكل فتحة جديدة، و`Credential Manager` بيعبّي كلمة المرور مخفيّة بعد اختيار المستخدم، والدخول بيضل يدوي.
-- [ImeViewport](app/src/main/java/com/qusay/netiscontroller/ui/components/ImeViewport.kt) هو المالك الوحيد لـ`imePadding()`؛ بيُستخدم بجذر التطبيق وبكل نافذة حوار مستقلة. الخلفية برا المساحة المتحركة، والتمرير والرسم بيقرؤوا القيم المتحركة بدون إعادة تركيب كل إطار.
-- [منسّق التركيز](app/src/main/java/com/qusay/netiscontroller/ui/components/ImeRelocation.kt) بينتظر استقرار الـInsets وإطار التخطيط التالي قبل طلب التمرير، وبيلغي الطلب إذا الحقل فقد التركيز.
-- [إعدادات الإصدار](app/build.gradle.kts) مضبوطة على `2.0.1` و`versionCode = 3`، وتقرأ بيانات التوقيع من متغيرات البيئة فقط.
-- [سير عمل الإصدار](.github/workflows/build-apk.yml) بيجهّز Android SDK عبر `android-actions/setup-android@v3` قبل البناء. بيحذف مفتاح التوقيع حتى عند الفشل، وبيتحقّق من التوقيع والنسخة قبل نشر ملف الـAPK عند دفع الوسم.
-- [سجل التغييرات](CHANGELOG.md) بيلخّص تغييرات الإصدارين.
+- [ImeViewport](../../app/src/main/java/com/qusay/netiscontroller/ui/components/ImeViewport.kt) هو المالك الوحيد لـ`imePadding()`؛ بيُستخدم بجذر التطبيق وبكل نافذة حوار مستقلة. الخلفية برا المساحة المتحركة، والتمرير والرسم بيقرؤوا القيم المتحركة بدون إعادة تركيب كل إطار.
+- [منسّق التركيز](../../app/src/main/java/com/qusay/netiscontroller/ui/components/ImeRelocation.kt) بينتظر استقرار الـInsets وإطار التخطيط التالي قبل طلب التمرير، وبيلغي الطلب إذا الحقل فقد التركيز.
+- [إعدادات الإصدار](../../app/build.gradle.kts) مضبوطة على `2.0.1` و`versionCode = 3`، وتقرأ بيانات التوقيع من متغيرات البيئة فقط.
+- [سير عمل الإصدار](../../.github/workflows/build-apk.yml) بيجهّز Android SDK عبر `android-actions/setup-android@v3` قبل البناء. بيحذف مفتاح التوقيع حتى عند الفشل، وبيتحقّق من التوقيع والنسخة قبل نشر ملف الـAPK عند دفع الوسم.
+- [سجل التغييرات](../../CHANGELOG.md) بيلخّص تغييرات الإصدارين.
 
 ## التحقّق والنتائج
 - في جلسة التعريب السابقة، نجح `AAPT2` بتجميع الموارد وربطها. فحص XML أكّد تطابق المفاتيح وأنواعها، والمتغيّرات وأحجام القوائم وصيغ الجمع.
@@ -20,7 +20,7 @@
 - اختبارات القوائم والحوارات تَجمّعت لكن ما انشغّلت على جهاز؛ غياب ومضة لغة وظهور الواجهة بصرياً بالعربي والإنكليزي لسه مو مختبرين على جهاز. ما شغّلنا `Gradle` ولا `ADB` محلياً.
 - تأكّد وجود أسماء أسرار التوقيع الأربعة ضمن GitHub Actions من دون قراءة قيمها؛ صلاحية المفتاح وكلمات المرور بتثبت بالبناء السحابي فقط.
 - [تشغيل v2.0.0](https://github.com/qusaykhadour/netis-router-controller/actions/runs/52699035255) فشل قبل البناء لأن `sdkmanager` مو موجود على المسار. الوسم السابق ما تغيّر.
-- [اختبارات تنسيق IME](app/src/test/java/com/qusay/netiscontroller/ui/components/ImeRelocationTest.kt) بتتحقق من تأجيل التمرير، إغلاق الكيبورد، وفقدان التركيز. بتشتغل سحابياً قبل التوقيع؛ مؤشرات 60/120 FPS لسه بدها قياس على أجهزة فعلية.
+- [اختبارات تنسيق IME](../../app/src/test/java/com/qusay/netiscontroller/ui/components/ImeRelocationTest.kt) بتتحقق من تأجيل التمرير، إغلاق الكيبورد، وفقدان التركيز. بتشتغل سحابياً قبل التوقيع؛ مؤشرات 60/120 FPS لسه بدها قياس على أجهزة فعلية.
 
 ## متابعة الإطلاق السحابي
 1. تحقّق من نجاح تشغيل `main` أولاً، وبعد دفع الوسم تابِع تشغيل `v2.0.1` في [GitHub Actions](https://github.com/qusaykhadour/netis-router-controller/actions/workflows/build-apk.yml).

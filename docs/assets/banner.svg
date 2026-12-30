@@ -1,0 +1,199 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640" role="img" aria-label="Netis Router Controller — Netis WF2409E · Android 8.0+ · العربية / English" font-family="Segoe UI, Tahoma, DejaVu Sans, sans-serif">
+<title>Netis Router Controller — Netis WF2409E · Android 8.0+ · العربية / English</title>
+<defs>
+<linearGradient id="ice" x2="1" y2="1">
+<stop offset="0%" stop-color="#a6f9ff" stop-opacity="1"/>
+<stop offset="50%" stop-color="#52d5ff" stop-opacity="1"/>
+<stop offset="100%" stop-color="#378aff" stop-opacity="1"/>
+</linearGradient>
+<linearGradient id="shell" x2="1" y2="1">
+<stop offset="0%" stop-color="#244765" stop-opacity="1"/>
+<stop offset="50%" stop-color="#11273d" stop-opacity="1"/>
+<stop offset="100%" stop-color="#070f1b" stop-opacity="1"/>
+</linearGradient>
+<radialGradient id="sky">
+<stop stop-color="#21baff"/>
+<stop offset="1" stop-color="#21baff" stop-opacity="0"/>
+</radialGradient>
+<radialGradient id="blue">
+<stop stop-color="#125fff"/>
+<stop offset="1" stop-color="#125fff" stop-opacity="0"/>
+</radialGradient>
+<radialGradient id="deep">
+<stop stop-color="#061828"/>
+<stop offset="1" stop-color="#061828" stop-opacity="0"/>
+</radialGradient>
+<radialGradient id="shine">
+<stop stop-color="#89faff"/>
+<stop offset="1" stop-color="#89faff" stop-opacity="0"/>
+</radialGradient>
+</defs>
+<defs>
+<linearGradient id="floor" x2="1" y2="1">
+<stop offset="0%" stop-color="#050d1b" stop-opacity="1"/>
+<stop offset="50%" stop-color="#0a1c33" stop-opacity="1"/>
+<stop offset="100%" stop-color="#061222" stop-opacity="1"/>
+</linearGradient>
+<linearGradient id="title" x2="1" y2="0">
+<stop offset="0%" stop-color="#9decff" stop-opacity="1"/>
+<stop offset="100%" stop-color="#48bfff" stop-opacity="1"/>
+</linearGradient>
+<pattern id="grid" width="34" height="34" patternUnits="userSpaceOnUse">
+<circle cx="1" cy="1" r="1" fill="#7ce5ff" stroke="none" stroke-width="1"/>
+</pattern>
+</defs>
+<rect x="0" y="0" width="1280" height="640" rx="0" fill="url(#floor)" stroke="none" stroke-width="1"/>
+<ellipse cx="1001" cy="256" rx="553" ry="535" fill="url(#blue)" opacity="0.29"/>
+<ellipse cx="968" cy="285" rx="320" ry="320" fill="url(#sky)" opacity="0.18"/>
+<ellipse cx="232" cy="630" rx="590" ry="317" fill="url(#sky)" opacity="0.09"/>
+<g opacity=".095">
+<rect x="0" y="0" width="1280" height="640" rx="0" fill="url(#grid)" stroke="none" stroke-width="1"/>
+</g>
+<path d="M-10 556C390 451 531 757 795 416S1160 299 1300 241" stroke="#25baff" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity="0.19"/>
+<path d="M-10 561C390 460 531 748 795 424S1160 308 1300 253" stroke="#25baff" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity="0.181"/>
+<path d="M-10 566C390 469 531 739 795 432S1160 317 1300 265" stroke="#25baff" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity="0.17200000000000001"/>
+<path d="M-10 571C390 478 531 730 795 440S1160 326 1300 277" stroke="#25baff" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity="0.163"/>
+<path d="M-10 576C390 487 531 721 795 448S1160 335 1300 289" stroke="#25baff" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity="0.154"/>
+<path d="M-10 581C390 496 531 712 795 456S1160 344 1300 301" stroke="#25baff" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity="0.14500000000000002"/>
+<path d="M-10 586C390 505 531 703 795 464S1160 353 1300 313" stroke="#25baff" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity="0.136"/>
+<path d="M-10 591C390 514 531 694 795 472S1160 362 1300 325" stroke="#25baff" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity="0.127"/>
+<path d="M-10 596C390 523 531 685 795 480S1160 371 1300 337" stroke="#25baff" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity="0.11800000000000001"/>
+<path d="M-10 601C390 532 531 676 795 488S1160 380 1300 349" stroke="#25baff" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity="0.10900000000000001"/>
+<path d="M-10 606C390 541 531 667 795 496S1160 389 1300 361" stroke="#25baff" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity="0.1"/>
+<path d="M-10 611C390 550 531 658 795 504S1160 398 1300 373" stroke="#25baff" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity="0.09100000000000001"/>
+<path d="M-10 616C390 559 531 649 795 512S1160 407 1300 385" stroke="#25baff" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity="0.08200000000000002"/>
+<path d="M-10 621C390 568 531 640 795 520S1160 416 1300 397" stroke="#25baff" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity="0.07300000000000001"/>
+<path d="M-10 626C390 577 531 631 795 528S1160 425 1300 409" stroke="#25baff" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity="0.064"/>
+<path d="M-10 631C390 586 531 622 795 536S1160 434 1300 421" stroke="#25baff" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity="0.05500000000000002"/>
+<path d="M-10 636C390 595 531 613 795 544S1160 443 1300 433" stroke="#25baff" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity="0.04600000000000001"/>
+<g transform="translate(599 5) scale(1.76)">
+<defs>
+<linearGradient id="rod" x2="1" y2="0">
+<stop offset="0%" stop-color="#8edcff" stop-opacity="1"/>
+<stop offset="25%" stop-color="#43617f" stop-opacity="1"/>
+<stop offset="50%" stop-color="#263c59" stop-opacity="1"/>
+<stop offset="75%" stop-color="#07131f" stop-opacity="1"/>
+<stop offset="100%" stop-color="#477aa2" stop-opacity="1"/>
+</linearGradient>
+<linearGradient id="face" x2="0" y2="1">
+<stop offset="0%" stop-color="#284360" stop-opacity="1"/>
+<stop offset="33%" stop-color="#182b40" stop-opacity="1"/>
+<stop offset="67%" stop-color="#061322" stop-opacity="1"/>
+<stop offset="100%" stop-color="#163449" stop-opacity="1"/>
+</linearGradient>
+<linearGradient id="lid" x2="0" y2="1">
+<stop offset="0%" stop-color="#80a4c6" stop-opacity="1"/>
+<stop offset="50%" stop-color="#466583" stop-opacity="1"/>
+<stop offset="100%" stop-color="#263f5a" stop-opacity="1"/>
+</linearGradient>
+<linearGradient id="ray" x2="1" y2="0">
+<stop offset="0%" stop-color="#75efff" stop-opacity="0"/>
+<stop offset="50%" stop-color="#75efff" stop-opacity="1"/>
+<stop offset="100%" stop-color="#75efff" stop-opacity="0"/>
+</linearGradient>
+</defs>
+<circle cx="206" cy="144" r="46" fill="none" stroke="#57cfff" stroke-width=".6" opacity="0.48" />
+<circle cx="206" cy="144" r="69" fill="none" stroke="#57cfff" stroke-width=".6" opacity="0.39999999999999997" />
+<circle cx="206" cy="144" r="92" fill="none" stroke="#57cfff" stroke-width=".6" opacity="0.31999999999999995" />
+<circle cx="206" cy="144" r="115" fill="none" stroke="#57cfff" stroke-width=".6" opacity="0.24" />
+<circle cx="206" cy="144" r="138" fill="none" stroke="#57cfff" stroke-width=".6" opacity="0.15999999999999998" stroke-dasharray="1 5"/>
+<circle cx="206" cy="144" r="161" fill="none" stroke="#57cfff" stroke-width=".6" opacity="0.07999999999999996" />
+<ellipse cx="68" cy="144" rx="9" ry="9" fill="url(#sky)" opacity="0.74"/>
+<circle cx="68" cy="144" r="1.7" fill="#9dfaff" stroke="none" stroke-width="1"/>
+<ellipse cx="292" cy="67" rx="9" ry="9" fill="url(#sky)" opacity="0.74"/>
+<circle cx="292" cy="67" r="1.7" fill="#9dfaff" stroke="none" stroke-width="1"/>
+<ellipse cx="339" cy="180" rx="9" ry="9" fill="url(#sky)" opacity="0.74"/>
+<circle cx="339" cy="180" r="1.7" fill="#9dfaff" stroke="none" stroke-width="1"/>
+<ellipse cx="112" cy="80" rx="9" ry="9" fill="url(#sky)" opacity="0.74"/>
+<circle cx="112" cy="80" r="1.7" fill="#9dfaff" stroke="none" stroke-width="1"/>
+<ellipse cx="229" cy="30" rx="9" ry="9" fill="url(#sky)" opacity="0.74"/>
+<circle cx="229" cy="30" r="1.7" fill="#9dfaff" stroke="none" stroke-width="1"/>
+<ellipse cx="206" cy="198" rx="204" ry="96" fill="url(#sky)" opacity="0.35"/>
+<ellipse cx="206" cy="219" rx="145" ry="21" fill="url(#sky)" opacity="0.75"/>
+<ellipse cx="206" cy="219" rx="113" ry="10" fill="url(#deep)" opacity="0.9"/>
+<ellipse cx="206" cy="222" rx="119" ry="12" stroke="#69d9ff" stroke-width=".65" opacity="0.7" fill="none"/>
+<ellipse cx="206" cy="222" rx="149" ry="19" stroke="#69d9ff" stroke-width=".65" opacity="0.49" fill="none"/>
+<ellipse cx="206" cy="222" rx="179" ry="26" stroke="#69d9ff" stroke-width=".65" opacity="0.27999999999999997" fill="none"/>
+<g transform="translate(129 162) rotate(-9)">
+<rect x="-5.8" y="-117" width="11.6" height="119" rx="5.8" fill="url(#rod)" stroke="#8ec9f5" stroke-width="0.7"/>
+<rect x="-6.5" y="-21" width="13" height="26" rx="3" fill="url(#rod)" stroke="none" stroke-width="1"/>
+<path d="M-6-17H6 M-6-12H6" stroke="#102237" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<g transform="translate(206 154) rotate(0)">
+<rect x="-5.8" y="-117" width="11.6" height="119" rx="5.8" fill="url(#rod)" stroke="#8ec9f5" stroke-width="0.7"/>
+<rect x="-6.5" y="-21" width="13" height="26" rx="3" fill="url(#rod)" stroke="none" stroke-width="1"/>
+<path d="M-6-17H6 M-6-12H6" stroke="#102237" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<g transform="translate(283 162) rotate(9)">
+<rect x="-5.8" y="-117" width="11.6" height="119" rx="5.8" fill="url(#rod)" stroke="#8ec9f5" stroke-width="0.7"/>
+<rect x="-6.5" y="-21" width="13" height="26" rx="3" fill="url(#rod)" stroke="none" stroke-width="1"/>
+<path d="M-6-17H6 M-6-12H6" stroke="#102237" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<path d="M84 185Q82 182 91 178L127 155Q131 152 139 152H273Q281 152 285 155L321 178Q330 182 328 186L326 205Q325 213 313 214H99Q87 213 86 205Z" stroke="#69b3df" fill="url(#face)" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M85 184Q84 182 91 178L127 155Q131 152 139 152H273Q281 152 285 155L321 178Q330 182 327 185Q325 189 314 189H98Q86 189 85 184Z" stroke="#c4edff" fill="url(#lid)" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M111 181l16-18M301 181l-16-18" stroke="#0d253c" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M115.3 181l16-18M296.7 181l-16-18" stroke="#0d253c" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M119.6 181l16-18M292.4 181l-16-18" stroke="#0d253c" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M123.9 181l16-18M288.1 181l-16-18" stroke="#0d253c" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M128.2 181l16-18M283.8 181l-16-18" stroke="#0d253c" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M132.5 181l16-18M279.5 181l-16-18" stroke="#0d253c" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M136.8 181l16-18M275.2 181l-16-18" stroke="#0d253c" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M141.1 181l16-18M270.9 181l-16-18" stroke="#0d253c" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M145.4 181l16-18M266.6 181l-16-18" stroke="#0d253c" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M149.7 181l16-18M262.3 181l-16-18" stroke="#0d253c" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M154 181l16-18M258 181l-16-18" stroke="#0d253c" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M94 193H318" stroke="url(#ray)" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+<ellipse cx="206" cy="193" rx="95" ry="4" fill="url(#shine)" opacity="0.49"/>
+<rect x="158" y="201" width="5" height="3.2" rx="1.6" fill="#72fbff" stroke="none" stroke-width="1"/>
+<rect x="171" y="201" width="5" height="3.2" rx="1.6" fill="#72fbff" stroke="none" stroke-width="1"/>
+<rect x="184" y="201" width="5" height="3.2" rx="1.6" fill="#72fbff" stroke="none" stroke-width="1"/>
+<rect x="197" y="201" width="5" height="3.2" rx="1.6" fill="#72fbff" stroke="none" stroke-width="1"/>
+<rect x="210" y="201" width="5" height="3.2" rx="1.6" fill="#72fbff" stroke="none" stroke-width="1"/>
+<rect x="223" y="201" width="5" height="3.2" rx="1.6" fill="#31526c" stroke="none" stroke-width="1"/>
+<rect x="236" y="201" width="5" height="3.2" rx="1.6" fill="#31526c" stroke="none" stroke-width="1"/>
+<rect x="249" y="201" width="5" height="3.2" rx="1.6" fill="#72fbff" stroke="none" stroke-width="1"/>
+<path d="M194 169Q206 162 218 169 M199 172Q206 168 213 172 M206 175h.2" stroke="#bde3ff" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<g transform="translate(82 86) scale(0.74)">
+<rect x="2" y="2" width="96" height="96" rx="26" fill="url(#shell)" stroke="#4484ab" stroke-width="1.2"/>
+<ellipse cx="50" cy="77" rx="43" ry="20" fill="url(#sky)" opacity="0.18"/>
+<path d="M19 55 35 28M37 72 64 28M64 72 82 43" stroke="url(#ice)" fill="none" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<text x="177" y="131" font-weight="700" font-size="19" text-anchor="start" fill="#91ddff" letter-spacing="3.8">PULSE GLASS</text>
+<text x="78" y="267" font-weight="700" font-size="83" text-anchor="start" fill="#f4faff" letter-spacing="-3">Netis Router</text>
+<text x="78" y="362" font-weight="700" font-size="90" text-anchor="start" fill="url(#title)" letter-spacing="-3">Controller</text>
+<text x="85" y="433" font-weight="600" font-size="27" text-anchor="start" fill="#f3f9ff">Netis WF2409E</text>
+<text x="306" y="432" font-weight="450" font-size="25" text-anchor="start" fill="#afc7e0">/  Android 8.0+</text>
+<rect x="83" y="478" width="269" height="54" rx="27" fill="#112741" stroke="#315373" stroke-width="1"/>
+<g transform="translate(101.5 492.5) scale(1.0416666666666667)">
+<path d="M2.4 12a9.6 9.6 0 1 0 19.2 0 9.6 9.6 0 1 0-19.2 0M2.5 12h19M12 2.4C6.6 7 6.6 17 12 21.6C17.4 17 17.4 7 12 2.4Z" stroke="#66d8ff" fill="none" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<text x="144" y="512" font-weight="600" font-size="20" text-anchor="start" fill="#e7f7ff">English</text>
+<path d="M228 493V517" stroke="#385879" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+<text x="288" y="512" font-weight="600" font-size="21" text-anchor="middle" fill="#e7f7ff" direction="rtl" unicode-bidi="embed">العربية</text>
+<g transform="translate(765 436) scale(1)">
+<rect x="0" y="0" width="393" height="126" rx="25" fill="#10243d" stroke="#365e83" stroke-width="1"/>
+<circle cx="28" cy="29" r="5" fill="#51e5b7" stroke="none" stroke-width="1"/>
+<text x="43" y="35" font-weight="600" font-size="18" text-anchor="start" fill="#84efd1">Connected</text>
+<text x="23" y="91" font-weight="600" font-size="42" text-anchor="start" fill="#f3f9ff">4.82</text>
+<text x="117" y="90" font-weight="600" font-size="16" text-anchor="start" fill="#66d8ff">MB/s</text>
+<g transform="translate(186 35) scale(0.54)">
+<defs>
+<linearGradient id="plot" x2="1" y2="0">
+<stop offset="0%" stop-color="#4790ff" stop-opacity="1"/>
+<stop offset="50%" stop-color="#45cfff" stop-opacity="1"/>
+<stop offset="100%" stop-color="#7bf6ff" stop-opacity="1"/>
+</linearGradient>
+<linearGradient id="area" x2="0" y2="1">
+<stop offset="0%" stop-color="#39bbff" stop-opacity=".48"/>
+<stop offset="100%" stop-color="#158fff" stop-opacity="0"/>
+</linearGradient>
+</defs>
+<path d="M0 10H328 M0 36H328 M0 62H328 M0 88H328 M0 10V88 M54 10V88 M108 10V88 M162 10V88 M216 10V88 M270 10V88 M324 10V88 " stroke="#365677" fill="none" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 4"/>
+<path d="M0 79 C12 79 11 51 22 51 S37 68 44 68 S57 27 68 27 S80 50 92 50 S106 39 116 39 S128 71 141 71 S154 57 165 57 S177 14 189 14 S201 41 212 41 S225 31 236 31 S249 66 261 66 S274 47 284 47 S296 56 306 56 S319 26 328 26L328 89H0Z" stroke="none" fill="url(#area)" stroke-width="0" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M0 79 C12 79 11 51 22 51 S37 68 44 68 S57 27 68 27 S80 50 92 50 S106 39 116 39 S128 71 141 71 S154 57 165 57 S177 14 189 14 S201 41 212 41 S225 31 236 31 S249 66 261 66 S274 47 284 47 S296 56 306 56 S319 26 328 26" stroke="url(#plot)" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+<circle cx="328" cy="26" r="11" fill="#21567b" stroke="none" stroke-width="1"/>
+<circle cx="328" cy="26" r="4" fill="#efffff" stroke="#3adfff" stroke-width="2"/>
+</g>
+</g>
+</svg>

@@ -1,0 +1,155 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 412 830" width="1236" height="2490" role="img" aria-label="شبكتي" font-family="Segoe UI, Tahoma, DejaVu Sans, sans-serif">
+<title>شبكتي</title>
+<defs>
+<linearGradient id="ice" x2="1" y2="1">
+<stop offset="0%" stop-color="#a6f9ff" stop-opacity="1"/>
+<stop offset="50%" stop-color="#52d5ff" stop-opacity="1"/>
+<stop offset="100%" stop-color="#378aff" stop-opacity="1"/>
+</linearGradient>
+<linearGradient id="shell" x2="1" y2="1">
+<stop offset="0%" stop-color="#244765" stop-opacity="1"/>
+<stop offset="50%" stop-color="#11273d" stop-opacity="1"/>
+<stop offset="100%" stop-color="#070f1b" stop-opacity="1"/>
+</linearGradient>
+<radialGradient id="sky">
+<stop stop-color="#21baff"/>
+<stop offset="1" stop-color="#21baff" stop-opacity="0"/>
+</radialGradient>
+<radialGradient id="blue">
+<stop stop-color="#125fff"/>
+<stop offset="1" stop-color="#125fff" stop-opacity="0"/>
+</radialGradient>
+<radialGradient id="deep">
+<stop stop-color="#061828"/>
+<stop offset="1" stop-color="#061828" stop-opacity="0"/>
+</radialGradient>
+<radialGradient id="shine">
+<stop stop-color="#89faff"/>
+<stop offset="1" stop-color="#89faff" stop-opacity="0"/>
+</radialGradient>
+</defs>
+<defs>
+<linearGradient id="canvas" x2="0" y2="1">
+<stop offset="0%" stop-color="#132d48" stop-opacity="1"/>
+<stop offset="50%" stop-color="#0a1728" stop-opacity="1"/>
+<stop offset="100%" stop-color="#060e19" stop-opacity="1"/>
+</linearGradient>
+<linearGradient id="hero" x2="1" y2="1">
+<stop offset="0%" stop-color="#183651" stop-opacity="1"/>
+<stop offset="100%" stop-color="#111f32" stop-opacity="1"/>
+</linearGradient>
+</defs>
+<rect x="4" y="4" width="404" height="822" rx="48" fill="url(#canvas)" stroke="#2a435d" stroke-width="2"/>
+<text x="39" y="36" font-weight="650" font-size="15" text-anchor="start" fill="#f3f9ff">9:41</text>
+<circle cx="206" cy="27" r="8" fill="#030810" stroke="#2b3f51" stroke-width="1"/>
+<g transform="translate(316.5 20.5) scale(0.7916666666666666)">
+<path d="M2 8.4Q12-.5 22 8.4M5.5 12Q12 6 18.5 12M9 15.5Q12 12.7 15 15.5M11.7 19a.3.3 0 1 0 .6 0 .3.3 0 1 0-.6 0" stroke="#f3f9ff" fill="none" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<rect x="345" y="24" width="25" height="12" rx="3" fill="none" stroke="#f3f9ff" stroke-width="1.4"/>
+<rect x="348" y="27" width="17" height="6" rx="1" fill="#f3f9ff" stroke="none" stroke-width="1"/>
+<rect x="371" y="28" width="2" height="4" rx="1" fill="#f3f9ff" stroke="none" stroke-width="1"/>
+<rect x="143" y="809" width="126" height="4" rx="2" fill="#a1b4ca" stroke="none" stroke-width="1"/>
+<rect x="337" y="76" width="40" height="40" rx="13" fill="#163451" stroke="none" stroke-width="1"/>
+<g transform="translate(345.5 84.5) scale(0.9583333333333334)">
+<path d="M3 13Q3 11 5 11H19Q21 11 21 13V18Q21 20 19 20H5Q3 20 3 18ZM5 11V5M19 11V5M12 11V3M6 15.5H7M10 15.5H11M16 15.5H18" stroke="#66d8ff" fill="none" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<text x="320" y="94" font-weight="700" font-size="28" text-anchor="start" fill="#f3f9ff" direction="rtl" unicode-bidi="embed">شبكتي</text>
+<text x="320" y="119" font-weight="500" font-size="15" text-anchor="end" fill="#a1b4ca">Netis WF2409E</text>
+<circle cx="57" cy="96" r="23" fill="#111e2f" stroke="#2a435d" stroke-width="1"/>
+<g transform="translate(45.5 84.5) scale(0.9583333333333334)">
+<path d="M10 2.5H14L14.8 5.2L17 6.5L19.6 5.9L21.7 9.4L19.8 11.3V13L21.6 14.8L19.5 18.3L17 17.6L14.8 19L14 21.5H10L9.2 19L7 17.6L4.5 18.3L2.4 14.8L4.2 13V11L2.4 9.2L4.5 5.7L7 6.5L9.2 5.2ZM8.5 12a3.5 3.5 0 1 0 7 0 3.5 3.5 0 1 0-7 0" stroke="#f3f9ff" fill="none" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<rect x="24" y="144" width="364" height="271" rx="24" fill="url(#hero)" stroke="#2a435d" stroke-width="1"/>
+<text x="367" y="182" font-weight="600" font-size="17" text-anchor="start" fill="#f3f9ff" direction="rtl" unicode-bidi="embed">سرعة الشبكة الآن</text>
+<rect x="39" y="159" width="114" height="32" rx="16" fill="#163c41" stroke="none" stroke-width="1"/>
+<circle cx="138" cy="175" r="4" fill="#51e5b7" stroke="none" stroke-width="1"/>
+<text x="87" y="181" font-weight="600" font-size="15" text-anchor="middle" fill="#51e5b7" direction="rtl" unicode-bidi="embed">متصل</text>
+<text x="309" y="247" font-weight="600" font-size="52" text-anchor="end" fill="#f3f9ff">4.82</text>
+<text x="317" y="246" font-weight="600" font-size="17" text-anchor="start" fill="#66d8ff">MB/s</text>
+<text x="367" y="277" font-weight="500" font-size="15" text-anchor="start" fill="#a1b4ca" direction="rtl" unicode-bidi="embed">تقدير إجمالي للرفع والتنزيل</text>
+<g transform="translate(42 286) scale(1)">
+<defs>
+<linearGradient id="plot" x2="1" y2="0">
+<stop offset="0%" stop-color="#4790ff" stop-opacity="1"/>
+<stop offset="50%" stop-color="#45cfff" stop-opacity="1"/>
+<stop offset="100%" stop-color="#7bf6ff" stop-opacity="1"/>
+</linearGradient>
+<linearGradient id="area" x2="0" y2="1">
+<stop offset="0%" stop-color="#39bbff" stop-opacity=".48"/>
+<stop offset="100%" stop-color="#158fff" stop-opacity="0"/>
+</linearGradient>
+</defs>
+<path d="M0 10H328 M0 36H328 M0 62H328 M0 88H328 M0 10V88 M54 10V88 M108 10V88 M162 10V88 M216 10V88 M270 10V88 M324 10V88 " stroke="#365677" fill="none" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 4"/>
+<path d="M0 79 C12 79 11 51 22 51 S37 68 44 68 S57 27 68 27 S80 50 92 50 S106 39 116 39 S128 71 141 71 S154 57 165 57 S177 14 189 14 S201 41 212 41 S225 31 236 31 S249 66 261 66 S274 47 284 47 S296 56 306 56 S319 26 328 26L328 89H0Z" stroke="none" fill="url(#area)" stroke-width="0" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M0 79 C12 79 11 51 22 51 S37 68 44 68 S57 27 68 27 S80 50 92 50 S106 39 116 39 S128 71 141 71 S154 57 165 57 S177 14 189 14 S201 41 212 41 S225 31 236 31 S249 66 261 66 S274 47 284 47 S296 56 306 56 S319 26 328 26" stroke="url(#plot)" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+<circle cx="328" cy="26" r="11" fill="#21567b" stroke="none" stroke-width="1"/>
+<circle cx="328" cy="26" r="4" fill="#efffff" stroke="#3adfff" stroke-width="2"/>
+</g>
+<text x="74" y="399" font-weight="500" font-size="13" text-anchor="middle" fill="#a1b4ca" direction="rtl" unicode-bidi="embed">قبل دقيقة</text>
+<text x="206" y="399" font-weight="500" font-size="13" text-anchor="middle" fill="#a1b4ca" direction="rtl" unicode-bidi="embed">٣٠ ث</text>
+<text x="347" y="399" font-weight="500" font-size="13" text-anchor="middle" fill="#a1b4ca" direction="rtl" unicode-bidi="embed">الآن</text>
+<g transform="translate(358 433) scale(0.75)">
+<path d="M2.5 12a9.5 9.5 0 1 0 19 0 9.5 9.5 0 1 0-19 0M12 6.5V12L15.5 14" stroke="#a1b4ca" fill="none" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<text x="349" y="448" font-weight="500" font-size="16" text-anchor="start" fill="#a1b4ca" direction="rtl" unicode-bidi="embed">مدة التشغيل</text>
+<text x="39" y="448" font-weight="500" font-size="15" text-anchor="start" fill="#f3f9ff">4d 16h 14m</text>
+<rect x="24" y="467" width="364" height="236" rx="22" fill="#111e2f" stroke="#2a435d" stroke-width="1"/>
+<rect x="332" y="477" width="40" height="40" rx="13" fill="#163451" stroke="none" stroke-width="1"/>
+<g transform="translate(340.5 485.5) scale(0.9583333333333334)">
+<path d="M10 17H4Q2 17 2 15V6Q2 4 4 4H17Q19 4 19 6V7M6 20H11M8 17v3M14 10H21V21H14ZM17 18.5H18" stroke="#66d8ff" fill="none" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<text x="319" y="503" font-weight="600" font-size="17" text-anchor="start" fill="#f3f9ff" direction="rtl" unicode-bidi="embed">الأجهزة المتصلة</text>
+<text x="75" y="502" font-weight="500" font-size="14" text-anchor="start" fill="#a1b4ca">٤ أجهزة</text>
+<g transform="translate(43.5 488.5) scale(0.7083333333333334)">
+<path d="M15 5 8 12 15 19" stroke="#a1b4ca" fill="none" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<path d="M47 526H365" stroke="#2a435d" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+<rect x="332" y="535" width="40" height="40" rx="13" fill="#163451" stroke="none" stroke-width="1"/>
+<g transform="translate(340.5 543.5) scale(0.9583333333333334)">
+<path d="M2 8.4Q12-.5 22 8.4M5.5 12Q12 6 18.5 12M9 15.5Q12 12.7 15 15.5M11.7 19a.3.3 0 1 0 .6 0 .3.3 0 1 0-.6 0" stroke="#66d8ff" fill="none" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<text x="319" y="561" font-weight="600" font-size="17" text-anchor="start" fill="#f3f9ff" direction="rtl" unicode-bidi="embed">إعدادات الواي فاي</text>
+<text x="75" y="560" font-weight="500" font-size="14" text-anchor="start" fill="#a1b4ca">2.4 GHz</text>
+<g transform="translate(43.5 546.5) scale(0.7083333333333334)">
+<path d="M15 5 8 12 15 19" stroke="#a1b4ca" fill="none" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<path d="M47 584H365" stroke="#2a435d" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+<rect x="332" y="594" width="40" height="40" rx="13" fill="#163451" stroke="none" stroke-width="1"/>
+<g transform="translate(340.5 602.5) scale(0.9583333333333334)">
+<path d="M3 5H21V17H16V20H8V17H3ZM7 5V10M10.3 5V10M13.7 5V10M17 5V10" stroke="#66d8ff" fill="none" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<text x="319" y="620" font-weight="600" font-size="17" text-anchor="start" fill="#f3f9ff" direction="rtl" unicode-bidi="embed">الشبكة المحلية</text>
+<text x="75" y="619" font-weight="500" font-size="14" text-anchor="start" fill="#a1b4ca">192.168.1.1</text>
+<g transform="translate(43.5 605.5) scale(0.7083333333333334)">
+<path d="M15 5 8 12 15 19" stroke="#a1b4ca" fill="none" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<path d="M47 643H365" stroke="#2a435d" fill="none" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
+<rect x="332" y="653" width="40" height="40" rx="13" fill="#163451" stroke="none" stroke-width="1"/>
+<g transform="translate(340.5 661.5) scale(0.9583333333333334)">
+<path d="M2.4 12a9.6 9.6 0 1 0 19.2 0 9.6 9.6 0 1 0-19.2 0M2.5 12h19M12 2.4C6.6 7 6.6 17 12 21.6C17.4 17 17.4 7 12 2.4Z" stroke="#66d8ff" fill="none" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<text x="319" y="679" font-weight="600" font-size="17" text-anchor="start" fill="#f3f9ff" direction="rtl" unicode-bidi="embed">الإنترنت</text>
+<text x="75" y="678" font-weight="500" font-size="14" text-anchor="start" fill="#a1b4ca">DHCP</text>
+<g transform="translate(43.5 664.5) scale(0.7083333333333334)">
+<path d="M15 5 8 12 15 19" stroke="#a1b4ca" fill="none" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<rect x="19" y="716" width="374" height="80" rx="26" fill="#111e2f" stroke="#2a435d" stroke-width="1"/>
+<path d="M332 722h28" stroke="#66d8ff" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+<rect x="320" y="728" width="52" height="33" rx="16" fill="#163451" stroke="none" stroke-width="1"/>
+<g transform="translate(334.5 732.5) scale(0.9583333333333334)">
+<path d="M3 10 12 3 21 10V19Q21 21 19 21H15V14H9V21H5Q3 21 3 19Z" stroke="#66d8ff" fill="none" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<text x="346" y="782" font-weight="600" font-size="14" text-anchor="middle" fill="#66d8ff" direction="rtl" unicode-bidi="embed">الرئيسية</text>
+<g transform="translate(241.5 732.5) scale(0.9583333333333334)">
+<path d="M9 3H15V8H9ZM3 16H9V21H3ZM15 16H21V21H15ZM12 8V12M6 16V12H18V16" stroke="#a1b4ca" fill="none" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<text x="253" y="782" font-weight="600" font-size="14" text-anchor="middle" fill="#a1b4ca" direction="rtl" unicode-bidi="embed">الشبكة</text>
+<g transform="translate(148.5 732.5) scale(0.9583333333333334)">
+<path d="M3 5Q3 3 5 3H8Q10 3 10 5V8Q10 10 8 10H5Q3 10 3 8ZM14 5Q14 3 16 3H19Q21 3 21 5V8Q21 10 19 10H16Q14 10 14 8ZM3 16Q3 14 5 14H8Q10 14 10 16V19Q10 21 8 21H5Q3 21 3 19ZM17.5 14V21M14 17.5H21" stroke="#a1b4ca" fill="none" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<text x="160" y="782" font-weight="600" font-size="14" text-anchor="middle" fill="#a1b4ca" direction="rtl" unicode-bidi="embed">التطبيقات</text>
+<g transform="translate(55.5 732.5) scale(0.9583333333333334)">
+<path d="M4 6H13M17 6H21M4 18H7M11 18H21M4 12H7M11 12H21M13 6a2 2 0 1 0 4 0 2 2 0 0 0-4 0M7 12a2 2 0 1 0 4 0 2 2 0 0 0-4 0M7 18a2 2 0 1 0 4 0 2 2 0 0 0-4 0" stroke="#a1b4ca" fill="none" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<text x="67" y="782" font-weight="600" font-size="14" text-anchor="middle" fill="#a1b4ca" direction="rtl" unicode-bidi="embed">النظام</text>
+</svg>

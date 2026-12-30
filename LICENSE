@@ -1,0 +1,52 @@
+Netis Router Controller
+Copyright © 2026 قصي خضور (Qusay Khadour)
+All Rights Reserved — Proprietary & Copyrighted Software
+
+Qusay Khadour is the sole owner of the copyright and intellectual property
+rights in the original software, source code, interface artwork, documentation
+and website of this project. This is not an open-source license. Public
+visibility of this repository does not place its contents in the public domain.
+
+You may download the unmodified, signed APK from the official GitHub Releases
+page, install it on your own devices and use it personally, non-commercially,
+to manage networks you are authorized to administer. You may view the website,
+try the simulator and share links to the official repository and releases.
+This permission is limited, non-exclusive, non-transferable and revocable.
+
+Except for this permission, rights granted under applicable platform terms,
+or rights that cannot be excluded by law, prior written permission from
+Qusay Khadour is required to:
+
+  • copy, sell, rent, sublicense or otherwise exploit the work commercially;
+  • redistribute, republish, mirror or repackage any part, including the APK;
+  • modify, adapt, translate or create derivative works from the project; or
+  • remove, obscure or alter copyright, authorship or ownership notices.
+
+False claims of authorship or ownership and impersonation of the developer
+are prohibited. No other rights are granted. Third-party libraries, names
+and trademarks remain subject to their own terms and owners' rights.
+To the extent permitted by law, the software is provided as is, without
+warranty. You are responsible for changes you make to your network.
+
+Official source: https://github.com/qusaykhadour/netis-router-controller
+Permissions: contact the owner via https://github.com/qusaykhadour
+
+──────────────────────────────────────────────────────────────────────
+
+حقوق النشر © 2026 قصي خضور (Qusay Khadour) — جميع الحقوق محفوظة
+
+البرنامج مملوك حصرياً لقصي خضور، بما فيه الشيفرة الأصلية ورسومات الواجهة
+والوثائق والموقع. إتاحة المستودع للعرض لا تعني منح ترخيص مفتوح المصدر.
+يُسمح بتنزيل النسخة الرسمية الموقّعة من GitHub Releases وتثبيتها دون تعديل
+على أجهزة المستخدم لاستعماله الشخصي غير التجاري في الشبكات المصرّح له
+بإدارتها. يُسمح بتجربة المحاكي ومشاركة الروابط الرسمية. هذا الإذن محدود
+وغير حصري وغير قابل للنقل، ويجوز للمالك سحبه.
+
+فيما عدا ما سبق وما تمنحه شروط المنصة أو يكفله القانون على نحو ملزم،
+يُحظر دون إذن خطي مسبق من قصي خضور نسخ العمل أو استغلاله تجارياً أو بيعه
+أو تأجيره أو إعادة ترخيصه أو توزيعه أو نشره أو تغليفه، كلياً أو جزئياً.
+ويشمل الحظر التعديل والترجمة وإنتاج أعمال مشتقة وإزالة إشعارات الحقوق
+أو طمسها أو تغييرها. يُحظر انتحال صفة المطوّر أو ادعاء التأليف أو الملكية.
+
+تخضع مكونات الغير وعلاماتهم لحقوق أصحابها وشروطهم. يُقدّم البرنامج كما هو
+دون ضمان في حدود ما يسمح به القانون، ويتحمّل المستخدم مسؤولية تغييرات شبكته.
