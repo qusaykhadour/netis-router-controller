@@ -35,10 +35,12 @@ import com.qusay.netiscontroller.data.operations.Feature.*
             if (on("ntpEnabled")) {
                 val labels = stringArrayResource(R.array.pe_zone_locations).mapIndexed { i, name ->
                     val offset = i - 12
-                    "GMT${if (offset >= 0) "+" else "−"}${kotlin.math.abs(offset).toString().padStart(2, '0')} · $name"
+                    val signedOffset = (if (offset >= 0) "+" else "−") + kotlin.math.abs(offset).toString().padStart(2, '0')
+                    stringResource(R.string.tech_time_zone, signedOffset, name)
                 }
                 Select("gmt", R.string.pe_zone, labels, (-12..12).map { it.toString() })
-                Text("NTP · ${values["ntpServIp"] ?: "—"}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.label_detail_value, stringResource(R.string.label_ntp_server), values["ntpServIp"] ?: "—"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else if (get("ntpEnabled") == "0") {
                 val labels = stringArrayResource(R.array.pe_date)
                 listOf("date", "date2", "date3", "time", "time2", "time3").forEachIndexed { i, k ->
@@ -49,8 +51,8 @@ import com.qusay.netiscontroller.data.operations.Feature.*
         }
         RESET, BACKUP -> Hint(R.string.pe_unsupported, true)
         FIRMWARE -> {
-            Text("${stringResource(R.string.pe_current)} · ${values["curr_ver"] ?: "—"}")
-            Text("${stringResource(R.string.pe_latest)} · ${values["new_ver"] ?: "—"}")
+            Text(stringResource(R.string.label_detail_value, stringResource(R.string.pe_current), values["curr_ver"] ?: "—"))
+            Text(stringResource(R.string.label_detail_value, stringResource(R.string.pe_latest), values["new_ver"] ?: "—"))
             Hint(R.string.pe_unsupported)
         }
         LOG -> {
@@ -74,7 +76,7 @@ import com.qusay.netiscontroller.data.operations.Feature.*
     }
     if (last > 0) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         TextButton(onClick = { page-- }, enabled = page > 0) { Text(stringResource(R.string.pe_previous)) }
-        Text("${page + 1} / ${last + 1}")
+        Text(stringResource(R.string.value_page_number, page + 1, last + 1))
         TextButton(onClick = { page++ }, enabled = page < last) { Text(stringResource(R.string.pe_next)) }
     }
 }

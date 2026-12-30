@@ -30,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -50,7 +51,6 @@ import com.qusay.netiscontroller.ui.screens.PulseScrollBottomPadding
 import com.qusay.netiscontroller.ui.screens.pulseVerticalScroll
 import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 
 @Composable
 fun DeviceDetailScreen(
@@ -309,5 +309,6 @@ private fun iconLabel(icon: DeviceIcon): String = when (icon) {
     DeviceIcon.UNKNOWN -> stringResource(R.string.icon_unknown)
 }
 
+@Composable
 private fun formatTimestamp(timestamp: Long): String =
-    SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(timestamp))
+    SimpleDateFormat("yyyy-MM-dd HH:mm", LocalConfiguration.current.locales[0]).format(Date(timestamp))

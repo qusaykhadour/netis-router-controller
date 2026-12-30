@@ -49,15 +49,14 @@ import com.qusay.netiscontroller.ui.components.InfoCard
 import com.qusay.netiscontroller.ui.components.InfoRow
 import com.qusay.netiscontroller.ui.components.StatusBanner
 import com.qusay.netiscontroller.ui.components.bringFocusedInputIntoView
+import com.qusay.netiscontroller.ui.components.dataSizeLabel
 import com.qusay.netiscontroller.ui.screens.PulseScrollBottomPadding
 import com.qusay.netiscontroller.ui.screens.export.ExportAction
 import com.qusay.netiscontroller.ui.screens.export.ExportMessage
 import com.qusay.netiscontroller.ui.screens.export.ExportSection
 import com.qusay.netiscontroller.ui.screens.pulseVerticalScroll
-import com.qusay.netiscontroller.util.Formatters
 import java.time.Instant
 import java.time.ZoneOffset
-import java.util.Locale
 
 @Composable
 fun UsageScreen(
@@ -274,15 +273,15 @@ private fun SummaryCard(summary: UsageSummary, daily: List<DailyUsage>) {
         Spacer(Modifier.height(8.dp))
         InfoRow(
             label = stringResource(R.string.usage_estimated_total),
-            value = Formatters.bytes(summary.estimatedBytes) ?: stringResource(R.string.unavailable),
+            value = dataSizeLabel(summary.estimatedBytes) ?: stringResource(R.string.unavailable),
         )
         InfoRow(
             label = stringResource(R.string.usage_coverage),
-            value = String.format(Locale.US, "%.1f%%", summary.coverageRatio * 100.0),
+            value = stringResource(R.string.value_percent_decimal, summary.coverageRatio * 100.0),
         )
         InfoRow(
             label = stringResource(R.string.usage_days_with_data),
-            value = "${daily.count { it.estimatedBytes != null }} / ${daily.size}",
+            value = stringResource(R.string.value_page_number, daily.count { it.estimatedBytes != null }, daily.size),
         )
     }
 }
@@ -303,7 +302,7 @@ private fun DailyRow(day: DailyUsage) {
             text = if (bytes == null) {
                 stringResource(R.string.usage_no_data_day)
             } else {
-                Formatters.bytes(bytes) ?: stringResource(R.string.unavailable)
+                dataSizeLabel(bytes) ?: stringResource(R.string.unavailable)
             },
             style = MaterialTheme.typography.bodyMedium,
             color = if (bytes == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,

@@ -16,8 +16,8 @@ import com.qusay.netiscontroller.domain.blocking.MacFilterMode
 
 @Composable private fun Protocol(v6: Boolean, select: (Boolean) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-        listOf("IPv4", "IPv6").forEachIndexed { index, label ->
-            FilterChip(selected = v6 == (index == 1), onClick = { select(index == 1) }, label = { Text(label) })
+        listOf(R.string.tech_ipv4, R.string.tech_ipv6).forEachIndexed { index, label ->
+            FilterChip(selected = v6 == (index == 1), onClick = { select(index == 1) }, label = { Text(stringResource(label)) })
         }
     }
 }
@@ -65,7 +65,7 @@ private fun Fields.flag(key: String): Boolean? = when (get(key)) { "0" -> false;
     var manualDns by remember(k) { mutableStateOf(if (active) f.flag("dnsMode") else null) }
     if (k.type != "1") Account(input.user, input.password) { u, p -> input = input.copy(user = u, password = p) }
     if (k.dual) {
-        Choice(R.string.net_link, listOf("DHCP", stringResource(R.string.net_static_ip)), when (staticLink) { false -> 0; true -> 1; null -> -1 }) {
+        Choice(R.string.net_link, listOf(stringResource(R.string.label_dhcp), stringResource(R.string.net_static_ip)), when (staticLink) { false -> 0; true -> 1; null -> -1 }) {
             staticLink = it == 1; input = input.copy(staticLink = it == 1)
         }
         if (k != WanKind.DUAL) Field(R.string.net_server, input.server, max = 64) { input = input.copy(server = it) }
@@ -98,12 +98,16 @@ private fun Fields.flag(key: String): Boolean? = when (get(key)) { "0" -> false;
     val dnsSummary = if (manualDns == true) listOf(input.dns1, input.dns2).filter(String::isNotEmpty).joinToString()
         else stringResource(R.string.net_auto)
     val mppeSummary = stringResource(if (input.mppe) R.string.value_enabled else R.string.value_disabled)
+    val mac = stringResource(R.string.label_detail_value, stringResource(R.string.mac_address), input.mac)
+    val mtu = stringResource(R.string.label_detail_value, stringResource(R.string.net_mtu), input.mtu)
+    val dns = stringResource(R.string.label_detail_value, stringResource(R.string.dashboard_dns), dnsSummary)
+    val mppeStatus = stringResource(R.string.label_detail_value, stringResource(R.string.net_mppe), mppeSummary)
     val summary = buildList {
-        add(names[k.ordinal]); add("MAC  ${input.mac}"); add("MTU  ${input.mtu}")
+        add(names[k.ordinal]); add(mac); add(mtu)
         if (input.hasIp) add("${input.ip} / ${input.mask}  ${if (k == WanKind.DUAL) "" else input.gateway}")
-        add("DNS · $dnsSummary")
+        add(dns)
         if (k.type != "1") add("${input.server}  ${input.ac}  ••••••")
-        if (k == WanKind.PPTP) add("MPPE · $mppeSummary")
+        if (k == WanKind.PPTP) add(mppeStatus)
     }.joinToString("\n")
     actions.Apply(summary) {
         val manual = requireNotNull(manualDns)
@@ -116,7 +120,7 @@ private fun Fields.flag(key: String): Boolean? = when (get(key)) { "0" -> false;
 
 @Composable private fun WanV6Editor(actions: EditorActions) {
     val f = actions.before.config
-    val names = listOf(stringResource(R.string.net_auto), stringResource(R.string.net_static_ip), "PPPoEv6")
+    val names = listOf(stringResource(R.string.net_auto), stringResource(R.string.net_static_ip), stringResource(R.string.tech_pppoev6))
     var enabled by remember { mutableStateOf(when (f["ver"]) { "1" -> false; "3" -> true; else -> null }) }
     var share by remember { mutableStateOf(f.flag("ipv6PppSession")) }
     var manualPrefix by remember { mutableStateOf(f.flag("ipv6PdEnable")) }
@@ -163,14 +167,19 @@ private fun Fields.flag(key: String): Boolean? = when (get(key)) { "0" -> false;
         if (input.kind == 0 || input.kind == 2) FlagChoice(R.string.net_manual_dns, manualDns) { manualDns = it; input = input.copy(manualDns = it) }
         if (input.manualDns || input.kind == 1) Dns(input.dns1, input.dns2) { a, b -> input = input.copy(dns1 = a, dns2 = b) }
     }
-    val summary = if (!input.enabled) "IPv6 · ${stringResource(R.string.value_disabled)}" else buildString {
-        append("IPv6 · ${names.getOrNull(input.kind).orEmpty()}")
-        if (input.kind == 1) append("\n${input.ip}/${input.prefix}  ${input.gateway}")
-        if (input.kind == 2) append(if (input.share) "\nIPv4 + IPv6" else "\nMTU  ${input.mtu} · ••••••")
-        if (input.manualPrefix || input.kind == 1) append("\nLAN  ${input.lan}/${input.lanPrefix}")
-        if (input.manualDns || input.kind == 1) append("\nDNS  ${input.dns1}  ${input.dns2}")
+    val ipv6 = stringResource(R.string.tech_ipv6)
+    val summary = mutableListOf(stringResource(R.string.label_detail_value, ipv6,
+        if (input.enabled) names.getOrNull(input.kind).orEmpty() else stringResource(R.string.value_disabled)))
+    if (input.enabled) {
+        if (input.kind == 1) summary += "${input.ip}/${input.prefix}  ${input.gateway}"
+        if (input.kind == 2) summary += if (input.share) stringResource(R.string.net_share)
+            else stringResource(R.string.label_detail_value, stringResource(R.string.net_mtu), "${input.mtu} · ••••••")
+        if (input.manualPrefix || input.kind == 1) summary += stringResource(R.string.label_detail_value,
+            stringResource(R.string.dashboard_lan), "${input.lan}/${input.lanPrefix}")
+        if (input.manualDns || input.kind == 1) summary += stringResource(R.string.label_detail_value,
+            stringResource(R.string.dashboard_dns), "${input.dns1}  ${input.dns2}")
     }
-    actions.Apply(summary) {
+    actions.Apply(summary.joinToString("\n")) {
         requireNotNull(enabled)
         require(!input.enabled || input.kind == 1 || (manualPrefix != null && manualDns != null))
         require(!input.enabled || input.kind != 2 || !actions.before.canShare || share != null)
@@ -183,7 +192,7 @@ private fun Fields.flag(key: String): Boolean? = when (get(key)) { "0" -> false;
     var v6 by remember { mutableStateOf(false) }
     Protocol(v6) { v6 = it }
     if (v6) {
-        val methods = listOf("SLAAC + RDNSS", "SLAAC", stringResource(R.string.net_stateful_dhcp))
+        val methods = listOf(R.string.tech_slaac_rdnss, R.string.tech_slaac, R.string.net_stateful_dhcp).map { stringResource(it) }
         var input by remember { mutableStateOf(Lan6(f["ipv6LanDhcp"]?.toIntOrNull() ?: -1,
             f["ipv6LanDhcpMin"]?.toIntOrNull()?.toString(16).orEmpty(), f["ipv6LanDhcpMax"]?.toIntOrNull()?.toString(16).orEmpty())) }
         Choice(R.string.net_assignment, methods, input.method) { input = input.copy(method = it) }
@@ -214,7 +223,9 @@ private fun Fields.flag(key: String): Boolean? = when (get(key)) { "0" -> false;
     val flag = stringResource(if (input.enabled) R.string.value_enabled else R.string.value_disabled)
     val dns = if (input.manualDns) "${input.dns1}  ${input.dns2}" else stringResource(R.string.net_auto)
     val lease = input.lease.toLongOrNull()?.let { stringResource(R.string.value_seconds, it) }.orEmpty()
-    actions.Apply("${input.ip} / ${input.mask}\nDHCP · $flag\n${input.start} – ${input.end}\n$lease\nDNS · $dns", invalid = R.string.net_pool_error) {
+    val dhcpStatus = stringResource(R.string.label_detail_value, stringResource(R.string.label_dhcp), flag)
+    val dnsStatus = stringResource(R.string.label_detail_value, stringResource(R.string.dashboard_dns), dns)
+    actions.Apply("${input.ip} / ${input.mask}\n$dhcpStatus\n${input.start} – ${input.end}\n$lease\n$dnsStatus", invalid = R.string.net_pool_error) {
         requireNotNull(manualDns)
         require(manualDns == true || ("lanDns1" in f && "lanDns2" in f))
         input.plan(actions.before)
@@ -246,7 +257,8 @@ private fun Fields.flag(key: String): Boolean? = when (get(key)) { "0" -> false;
         Hint(R.string.net_manual_ssid)
         Field(R.string.net_ssid, input.ssid, max = 32) { input = input.copy(ssid = it) }
         val codes = listOf(0, 2, 4, 6)
-        Choice(R.string.net_security, listOf(stringResource(R.string.net_open), "WPA", "WPA2", "WPA/WPA2"), codes.indexOf(input.encryption)) {
+        Choice(R.string.net_security, listOf(R.string.net_open, R.string.tech_wpa, R.string.tech_wpa2,
+            R.string.tech_wpa_mixed).map { stringResource(it) }, codes.indexOf(input.encryption)) {
             input = input.copy(encryption = codes[it], password = "")
         }
         if (input.encryption > 0) Field(R.string.net_key, input.password, secret = true, max = 63) { input = input.copy(password = it) }
@@ -255,7 +267,7 @@ private fun Fields.flag(key: String): Boolean? = when (get(key)) { "0" -> false;
         }
     }
     val detail = when (kind) {
-        Mode.AP -> if (input.dhcp) "DHCP" else "${input.ip} / ${input.mask} · ${input.gateway}"
+        Mode.AP -> if (input.dhcp) stringResource(R.string.label_dhcp) else "${input.ip} / ${input.mask} · ${input.gateway}"
         Mode.ROUTER -> ""
         else -> input.ssid + if (input.encryption != 0) " · ••••••" else ""
     }

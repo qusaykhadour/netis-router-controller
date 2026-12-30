@@ -41,12 +41,11 @@ class ExportViewModel @Inject constructor(
     private val _message = MutableStateFlow<ExportMessage?>(null)
     val message: StateFlow<ExportMessage?> = _message.asStateFlow()
 
-    fun export(action: ExportAction, uri: Uri, range: DateRange? = null) {
+    fun export(action: ExportAction, uri: Uri, range: DateRange? = null, locale: Locale = Locale.getDefault()) {
         viewModelScope.launch {
             try {
                 val targetRange = range ?: BillingCycle.lastDaysRange(clock.now(), 30, zone)
                 val data = exportRepo.collect(targetRange, zone)
-                val locale = Locale.getDefault()
                 val bytes = when (action) {
                     ExportAction.DEVICES_CSV ->
                         CsvExporter.devicesCsv(data.devices, zone, locale).toByteArray(Charsets.UTF_8)

@@ -43,6 +43,7 @@ import com.qusay.netiscontroller.ui.components.InfoRow
 import com.qusay.netiscontroller.ui.components.PulseHeroCard
 import com.qusay.netiscontroller.ui.components.PulseHeroGutter
 import com.qusay.netiscontroller.ui.components.ScreenHeader
+import com.qusay.netiscontroller.ui.components.percentLabel
 import com.qusay.netiscontroller.ui.screens.PulseScrollBottomPadding
 import com.qusay.netiscontroller.ui.screens.settings.SettingsViewModel
 import com.qusay.netiscontroller.ui.screens.settings.WirelessCards
@@ -127,7 +128,7 @@ fun WifiContent(
                     stringResource(R.string.wifi_wps),
                     statusLabel(main.wscEnabled) ?: unavailable,
                 )
-                InfoRow(stringResource(R.string.wifi_tx_power), main.rfPower?.let { "$it%" })
+                InfoRow(stringResource(R.string.wifi_tx_power), percentLabel(main.rfPower))
                 if (editable != null && onApplyWifi != null) {
                     Spacer(Modifier.height(12.dp))
                     WifiSettingsEditor(editable, canApplyWifi, loadPassword, onApplyWifi)

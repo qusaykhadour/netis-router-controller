@@ -1,8 +1,8 @@
 package com.qusay.netiscontroller.ui.theme
 
 import android.app.Activity
-import android.content.ContextWrapper
 import android.content.res.Configuration
+import android.view.ContextThemeWrapper
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -18,7 +18,6 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.view.WindowCompat
 import com.qusay.netiscontroller.data.prefs.AppAppearance
-import java.util.Locale
 
 @Composable
 internal fun RouterPresentation(appearance: AppAppearance, content: @Composable () -> Unit) {
@@ -26,16 +25,14 @@ internal fun RouterPresentation(appearance: AppAppearance, content: @Composable 
     val configuration = LocalConfiguration.current
     val systemLocale = configuration.locales[0]
     val language = appearance.resolveLanguage(systemLocale?.language)
-    val locale = systemLocale?.takeIf { it.language == language.languageTag }
-        ?: Locale.forLanguageTag(language.languageTag)
+    val locale = appearance.resourceLocale(systemLocale)
     val localizedConfiguration = remember(configuration, locale) {
         Configuration(configuration).apply { setLocale(locale) }
     }
-    // Keep the Activity in the context chain for Hilt and navigation while scoping resource lookup.
+    // Android resolves the locale-qualified resources; keep the Activity as the base for Hilt.
     val localizedContext = remember(context, localizedConfiguration) {
-        val localizedResources = context.createConfigurationContext(localizedConfiguration).resources
-        object : ContextWrapper(context) {
-            override fun getResources() = localizedResources
+        ContextThemeWrapper(context, context.theme).apply {
+            applyOverrideConfiguration(localizedConfiguration)
         }
     }
     val dark = appearance.theme.usesDarkColors(isSystemInDarkTheme())

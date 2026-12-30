@@ -106,7 +106,7 @@ class NetisRouterApiReadsTest {
     fun `wan status and editor both use primary wan not array order`() = runBlocking {
         val response = """{"wan":[{"id":2,"ifIndex":2,"type":2,"dhcp":2},{"id":1,"ifIndex":1,"type":1,"dhcp":0}]}"""
         enqueue(response)
-        assertEquals("DHCP", success(api.readWanLan()).connectionType)
+        assertEquals(WanConnectionType.DHCP, success(api.readWanLan()).connectionType)
         enqueue(response)
         assertEquals("1", success(api.networkConfiguration())["id"])
     }

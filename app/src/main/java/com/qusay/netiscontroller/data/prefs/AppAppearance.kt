@@ -1,5 +1,7 @@
 package com.qusay.netiscontroller.data.prefs
 
+import java.util.Locale
+
 enum class AppLanguage(val languageTag: String, val isRtl: Boolean) {
     ARABIC("ar", true),
     ENGLISH("en", false),
@@ -23,4 +25,9 @@ data class AppAppearance(
 ) {
     fun resolveLanguage(systemLanguage: String?): AppLanguage =
         language ?: AppLanguage.entries.firstOrNull { it.languageTag == systemLanguage } ?: AppLanguage.ENGLISH
+
+    internal fun resourceLocale(systemLocale: Locale?): Locale {
+        val tag = resolveLanguage(systemLocale?.language).languageTag
+        return systemLocale?.takeIf { it.language == tag } ?: Locale.forLanguageTag(tag)
+    }
 }

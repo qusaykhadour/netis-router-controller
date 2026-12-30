@@ -39,6 +39,10 @@ fun ExportSection(
     val pdfLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument(ExportFileWriter.MIME_PDF),
     ) { uri -> if (uri != null) onExport(ExportAction.PDF_REPORT, uri, range) }
+    val devicesFilename = stringResource(R.string.export_devices_filename)
+    val usageFilename = stringResource(R.string.export_usage_filename)
+    val operationsFilename = stringResource(R.string.export_operations_filename)
+    val reportFilename = stringResource(R.string.export_report_filename)
 
     InfoCard(title = stringResource(R.string.export_section_title)) {
         Spacer(Modifier.height(8.dp))
@@ -47,25 +51,25 @@ fun ExportSection(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             OutlinedButton(
-                onClick = { devicesLauncher.launch("netis-devices.csv") },
+                onClick = { devicesLauncher.launch(devicesFilename) },
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(stringResource(R.string.export_devices_csv))
             }
             OutlinedButton(
-                onClick = { usageLauncher.launch("netis-usage.csv") },
+                onClick = { usageLauncher.launch(usageFilename) },
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(stringResource(R.string.export_usage_csv))
             }
             OutlinedButton(
-                onClick = { operationsLauncher.launch("netis-operations.csv") },
+                onClick = { operationsLauncher.launch(operationsFilename) },
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(stringResource(R.string.export_operations_csv))
             }
             OutlinedButton(
-                onClick = { pdfLauncher.launch("netis-report.pdf") },
+                onClick = { pdfLauncher.launch(reportFilename) },
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(stringResource(R.string.export_pdf_report))

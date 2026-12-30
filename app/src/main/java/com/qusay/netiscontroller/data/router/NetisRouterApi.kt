@@ -130,12 +130,12 @@ class NetisRouterApi @Inject constructor(
             lanAutoDns = json.int("lanAutoDns"),
             connectionType = json.primaryWan()?.let {
                 when (it.int("type") to it.int("dhcp")) {
-                    1 to 0 -> "DHCP"
-                    1 to 1 -> "Static IP"
-                    2 to 2 -> "PPPoE"
-                    2 to 0, 2 to 1 -> "Dual Access PPPoE"
-                    3 to 0, 3 to 1 -> "L2TP"
-                    4 to 0, 4 to 1 -> "PPTP"
+                    1 to 0 -> WanConnectionType.DHCP
+                    1 to 1 -> WanConnectionType.STATIC
+                    2 to 2 -> WanConnectionType.PPPOE
+                    2 to 0, 2 to 1 -> WanConnectionType.DUAL_PPPOE
+                    3 to 0, 3 to 1 -> WanConnectionType.L2TP
+                    4 to 0, 4 to 1 -> WanConnectionType.PPTP
                     else -> null
                 }
             },

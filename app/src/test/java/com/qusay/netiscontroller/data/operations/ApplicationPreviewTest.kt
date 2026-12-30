@@ -1,6 +1,7 @@
 package com.qusay.netiscontroller.data.operations
 
 import com.google.gson.JsonParser
+import com.qusay.netiscontroller.R
 import com.qusay.netiscontroller.data.operations.Feature.*
 import com.qusay.netiscontroller.data.router.Base64Codec
 import org.junit.Assert.*
@@ -16,7 +17,7 @@ class ApplicationPreviewTest {
     @Test fun templateListAndUdpExceptions() {
         assertEquals(13, portTemplates.size)
         assertEquals(listOf(53, 500, 22321), portTemplates.filter { it.proto == "2" }.map { it.port }.sorted())
-        assertEquals(3389, portTemplates.single { it.name == "Windows Terminal Client" }.port)
+        assertEquals(3389, portTemplates.single { it.label == R.string.service_windows_terminal }.port)
     }
     @Test fun singlePortAndRangesAndId() {
         val add = review(PORT, virtual, "add").steps.single()

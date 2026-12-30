@@ -35,7 +35,7 @@
     <string name="net_mtu">حجم MTU بالبايت</string>
     <string name="net_blank_dns">اترك الحقلين فارغين لاختيار DNS تلقائياً.</string>
     <string name="net_service">اسم الخدمة</string>
-    <string name="net_ac">اسم مركز الوصول AC</string>
+    <string name="net_ac">اسم مُركّز الوصول</string>
     <string name="net_auto">تلقائي</string>
     <string name="net_ipv6">تفعيل IPv6</string>
     <string name="net_wan_prefix">طول بادئة WAN ‏(1–128)</string>
@@ -75,8 +75,8 @@
     <string name="net_delete_warning">لا يمكن استعادة الحجوزات المحذوفة تلقائياً. لن تتغيّر قواعد الحظر.</string>
     <string name="net_total">عدد الحجوزات: %1$d</string>
     <string-array name="net_wan_types">
-        <item>PPPoE</item><item>عنوان متغيّر (DHCP)</item><item>عنوان ثابت (Static IP)</item><item>Dual Access PPPoE</item><item>L2TP</item><item>PPTP</item>
+        <item>@string/tech_pppoe</item><item>عنوان متغيّر (DHCP)</item><item>عنوان IP ثابت</item><item>@string/wan_dual_pppoe</item><item>@string/tech_l2tp</item><item>@string/tech_pptp</item>
     </string-array>
     <string-array name="net_connections"><item>تلقائي</item><item>عند الطلب</item><item>يدوي</item></string-array>
-    <string-array name="net_modes"><item>راوتر</item><item>نقطة وصول</item><item>WISP</item><item>موسّع نطاق</item></string-array>
+    <string-array name="net_modes"><item>راوتر</item><item>نقطة وصول</item><item>اتصال لاسلكي بمزوّد الإنترنت (WISP)</item><item>موسّع نطاق</item></string-array>
 </resources>

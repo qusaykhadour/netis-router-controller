@@ -26,7 +26,8 @@ import com.qusay.netiscontroller.ui.components.InfoRow
 import com.qusay.netiscontroller.ui.components.ScreenHeader
 import com.qusay.netiscontroller.ui.screens.PulseScrollBottomPadding
 import com.qusay.netiscontroller.ui.screens.pulseVerticalScroll
-import com.qusay.netiscontroller.util.Formatters
+import com.qusay.netiscontroller.ui.components.percentLabel
+import com.qusay.netiscontroller.ui.components.uptimeLabel
 
 @Composable
 fun RouterInfoScreen(
@@ -65,10 +66,10 @@ fun RouterInfoContent(
             )
             InfoRow(
                 stringResource(R.string.uptime),
-                dashboard?.uptimeSeconds?.let { Formatters.uptime(it) } ?: unavailable,
+                uptimeLabel(dashboard?.uptimeSeconds) ?: unavailable,
             )
-            InfoRow(stringResource(R.string.dashboard_cpu), Formatters.percent(info?.cpuPercent ?: dashboard?.cpuPercent))
-            InfoRow(stringResource(R.string.dashboard_ram), Formatters.percent(info?.memPercent ?: dashboard?.memPercent))
+            InfoRow(stringResource(R.string.dashboard_cpu), percentLabel(info?.cpuPercent ?: dashboard?.cpuPercent))
+            InfoRow(stringResource(R.string.dashboard_ram), percentLabel(info?.memPercent ?: dashboard?.memPercent))
             InfoRow(stringResource(R.string.label_wireless_rate), info?.wirelessRate)
             InfoRow(stringResource(R.string.label_flash), info?.flash)
         }

@@ -15,6 +15,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.*
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -23,18 +24,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import com.qusay.netiscontroller.R
+import com.qusay.netiscontroller.data.router.WanConnectionType
 import com.qusay.netiscontroller.domain.devices.DeviceStatus
 import com.qusay.netiscontroller.domain.devices.KnownDeviceView
 import com.qusay.netiscontroller.domain.model.*
 import com.qusay.netiscontroller.ui.components.PulseHeroCard
 import com.qusay.netiscontroller.ui.components.PulseHeroGutter
 import com.qusay.netiscontroller.ui.components.PulsePressIndication
+import com.qusay.netiscontroller.ui.components.uptimeLabel
 import com.qusay.netiscontroller.ui.navigation.AppRoutes
 import com.qusay.netiscontroller.ui.screens.settings.ApplicationCards
 import com.qusay.netiscontroller.ui.screens.settings.Glass
 import com.qusay.netiscontroller.ui.screens.settings.WirelessCards
 import com.qusay.netiscontroller.ui.theme.*
-import java.util.Locale
 import kotlin.math.max
 
 internal object PulseRoutes {
@@ -155,8 +157,8 @@ private val late = CubicBezierEasing(.17f,.68f,.23f,1.04f)
         LaunchedEffect(bytes) { rise.snapTo(0f);rise.animateTo(1f,tween(340,easing=cssOut)) }
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             Row(Modifier.fillMaxWidth().padding(top=8.dp,bottom=4.dp),horizontalArrangement=Arrangement.spacedBy(9.dp,Alignment.End)) {
-                Text(bytes?.let { String.format(Locale.US,"%.2f",it/1048576.0) } ?: "—",Modifier.alignByBaseline().graphicsLayer { alpha=.55f+.45f*rise.value;translationY=4.dp.toPx()*(1-rise.value) },color=c.onSurface,fontSize=49.sp,lineHeight=49.sp,letterSpacing=(-2).sp,fontWeight=FontWeight.Medium)
-                Text("MB/s",Modifier.alignByBaseline(),color=c.primary,fontSize=17.sp,fontWeight=FontWeight.Medium)
+                Text(bytes?.let { stringResource(R.string.value_decimal_2, it / 1048576.0) } ?: "—",Modifier.alignByBaseline().graphicsLayer { alpha=.55f+.45f*rise.value;translationY=4.dp.toPx()*(1-rise.value) },color=c.onSurface,fontSize=49.sp,lineHeight=49.sp,letterSpacing=(-2).sp,fontWeight=FontWeight.Medium)
+                Text(stringResource(R.string.unit_megabytes_per_second),Modifier.alignByBaseline(),color=c.primary,fontSize=17.sp,fontWeight=FontWeight.Medium)
             }
         }
         Text(stringResource(R.string.pulse_estimate),color=c.onSurfaceVariant,fontSize=14.5.sp,lineHeight=21.sp)
@@ -192,26 +194,35 @@ private val late = CubicBezierEasing(.17f,.68f,.23f,1.04f)
             Box(Modifier.size(49.dp).background(if(dark) PulseTint else c.primaryContainer,RoundedCornerShape(16.dp)).border(1.dp,c.primary.copy(alpha=.15f),RoundedCornerShape(16.dp)),contentAlignment=Alignment.Center) { Glyph(Mark.Router) }
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.pulse_title),fontSize=28.sp,lineHeight=35.sp,color=c.onBackground,fontWeight=FontWeight.Bold)
-                Text("Netis ${d?.model.orEmpty()}",Modifier.padding(top=3.dp),fontSize=14.sp,color=c.onSurfaceVariant)
+                Text(d?.model?.let { stringResource(R.string.router_brand_model, it) } ?: stringResource(R.string.router_brand),Modifier.padding(top=3.dp),fontSize=14.sp,color=c.onSurfaceVariant)
             }
             IconButton(onClick={open(AppRoutes.SETTINGS)},modifier=Modifier.semantics { contentDescription=settings }.background(c.surface,RoundedCornerShape(50)).border(1.dp,c.outlineVariant,RoundedCornerShape(50))) { Glyph(Mark.Gear,23,c.onSurface) }
         }
         Spacer(Modifier.height(8.dp));PulseSpeed(state)
         Row(Modifier.fillMaxWidth().heightIn(min=48.dp).padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
             Glyph(Mark.Clock,18,c.onSurfaceVariant);Text(stringResource(R.string.pulse_uptime),Modifier.weight(1f),color=c.onSurfaceVariant,fontSize=15.sp)
-            Text(d?.uptimeSeconds?.let { String.format(Locale.US,"%02dd : %02dh : %02dm",it/86400,it/3600%24,it/60%60) } ?: "—",color=c.onSurface,fontSize=14.sp)
+            Text(uptimeLabel(d?.uptimeSeconds, compact = true) ?: "—",color=c.onSurface,fontSize=14.sp)
         }
         Column(Modifier.fillMaxWidth().pulseIn(460,130,late).clip(shape).drawWithCache {
             val fill=angled(130f,size.width,size.height,0f to Color(0xe0152538),1f to Color(0xd6111e2f))
             onDrawBehind { if(dark) drawRect(fill) else drawRect(c.surface) }
         }.border(1.dp,c.outlineVariant,shape).padding(vertical=1.dp)) {
-            PulseLine(Mark.Clients,stringResource(R.string.pulse_clients),if(state.dashboardUpdatedAt==null) "—" else stringResource(R.string.pulse_count,count)){open(AppRoutes.DEVICES)}
+            PulseLine(Mark.Clients,stringResource(R.string.pulse_clients),if(state.dashboardUpdatedAt==null) "—" else pluralStringResource(R.plurals.connected_device_count,count,count)){open(AppRoutes.DEVICES)}
             HorizontalDivider(Modifier.padding(start=65.dp,end=14.dp))
-            PulseLine(Mark.Wifi,stringResource(R.string.pulse_wifi),"2.4 GHz"){open(AppRoutes.WIFI)}
+            PulseLine(Mark.Wifi,stringResource(R.string.pulse_wifi),stringResource(R.string.wifi_band_24)){open(AppRoutes.WIFI)}
             HorizontalDivider(Modifier.padding(start=65.dp,end=14.dp))
             PulseLine(Mark.Lan,stringResource(R.string.pulse_lan),state.wanLan?.lanIpAddr ?: d?.lanIp ?: "—"){open(PulseRoutes.LAN)}
             HorizontalDivider(Modifier.padding(start=65.dp,end=14.dp))
-            PulseLine(Mark.Globe,stringResource(R.string.pulse_wan),state.wanLan?.connectionType ?: "—"){open(PulseRoutes.WAN)}
+            val wanTypeLabel = when (state.wanLan?.connectionType) {
+                WanConnectionType.DHCP -> R.string.label_dhcp
+                WanConnectionType.STATIC -> R.string.net_static_ip
+                WanConnectionType.PPPOE -> R.string.tech_pppoe
+                WanConnectionType.DUAL_PPPOE -> R.string.wan_dual_pppoe
+                WanConnectionType.L2TP -> R.string.tech_l2tp
+                WanConnectionType.PPTP -> R.string.tech_pptp
+                null -> null
+            }
+            PulseLine(Mark.Globe,stringResource(R.string.pulse_wan),wanTypeLabel?.let { stringResource(it) } ?: "—"){open(PulseRoutes.WAN)}
         }
         Row(Modifier.fillMaxWidth().heightIn(min=45.dp),verticalAlignment=Alignment.CenterVertically) {
             Text(stringResource(R.string.pulse_quick),fontSize=19.sp,fontWeight=FontWeight.Bold,color=c.onBackground)

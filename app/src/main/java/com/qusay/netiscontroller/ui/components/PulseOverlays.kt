@@ -21,7 +21,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.Dialog
@@ -51,6 +54,9 @@ private val overlayShape = RoundedCornerShape(20.dp)
 @Composable internal fun PulseDropdownPopup(expanded: Boolean, onDismissRequest: () -> Unit,
     content: @Composable ColumnScope.() -> Unit) {
     if (!expanded) return
+    val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    val direction = LocalLayoutDirection.current
     val gap = with(LocalDensity.current) { 5.dp.roundToPx() }
     val positioner = remember(gap) {
         object : PopupPositionProvider {
@@ -66,9 +72,12 @@ private val overlayShape = RoundedCornerShape(20.dp)
         }
     }
     Popup(positioner, onDismissRequest, PopupProperties(focusable = true)) {
-        // Clip the viewport, not each option, so the first and last rows follow the glass rim.
-        Column(Modifier.width(220.dp).heightIn(max = 320.dp).pulseGlassSurface(overlayShape)
-            .verticalScroll(rememberScrollState()).selectableGroup(), content = content)
+        CompositionLocalProvider(LocalContext provides context, LocalConfiguration provides configuration,
+            LocalLayoutDirection provides direction) {
+            // Clip the viewport, not each option, so the first and last rows follow the glass rim.
+            Column(Modifier.width(220.dp).heightIn(max = 320.dp).pulseGlassSurface(overlayShape)
+                .verticalScroll(rememberScrollState()).selectableGroup(), content = content)
+        }
     }
 }
 
@@ -92,14 +101,19 @@ private val overlayShape = RoundedCornerShape(20.dp)
      confirmButton: @Composable () -> Unit, dismissButton: (@Composable () -> Unit)? = null,
      icon: (@Composable () -> Unit)? = null, title: (@Composable () -> Unit)? = null,
      flushBody: Boolean = false, wide: Boolean = false, scrollBody: Boolean = true,
-     acceptsTextInput: Boolean = false, text: (@Composable () -> Unit)? = null) {
-     val c = MaterialTheme.colorScheme
+      acceptsTextInput: Boolean = false, text: (@Composable () -> Unit)? = null) {
+      val c = MaterialTheme.colorScheme
+      val context = LocalContext.current
+      val configuration = LocalConfiguration.current
+      val direction = LocalLayoutDirection.current
      Dialog(onDismissRequest, properties = DialogProperties(
          usePlatformDefaultWidth = !wide && !acceptsTextInput,
          decorFitsSystemWindows = !acceptsTextInput,
          dismissOnClickOutside = !acceptsTextInput,
      )) {
-         CompositionLocalProvider(LocalContentColor provides c.onSurface) {
+          // A dialog has its own Android window. Use the caller's locale from the first composition.
+          CompositionLocalProvider(LocalContext provides context, LocalConfiguration provides configuration,
+              LocalLayoutDirection provides direction, LocalContentColor provides c.onSurface) {
              val heading: @Composable () -> Unit = {
                  if (icon != null || title != null) {
                      Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp),

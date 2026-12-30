@@ -1,13 +1,18 @@
 package com.qusay.netiscontroller.data.operations
 
+import androidx.annotation.StringRes
+import com.qusay.netiscontroller.R
 import com.qusay.netiscontroller.data.operations.Feature.*
 
-internal data class PortTemplate(val name: String, val port: Int, val proto: String = "1")
+internal data class PortTemplate(@StringRes val label: Int, val port: Int, val proto: String = "1")
 internal val portTemplates = listOf(
-    PortTemplate("HTTP",80), PortTemplate("HTTPS",443), PortTemplate("FTP",21), PortTemplate("POP3",110),
-    PortTemplate("SMTP",25), PortTemplate("DNS",53,"2"), PortTemplate("TELNET",23), PortTemplate("IPSEC",500,"2"),
-    PortTemplate("PPTP",1723), PortTemplate("Windows Terminal Client",3389), PortTemplate("H323 VoIP Phone",1720),
-    PortTemplate("GuruGuru",9292), PortTemplate("Soribada",22321,"2"),
+    PortTemplate(R.string.service_http, 80), PortTemplate(R.string.service_https, 443),
+    PortTemplate(R.string.service_ftp, 21), PortTemplate(R.string.service_pop3, 110),
+    PortTemplate(R.string.service_smtp, 25), PortTemplate(R.string.dashboard_dns, 53, "2"),
+    PortTemplate(R.string.service_telnet, 23), PortTemplate(R.string.service_ipsec, 500, "2"),
+    PortTemplate(R.string.tech_pptp, 1723), PortTemplate(R.string.service_windows_terminal, 3389),
+    PortTemplate(R.string.service_h323_phone, 1720), PortTemplate(R.string.service_guruguru, 9292),
+    PortTemplate(R.string.service_soribada, 22321, "2"),
 )
 internal val services = listOf("HTTP", "TR069", "SSH", "PING")
 internal val vpnKeys = listOf("PPTP", "L2TP", "IPsec", "SIP").map { "vpnPassthru${it}Enabled" }

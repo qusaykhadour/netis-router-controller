@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
@@ -135,6 +136,7 @@ fun RouterApp(viewModel: AppViewModel = hiltViewModel()) {
     val reader: PulseReader = hiltViewModel()
     CompositionLocalProvider(LocalPulseReader provides reader) {
     RouterPresentation(appearance) {
+        val exportLocale = LocalConfiguration.current.locales[0]
         val snackbar = remember { SnackbarHostState() }
         val errorMessage by rememberUpdatedState(stringResource(R.string.appearance_save_failed))
         LaunchedEffect(viewModel) {
@@ -161,11 +163,11 @@ fun RouterApp(viewModel: AppViewModel = hiltViewModel()) {
                 usageScreen = {
                     UsageScreen(
                         exportMessage = exportMessage,
-                        onExport = { action, uri, range -> exportViewModel.export(action, uri, range) },
+                        onExport = { action, uri, range -> exportViewModel.export(action, uri, range, exportLocale) },
                     )
                 },
                 exportMessage = exportMessage,
-                onExport = { action, uri, range -> exportViewModel.export(action, uri, range) },
+                onExport = { action, uri, range -> exportViewModel.export(action, uri, range, exportLocale) },
                 monitoringSettings = {
                     monitoring?.let { MonitoringSettings(it, monitoringViewModel::setBackground,
                         monitoringViewModel::setDeviceAlerts, monitoringViewModel::setDailyLimit) }

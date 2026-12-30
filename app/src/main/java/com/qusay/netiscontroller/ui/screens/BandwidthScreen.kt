@@ -121,7 +121,7 @@ internal class BandwidthViewModel @Inject constructor(
 @Composable private fun BandwidthEditor(base: QosSnapshot, client: ArpClient?, writable: Boolean, submit: (OperationRequest)->Unit) {
     val q=base.qos
     val c=MaterialTheme.colorScheme
-    val unit=if(client==null) "Mbps" else "KB/s"
+    val unit=stringResource(if(client==null) R.string.unit_megabits_per_second else R.string.unit_kilobytes_per_second)
     val maximum=if(client==null) base.maximum else 65535
     val rule=client?.let { row -> q.rules.singleOrNull { it.macAddr?.let(DeviceMerger::normalizeMac)==DeviceMerger.normalizeMac(row.mac) } }
     val initialUp=if(client==null) q.speedUp else client.qosUpLimit?.toLong() ?: rule?.ceilUp
@@ -139,7 +139,7 @@ internal class BandwidthViewModel @Inject constructor(
     val removePlan=client?.let { base.device(it.mac,"0","0",remove=true) }
     Column(Modifier.fillMaxWidth().pulseIn(200,easing=cssEase).background(c.surface,RoundedCornerShape(21.dp)).padding(horizontal=if(client==null) 14.dp else 0.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
         if(client==null) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
-            Text("QoS",fontWeight=FontWeight.SemiBold,color=c.onSurface)
+            Text(stringResource(R.string.qos_label),fontWeight=FontWeight.SemiBold,color=c.onSurface)
             Switch(checked=enabled,onCheckedChange={enabled=it},enabled=canEdit)
         }
         @Composable fun field(value:String,label:Int,update:(String)->Unit) {
@@ -160,9 +160,10 @@ internal class BandwidthViewModel @Inject constructor(
         text={Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
             client?.let { Text(it.mac) }
             if(disabling) Text(stringResource(R.string.pulse_warn),color=c.error,fontWeight=FontWeight.Bold)
-            if(client==null) Text("QoS: ${if(enabled) "ON" else "OFF"}")
-            Text("${stringResource(R.string.pulse_up,unit)}: ${initialUp ?: "—"} → ${if(remove) "0" else up}")
-            Text("${stringResource(R.string.pulse_down,unit)}: ${initialDown ?: "—"} → ${if(remove) "0" else down}")
+            if(client==null) Text(stringResource(R.string.label_status_summary, stringResource(R.string.qos_label),
+                stringResource(if(enabled) R.string.value_enabled else R.string.value_disabled)))
+            Text(stringResource(R.string.wifi_change_summary, stringResource(R.string.pulse_up,unit), initialUp?.toString() ?: "—", if(remove) "0" else up))
+            Text(stringResource(R.string.wifi_change_summary, stringResource(R.string.pulse_down,unit), initialDown?.toString() ?: "—", if(remove) "0" else down))
             if(!writable) Text(stringResource(R.string.pulse_gate))
         }},confirmButton={TextButton(enabled=writable,onClick={
             val request=when { remove->removePlan; disabling->base.line(false,up,down,confirmed=true); else->proposed }

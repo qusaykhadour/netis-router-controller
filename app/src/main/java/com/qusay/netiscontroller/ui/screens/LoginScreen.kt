@@ -261,7 +261,7 @@ fun LoginScreen(
                 Row(Modifier.heightIn(min = 48.dp).semantics { contentDescription = edit }.clickable(enabled = !isLoggingIn) {
                     hostInput = host.orEmpty(); hostError = false; showHostDialog = true
                 }, horizontalArrangement = Arrangement.spacedBy(11.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(listOfNotNull(detectedModel?.let { "Netis $it" }, host).joinToString("  ·  ").ifBlank { edit }, color = colors.onSurfaceVariant, fontSize = 15.sp)
+                    Text(listOfNotNull(detectedModel?.let { stringResource(R.string.router_brand_model, it) }, host).joinToString("  ·  ").ifBlank { edit }, color = colors.onSurfaceVariant, fontSize = 15.sp)
                     Glyph(Mark.Edit,16)
                 }
             }
@@ -524,7 +524,6 @@ private fun LoginUtilitySlot(visible: Boolean, appearance: AppAppearance, langua
     val mode = stringResource(R.string.appearance_theme)
     val languageOptions = AppLanguage.entries.map { it to
         stringResource(if (it.isRtl) R.string.appearance_arabic else R.string.appearance_english) }
-    // Popup windows can supply the device's resources rather than the app's scoped locale.
     val themeOptions = listOf(
         AppTheme.SYSTEM to stringResource(R.string.appearance_theme_system),
         AppTheme.LIGHT to stringResource(R.string.appearance_theme_light),
@@ -533,7 +532,7 @@ private fun LoginUtilitySlot(visible: Boolean, appearance: AppAppearance, langua
     Row(Modifier.widthIn(max=496.dp).fillMaxWidth().heightIn(min=60.dp).padding(horizontal=28.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             Row(horizontalArrangement=Arrangement.spacedBy(9.dp),verticalAlignment=Alignment.CenterVertically) {
-                Glyph(Mark.Logo); Text("Netis",fontWeight=FontWeight.Bold,fontSize=24.sp,letterSpacing=(-1.1).sp,color=c.onSurface)
+                Glyph(Mark.Logo); Text(stringResource(R.string.router_brand),fontWeight=FontWeight.Bold,fontSize=24.sp,letterSpacing=(-1.1).sp,color=c.onSurface)
             }
         }
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)) {

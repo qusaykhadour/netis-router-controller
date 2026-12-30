@@ -111,7 +111,7 @@ internal fun RouterToolsContent(
                                 selected = item == mode,
                                 onClick = { mode = item },
                                 enabled = !state.busy && !state.diagnosticActive,
-                                label = { Text(item.name) },
+                                label = { Text(stringResource(if (item == DiagnosticMode.Ping) R.string.tools_ping else R.string.tools_traceroute)) },
                                 leadingIcon = if (item == mode) { { Icon(Icons.Default.Check, null) } } else null,
                                 modifier = Modifier.testTag(if (item == DiagnosticMode.Ping) "tools-ping" else "tools-tracert"),
                             )

@@ -11,14 +11,14 @@
     <string name="pe_unsupported">هذا الإجراء غير متاح في التطبيق.</string>
     <string name="pe_upnp">التوصيل والتشغيل التلقائي (UPnP)</string>
     <string name="pe_short_gi">فاصل الحماية القصير</string>
-    <string name="pe_wmm">دعم الوسائط المتعددة عبر Wi-Fi (WMM)</string>
+    <string name="pe_wmm">دعم الوسائط المتعددة عبر الواي فاي (WMM)</string>
     <string name="pe_igmp_proxy">وكيل البث المتعدد (IGMP)</string>
     <string name="pe_igmp_snoop">مراقبة عضوية البث المتعدد (IGMP)</string>
     <string name="pe_row_id">رقم السجل</string>
     <string name="pe_clock_part">جزء من التاريخ والوقت</string>
     <string name="pe_all_protocols">كل البروتوكولات</string>
     <string name="pe_full_day">طوال اليوم</string>
-    <string name="net_static_ip">عنوان ثابت</string>
+    <string name="net_static_ip">عنوان IP ثابت</string>
     <string name="net_stateful_dhcp">تعيين عناوين عبر DHCP</string>
     <string name="net_ap_or_extender">نقطة وصول أو مقوّي إشارة</string>
     <string-array name="pe_filter_types"><item>عنوان IPv4</item><item>عنوان MAC</item><item>اسم النطاق (DNS)</item><item>عنوان IPv6</item></string-array>

@@ -132,6 +132,8 @@ data class WlanData(
 
 internal fun webGuestIndex(radioIndex: Int?): Int? = radioIndex?.takeIf { it in 0..1 }?.plus(2)
 
+enum class WanConnectionType { DHCP, STATIC, PPPOE, DUAL_PPPOE, L2TP, PPTP }
+
 data class WanLanData(
     val identity: RouterIdentity,
     val connected: Boolean?,
@@ -153,7 +155,7 @@ data class WanLanData(
     val nic0Addr: String?,
     val nic1Addr: String?,
     val lanAutoDns: Int?,
-    val connectionType: String? = null,
+    val connectionType: WanConnectionType? = null,
 )
 
 data class TimeData(

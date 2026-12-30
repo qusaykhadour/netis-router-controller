@@ -3,8 +3,10 @@ package com.qusay.netiscontroller.ui
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -14,8 +16,11 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.qusay.netiscontroller.R
 import com.qusay.netiscontroller.data.prefs.AppAppearance
 import com.qusay.netiscontroller.data.prefs.AppLanguage
+import com.qusay.netiscontroller.ui.components.PulseDropdownPopup
+import com.qusay.netiscontroller.ui.components.PulseGlassDialog
 import com.qusay.netiscontroller.ui.screens.settings.ApplicationCards
 import com.qusay.netiscontroller.ui.screens.settings.SystemCards
 import com.qusay.netiscontroller.ui.theme.RouterPresentation
@@ -32,6 +37,31 @@ class PulseAccordionTest {
 
     @Test fun applicationsClosesThePreviousCard() =
         checkAccordion("Port forwarding · Virtual Server", "Dynamic DNS · DDNS") { ApplicationCards {} }
+
+    @Test fun popupUsesAppLanguageForItsOwnResources() {
+        compose.setContent {
+            RouterPresentation(AppAppearance(language = AppLanguage.ARABIC)) {
+                PulseDropdownPopup(expanded = true, onDismissRequest = {}) {
+                    Text(stringResource(R.string.tools_ping))
+                }
+            }
+        }
+        compose.onNode(hasText("اختبار الاستجابة")).assertExists()
+        compose.onNode(hasText("Ping")).assertDoesNotExist()
+    }
+
+    @Test fun dialogUsesAppLanguageForItsOwnResources() {
+        compose.setContent {
+            RouterPresentation(AppAppearance(language = AppLanguage.ARABIC)) {
+                PulseGlassDialog(onDismissRequest = {},
+                    title = { Text(stringResource(R.string.tools_traceroute)) },
+                    confirmButton = { Text(stringResource(R.string.cancel)) })
+            }
+        }
+        compose.onNode(hasText("تتبّع المسار")).assertExists()
+        compose.onNode(hasText("إلغاء")).assertExists()
+        compose.onNode(hasText("Tracert")).assertDoesNotExist()
+    }
 
     private fun checkAccordion(first: String, second: String, cards: @Composable () -> Unit) {
         compose.setContent {

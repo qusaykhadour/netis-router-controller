@@ -3,7 +3,7 @@
     <string name="pulse_password">كلمة مرور الإدارة</string>
     <string name="pulse_remember">تذكّرني وسجّل الدخول تلقائياً</string>
     <string name="pulse_forgot">نسيت كلمة المرور؟</string>
-    <string name="pulse_help">استخدم كلمة مرور إدارة الراوتر، وليست كلمة مرور شبكة Wi-Fi. اسأل مسؤول الشبكة إن لم تكن تعرفها.</string>
+    <string name="pulse_help">استخدم كلمة مرور إدارة الراوتر، وليست كلمة مرور شبكة الواي فاي. اسأل مسؤول الشبكة إن لم تكن تعرفها.</string>
     <string name="pulse_auto">جارٍ الدخول تلقائياً</string>
     <string name="pulse_signing">جارٍ تسجيل الدخول</string>
     <string name="pulse_title">شبكتي</string>
@@ -19,7 +19,7 @@
     <string name="pulse_uptime">مدة التشغيل</string>
     <string name="pulse_clients">الأجهزة المتصلة</string>
     <string name="pulse_count">%1$d أجهزة</string>
-    <string name="pulse_wifi">إعدادات Wi-Fi</string>
+    <string name="pulse_wifi">إعدادات الواي فاي</string>
     <string name="pulse_lan">الشبكة المحلية</string>
     <string name="pulse_wan">الإنترنت</string>
     <string name="pulse_quick">وصول سريع</string>
@@ -29,13 +29,13 @@
     <string name="pulse_block">الحظر</string>
     <string name="pulse_blacklist">قائمة الحظر</string>
     <string name="pulse_per_device">حدود السرعة لكل جهاز</string>
-    <string name="pulse_global">سرعة الخط الإجمالية · QoS</string>
+    <string name="pulse_global">سرعة الخط الإجمالية · جودة الخدمة</string>
     <string name="pulse_up">الرفع (%1$s)</string>
     <string name="pulse_down">التنزيل (%1$s)</string>
     <string name="pulse_range">عدد صحيح من 0 إلى %1$d</string>
-    <string name="pulse_unlimited">من 0 إلى 65535 KB/s · الصفر يعني بدون حدّ لهذا الاتجاه.</string>
-    <string name="pulse_disabled">فعّل QoS أولاً لتحديد سرعة الجهاز.</string>
-    <string name="pulse_warn">تعطيل QoS؟ قد يحذف الراوتر جميع قواعد تحديد السرعة. لن يطلب التطبيق حذفها.</string>
+    <string name="pulse_unlimited">من 0 إلى 65535 كيلوبايت في الثانية. الصفر يعني عدم تحديد السرعة لهذا الاتجاه.</string>
+    <string name="pulse_disabled">فعّل جودة الخدمة أولاً لتحديد سرعة الجهاز.</string>
+    <string name="pulse_warn">هل تريد تعطيل جودة الخدمة؟ قد يحذف الراوتر جميع قواعد تحديد السرعة. لن يطلب التطبيق حذفها.</string>
     <string name="pulse_review">مراجعة التغييرات</string>
     <string name="pulse_remove">إلغاء حدّ السرعة</string>
     <string name="pulse_gate">للمراجعة فقط. الحفظ على الراوتر مقفل لحين التحقّق على الجهاز.</string>

@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.qusay.netiscontroller.R
@@ -41,12 +42,13 @@ import com.qusay.netiscontroller.ui.components.PulseHeroCard
 import com.qusay.netiscontroller.ui.components.PulseHeroGutter
 import com.qusay.netiscontroller.ui.components.ScreenHeader
 import com.qusay.netiscontroller.ui.components.StatusBanner
+import com.qusay.netiscontroller.ui.components.dataSizeLabel
+import com.qusay.netiscontroller.ui.components.percentLabel
+import com.qusay.netiscontroller.ui.components.uptimeLabel
 import com.qusay.netiscontroller.ui.theme.successAccent
 import com.qusay.netiscontroller.ui.theme.warningAccent
-import com.qusay.netiscontroller.util.Formatters
 import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 
 @Composable
 fun DashboardSection(
@@ -90,10 +92,10 @@ fun DashboardSection(
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Metric(
                         stringResource(R.string.dashboard_speed),
-                        Formatters.bytesPerSecond(snapshot.connSpeedBytesPerSec) ?: stringResource(R.string.unavailable),
+                        dataSizeLabel(snapshot.connSpeedBytesPerSec, perSecond = true) ?: stringResource(R.string.unavailable),
                         MaterialTheme.colorScheme.primary, Modifier.weight(1f),
                     )
-                    val total = todayUsage?.takeIf { it.buckets.isNotEmpty() }?.let { Formatters.bytes(it.estimatedBytes) }
+                    val total = todayUsage?.takeIf { it.buckets.isNotEmpty() }?.let { dataSizeLabel(it.estimatedBytes) }
                     Metric(
                         stringResource(R.string.usage_today_title), total ?: stringResource(R.string.usage_no_samples_dashboard),
                         MaterialTheme.colorScheme.secondary, Modifier.weight(1f),
@@ -143,11 +145,11 @@ private fun DashboardDetails(
     todayUsage: UsageSummary?,
     lastSampleAt: Long?,
 ) {
-    val time = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
+    val time = SimpleDateFormat("HH:mm:ss", LocalConfiguration.current.locales[0])
     InfoCard(stringResource(R.string.dashboard_router), icon = Icons.Outlined.Router) {
         InfoRow(stringResource(R.string.dashboard_version), snapshot.version)
         InfoRow(stringResource(R.string.dashboard_device_name), snapshot.deviceName)
-        InfoRow(stringResource(R.string.uptime), Formatters.uptime(snapshot.uptimeSeconds))
+        InfoRow(stringResource(R.string.uptime), uptimeLabel(snapshot.uptimeSeconds))
         InfoRow(stringResource(R.string.deny_rules), state.filter?.list?.count { it.rule == 0 }?.toString())
         state.dashboardUpdatedAt?.let {
             InfoRow(stringResource(R.string.dashboard_status), stringResource(R.string.dashboard_last_updated, time.format(Date(it))))
@@ -164,15 +166,15 @@ private fun DashboardDetails(
         InfoRow(stringResource(R.string.dashboard_lan), listOfNotNull(snapshot.lanIp, snapshot.lanSubnetMask).joinToString(" / ").ifBlank { null })
     }
     InfoCard(stringResource(R.string.router_info), icon = Icons.Outlined.MonitorHeart) {
-        InfoRow(stringResource(R.string.dashboard_cpu), Formatters.percent(snapshot.cpuPercent))
-        InfoRow(stringResource(R.string.dashboard_ram), Formatters.percent(snapshot.memPercent))
+        InfoRow(stringResource(R.string.dashboard_cpu), percentLabel(snapshot.cpuPercent))
+        InfoRow(stringResource(R.string.dashboard_ram), percentLabel(snapshot.memPercent))
         InfoRow(stringResource(R.string.dashboard_temperature), stringResource(R.string.dashboard_temperature_unsupported))
     }
     if (todayUsage != null && todayUsage.buckets.isNotEmpty()) {
         InfoCard(stringResource(R.string.usage_today_title)) {
-            InfoRow(stringResource(R.string.usage_estimated_total), Formatters.bytes(todayUsage.estimatedBytes))
+            InfoRow(stringResource(R.string.usage_estimated_total), dataSizeLabel(todayUsage.estimatedBytes))
             if (todayUsage.coverageRatio > 0.0) {
-                InfoRow(stringResource(R.string.usage_coverage), String.format(Locale.US, "%.1f%%", todayUsage.coverageRatio * 100.0))
+                InfoRow(stringResource(R.string.usage_coverage), stringResource(R.string.value_percent_decimal, todayUsage.coverageRatio * 100.0))
             }
             lastSampleAt?.let { InfoRow(stringResource(R.string.usage_dashboard_last_sample), time.format(Date(it))) }
         }

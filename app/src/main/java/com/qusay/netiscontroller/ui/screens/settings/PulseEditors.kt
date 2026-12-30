@@ -58,25 +58,25 @@ internal val LocalPulseReader = staticCompositionLocalOf<PulseReader?> { null }
 private class PulseSubmission(val available: Boolean, val submit: (Feature, String, Fields) -> Unit)
 private val LocalPulseSubmission = staticCompositionLocalOf<PulseSubmission?> { null }
 
-private class Entry(val page: Feature, val mark: Mark, val label: Int, val detail: String? = null)
+private class Entry(val page: Feature, val mark: Mark, val label: Int, val detail: Int? = null)
 private val advanced = Entry(ADVANCED, Mark.Gear, R.string.pe_advanced)
 private val guest = Entry(GUEST, Mark.Guest, R.string.pe_guest)
 private val wireless = listOf(Entry(POWER, Mark.Speed, R.string.pe_power), Entry(WPS, Mark.Wifi, R.string.wifi_wps),
     Entry(EXTENDER, Mark.Router, R.string.pe_extender), advanced)
 private val applications = listOf(Entry(PORT, Mark.Port, R.string.pe_port), Entry(DMZ, Mark.Router, R.string.pe_dmz),
     Entry(DDNS, Mark.Globe, R.string.pe_ddns), Entry(REMOTE, Mark.Network, R.string.pe_remote), Entry(IGMP, Mark.Multicast, R.string.pe_igmp),
-    Entry(VPN, Mark.Shield, R.string.pe_vpn), Entry(IP, Mark.Ban, R.string.pe_control, "IPv4 · MAC · DNS · IPv6"),
+    Entry(VPN, Mark.Shield, R.string.pe_vpn), Entry(IP, Mark.Ban, R.string.pe_control, R.string.tech_address_filters),
     Entry(IPTV, Mark.Tv, R.string.pe_iptv))
 private val system = listOf(Entry(PASSWORD, Mark.Gear, R.string.pe_password), Entry(WATCHDOG, Mark.Network, R.string.pe_watch),
     Entry(SCHEDULE, Mark.Clock, R.string.pe_schedule), Entry(TIME, Mark.Clock, R.string.pe_time), Entry(RESET, Mark.Ban, R.string.pe_reset),
     Entry(REBOOT, Mark.Restart, R.string.tools_reboot), Entry(FIRMWARE, Mark.Router, R.string.pe_upgrade),
     Entry(BACKUP, Mark.System, R.string.pe_backup_restore), Entry(LOG, Mark.Apps, R.string.pe_log),
-    Entry(DIAGNOSTIC, Mark.Speed, R.string.tools_diagnostics, "Ping · Traceroute"))
+    Entry(DIAGNOSTIC, Mark.Speed, R.string.tools_diagnostics, R.string.tools_diagnostic_methods))
 
 @Composable internal fun ApplicationCards(open: (String) -> Unit) {
     EditorAccordion(applications) { i, page ->
         if (page == VPN) Glass(i, horizontalPadding = 0.dp) {
-            PulseLine(Mark.Speed, stringResource(R.string.pulse_limits), "QoS") { open(PulseRoutes.QOS) }
+            PulseLine(Mark.Speed, stringResource(R.string.pulse_limits), stringResource(R.string.qos_label)) { open(PulseRoutes.QOS) }
         }
     }
     Glass(7, horizontalPadding = 0.dp) {
@@ -110,7 +110,7 @@ private val system = listOf(Entry(PASSWORD, Mark.Gear, R.string.pe_password), En
 
 @Composable private fun EditorCard(entry: Entry, order: Int, expanded: Boolean, toggle: () -> Unit, wlan: WlanData? = null,
     openTools: (() -> Unit)? = null, openReboot: (() -> Unit)? = null) {
-    PulseCard(order, entry.mark, entry.label, entry.detail, expanded, toggle) {
+    PulseCard(order, entry.mark, entry.label, entry.detail?.let { stringResource(it) }, expanded, toggle) {
         var page by remember { mutableStateOf(entry.page) }
         if (entry.page == IP) {
             val types = listOf(IP, MAC, DNS, IPV6)
@@ -275,7 +275,7 @@ private fun Fields.toMutableStateMapCopy() = mutableStateMapOf<String, String>()
 @Composable private fun EditorDraft.SummaryValue(key: String, value: String) {
     if (key in listOf("mode_name", "wl_link", "app", "wl_idx", "multiple_sele", "access", "new_pwd_confirm", "type") ||
         key.endsWith("_set") || key.endsWith("List") || key.endsWith("List_set")) {
-        if (page == DIAGNOSTIC && key == "type") Caption(if (value == "1") "Ping" else "Traceroute")
+        if (page == DIAGNOSTIC && key == "type") Caption(stringResource(if (value == "1") R.string.tools_ping else R.string.tools_traceroute))
         if (key == "default_set") Text(stringResource(R.string.pe_reset))
         if (key == "reboot_set") Text(stringResource(R.string.tools_reboot_summary))
         if (key == "wps_set" && value == "mkpin") Text(stringResource(R.string.pe_pin))
@@ -295,13 +295,13 @@ private fun Fields.toMutableStateMapCopy() = mutableStateMapOf<String, String>()
         "IpAddr", "pingWdogIp" -> R.string.tools_target; "ntpEnabled" -> R.string.pe_ntp; "ntpTimeZone" -> R.string.pe_zone
         "upnpEnabled" -> R.string.pe_upnp; "preambleType" -> R.string.pe_preamble; "shortGI" -> R.string.pe_short_gi
         "wmm" -> R.string.pe_wmm; "dmzEnabled" -> R.string.pe_dmz; "ddnsEnabled", "pingWdogEnable" -> R.string.pe_enabled
-        "remoteHTTP", "remoteSSH", "remotePING", "remoteTR069" -> R.string.pe_remote
+        "remoteHTTP", "remoteSSH", "remotePING", "remoteTR069" -> remoteServiceLabel(key.removePrefix("remote"))
         "igmpProxyEnabled" -> R.string.pe_igmp_proxy; "igmpSnoopEnabled" -> R.string.pe_igmp_snoop
         "iptvPort" -> R.string.pe_lan; "time" -> R.string.pe_when
         "macAddr" -> R.string.mac_address; "id" -> R.string.pe_row_id
         "date", "date2", "date3", "time2", "time3" -> R.string.pe_clock_part
         "host" -> R.string.pe_src; "port" -> R.string.pe_service_port
-        in vpnKeys -> R.string.pe_vpn
+        in vpnKeys -> vpnServiceLabel(key)
         in (1..4).map { "iptvLan${it}Mode" } -> R.string.pe_lan
         "vlanNetVid", "vlanIptvVid", "vlanVoipVid" -> R.string.pe_netvid
         "vlanNetPri", "vlanIptvPri", "vlanVoipPri" -> R.string.pe_priority
@@ -310,11 +310,18 @@ private fun Fields.toMutableStateMapCopy() = mutableStateMapOf<String, String>()
         else -> null
     }
     val formatted = when {
-        key == "proto" -> when (value) { "1" -> "TCP"; "2" -> "UDP"; "3" -> if (page == PORT) "TCP + UDP" else stringResource(R.string.pe_all_protocols); "4" -> "ICMP"; else -> "ICMPv6" }
-        key == "encrypt" -> when (value) { "0" -> stringResource(R.string.net_open); "2" -> "WPA-PSK"; "4" -> "WPA2-PSK"; else -> "WPA/WPA2-PSK" }
+        key == "proto" -> stringResource(when (value) {
+            "1" -> R.string.tech_tcp; "2" -> R.string.tech_udp
+            "3" -> if (page == PORT) R.string.tech_tcp_udp else R.string.pe_all_protocols
+            "4" -> R.string.tech_icmp; else -> R.string.tech_icmpv6
+        })
+        key == "encrypt" -> stringResource(when (value) {
+            "0" -> R.string.net_open; "2" -> R.string.security_wpa_psk; "4" -> R.string.security_wpa2_psk
+            else -> R.string.security_wpa_wpa2_psk
+        })
         key == "ddnsType" -> if (value == "5") "www.noip.com" else "www.dyndns.com"
-        key == "rfPower" -> "$value%"
-        key == "ntpTimeZone" -> "GMT${if (get("gmt").startsWith('-')) "" else "+"}${get("gmt")}"
+        key == "rfPower" -> value.toIntOrNull()?.let { stringResource(R.string.value_percent_integer, it) } ?: value
+        key == "ntpTimeZone" -> stringResource(R.string.tech_gmt_offset, "${if (get("gmt").startsWith('-')) "" else "+"}${get("gmt")}")
         key == "autoUpdate" -> stringArrayResource(R.array.pe_updates)[value.toInt()]
         key == "rule" -> stringArrayResource(R.array.pe_actions)[value.toInt()]
         key.endsWith("FilterMode") -> stringArrayResource(R.array.pe_modes)[value.toInt()]
