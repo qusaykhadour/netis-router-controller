@@ -17,14 +17,14 @@ internal tailrec fun Context.credentialActivity(): Activity? = when (this) {
     else -> null
 }
 
-internal suspend fun getRouterPassword(activity: Activity, id: String): String? = try {
+internal suspend fun getRouterPasswordCredential(activity: Activity, id: String): PasswordCredential? = try {
     val request = GetCredentialRequest(
         credentialOptions = listOf(GetPasswordOption(allowedUserIds = setOf(id), isAutoSelectAllowed = false)),
         preferImmediatelyAvailableCredentials = true,
     )
     val credential = CredentialManager.create(activity).getCredential(activity, request).credential as? PasswordCredential
     // Older providers may not honor allowedUserIds. Never fill a credential for another router.
-    credential?.takeIf { it.id == id }?.password?.takeIf { it.isNotBlank() }
+    credential?.takeIf { it.id == id && it.password.isNotBlank() }
 } catch (_: GetCredentialException) {
     null // Cancelled, not configured, or no matching account: fall back to the editable field.
 } catch (_: SecurityException) {

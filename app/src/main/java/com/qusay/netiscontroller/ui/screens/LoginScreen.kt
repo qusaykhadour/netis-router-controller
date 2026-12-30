@@ -45,6 +45,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -56,6 +58,8 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.qusay.netiscontroller.data.prefs.AppAppearance
 import com.qusay.netiscontroller.data.prefs.AppLanguage
 import com.qusay.netiscontroller.data.prefs.AppTheme
@@ -68,6 +72,7 @@ import com.qusay.netiscontroller.ui.components.PulseGlassDialog
 import com.qusay.netiscontroller.ui.components.PulsePopupOption
 import com.qusay.netiscontroller.ui.components.bringFocusedInputIntoView
 import com.qusay.netiscontroller.ui.components.bringInputIntoViewWhen
+import java.util.UUID
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -83,6 +88,30 @@ enum class LoginFailure {
     INVALID_HOST,
     INITIAL_PASSWORD_REQUIRED,
     UNKNOWN,
+}
+
+internal class LoginDraftStore : ViewModel() {
+    class Draft {
+        val id = UUID.randomUUID().toString()
+        val password = mutableStateOf("")
+        val filledAccount = mutableStateOf<String?>(null)
+    }
+
+    private var savedDraft: Draft? = null
+
+    // Save only an opaque ID; passwords must not go into the saved-instance-state Bundle.
+    val saver = Saver<Draft, String>(
+        save = { draft ->
+            savedDraft = draft.takeIf { it.password.value.isNotEmpty() }
+            savedDraft?.id
+        },
+        restore = { id -> savedDraft?.takeIf { it.id == id }?.also { savedDraft = null } },
+    )
+
+    fun newDraft(): Draft {
+        savedDraft = null
+        return Draft()
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalComposeUiApi::class)
@@ -106,17 +135,22 @@ fun LoginScreen(
     passwordManagerId: String? = null,
     onManagedPasswordLogin: ((String, String) -> Unit)? = null,
 ) {
-    var password by remember(detectedHost) { mutableStateOf("") }
-    var filledAccount by remember(detectedHost) { mutableStateOf<String?>(null) }
+    val signedIn = auth is AuthState.LoggedIn
+    val hasPasswordForm = !signedIn && auth !is AuthState.NeedsInitialPassword
+    val draftStore = viewModel<LoginDraftStore>()
+    val draft = key(detectedHost, hasPasswordForm) {
+        rememberSaveable(saver = draftStore.saver) { draftStore.newDraft() }
+    }
+    var password by draft.password
+    var filledAccount by draft.filledAccount
     var lookingUpPassword by remember(passwordManagerId) { mutableStateOf(false) }
     var passwordFocused by remember(detectedHost) { mutableStateOf(false) }
-    var passwordVisible by remember { mutableStateOf(false) }
+    var passwordVisible by remember(draft) { mutableStateOf(false) }
     var showHostDialog by remember { mutableStateOf(false) }
     var hostInput by remember { mutableStateOf(detectedHost.orEmpty()) }
     var hostError by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
     var help by remember { mutableStateOf(false) }
-    val signedIn = auth is AuthState.LoggedIn
     var introduced by remember { mutableStateOf(!showSplash) }
     val splashFinished by rememberUpdatedState(onSplashShown)
     val loginExitFinished by rememberUpdatedState(onExitFinished)
@@ -151,8 +185,9 @@ fun LoginScreen(
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val pickerId = passwordManagerId.takeIf { formVisible && !isLoggingIn && !showHostDialog && !help &&
-        onManagedPasswordLogin != null && auth !is AuthState.NeedsInitialPassword }
+        onManagedPasswordLogin != null && hasPasswordForm }
     val currentPickerId by rememberUpdatedState(pickerId)
+    val currentDraft by rememberUpdatedState(draft)
     val openPasswordPicker: ((() -> Unit) -> Boolean)? = if (activity != null && pickerId != null) {
         { manualEntry ->
             if (password.isNotEmpty()) false else {
@@ -160,12 +195,14 @@ fun LoginScreen(
                     lookingUpPassword = true
                     scope.launch {
                         try {
-                            val saved = getRouterPassword(activity, pickerId)
-                            if (currentPickerId == pickerId && password.isEmpty()) {
-                                if (saved == null) manualEntry() else {
+                            val credential = getRouterPasswordCredential(activity, pickerId)
+                            if (currentDraft === draft && currentPickerId == pickerId && password.isEmpty()) {
+                                if (credential == null) manualEntry() else {
                                     passwordVisible = false
-                                    filledAccount = pickerId
-                                    password = saved
+                                    filledAccount = credential.id
+                                    password = credential.password
+                                    focus.clearFocus()
+                                    keyboard?.hide()
                                 }
                             }
                         } finally {
