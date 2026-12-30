@@ -1,20 +1,36 @@
 package com.qusay.netiscontroller.data.operations
 
 import com.qusay.netiscontroller.data.router.CgiOutcome
+import com.qusay.netiscontroller.data.router.FakeCredentialStore
+import com.qusay.netiscontroller.data.router.GatewayCandidateSource
+import com.qusay.netiscontroller.data.router.GatewayDiscovery
+import com.qusay.netiscontroller.data.router.InMemoryCookieJar
+import com.qusay.netiscontroller.data.router.NetisCgiClient
 import com.qusay.netiscontroller.data.router.NetisPaths
+import com.qusay.netiscontroller.data.router.NetisRouterApi
 import com.qusay.netiscontroller.data.router.RouterWriteTransport
+import com.qusay.netiscontroller.data.router.SessionManager
+import com.qusay.netiscontroller.data.prefs.RouterPreferences
 import com.qusay.netiscontroller.di.OperationsModule
+import com.qusay.netiscontroller.testutil.InMemoryPreferencesDataStore
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
+import okhttp3.OkHttpClient
 import org.junit.Assert.*
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class RouterToolsGatewayTest {
-    @Test fun productionGateStopsEveryToolBeforeAnyTransport() = runTest {
+    @Test fun productionGateStopsEveryToolBeforeAnyTransportWhenLoggedOut() = runTest {
         val wire = Wire()
-        val tools = RouterToolsGateway(wire, OperationsModule.provideToolsWriteGate())
+        val cookies = InMemoryCookieJar()
+        val client = NetisCgiClient(OkHttpClient.Builder().cookieJar(cookies).build(), cookies)
+        val api = NetisRouterApi(client)
+        val prefs = RouterPreferences(InMemoryPreferencesDataStore())
+        val discovery = GatewayDiscovery(GatewayCandidateSource { emptyList() }, client, api, prefs)
+        val session = SessionManager(client, api, FakeCredentialStore(), prefs, discovery)
+        val tools = RouterToolsGateway(wire, OperationsModule.provideToolsWriteGate(session))
         for (request in listOf(ping(), stop(), OperationRequest.reboot())) {
             assertEquals(OperationResult.Failure(OperationFailure.NotEnabled), tools.execute(request) { error("Unexpected tick") })
         }

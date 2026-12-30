@@ -192,7 +192,6 @@ class RouterRepository @Inject constructor(
                             dns2 = dashboard.dns2 ?: info.dns2,
                             connSpeedBytesPerSec = dashboard.connSpeedBytesPerSec ?: info.connSpeedBytesPerSec,
                             connected = dashboard.connected ?: info.connected,
-                            uptimeSeconds = dashboard.uptimeSeconds ?: info.uptimeSeconds,
                         )
                         snapshotStore.put(SnapshotKey.INFO, info, now)
                         _state.update { it.copy(info = info, infoUpdatedAt = now) }
@@ -324,12 +323,13 @@ class RouterRepository @Inject constructor(
         return result
     }
 
-    internal suspend fun qosSnapshot(): QosSnapshot? {
+    internal suspend fun qosSnapshot(allowReauthentication: Boolean = true): QosSnapshot? {
         val active = session.authState.value as? AuthState.LoggedIn ?: return null
-        val core = (session.authorized { api.readRouterState() } as? ApiResult.Success)?.value ?: return null
+        val stateResult = if (allowReauthentication) session.authorized { api.readRouterState() } else api.readRouterState()
+        val core = (stateResult as? ApiResult.Success)?.value ?: return null
         val router = core.stWanMacAddr?.let(DeviceMerger::normalizeMac) ?: return null
-        val qos = (refreshQos() as? ApiResult.Success)?.value ?: return null
-        if (session.authState.value != active || core.qosEnabled != qos.enabled || core.qosRuleNum != qos.ruleCount) return null
+        val qos = ((if (allowReauthentication) refreshQos() else api.readQos()) as? ApiResult.Success)?.value ?: return null
+        if (session.authState.value !== active || core.qosEnabled != qos.enabled || core.qosRuleNum != qos.ruleCount) return null
         return QosSnapshot(qos, core.arpList, router)
     }
 
@@ -370,11 +370,14 @@ class RouterRepository @Inject constructor(
             .filter { it.isNotEmpty() }
             .toSet()
         return ProtectedDevices(
+            localIps = managingIpv4Addresses(),
             routerMacs = routerMacs,
             routerIps = routerIps,
             gatewayIps = gatewayIps,
         )
     }
+
+    internal fun managingIpv4Addresses(): Set<String> = session.managingIpv4Addresses()
 
     /** On-demand system log read. Never cached and never logged. */
     suspend fun refreshSysLog(): ApiResult<SysLogData> = session.authorized { api.readSysLog() }

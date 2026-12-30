@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pe_unloaded">Router settings have not been read.</string>
+    <string name="pe_confirm_action">Confirm: %1$s</string>
+    <string name="pe_live_warning">This sends changes to the router. The app will read them back to check the result.</string>
+    <string name="pe_partial">An earlier step was verified, but a later step was not. Reload to see what changed.</string>
+    <string name="pe_protected">This change could block the managing device, or its identity could not be confirmed.</string>
+    <string name="pe_password_relogin">You will need to sign in again with the new admin password.</string>
+    <string name="pe_password_verified">The new admin password was verified. Sign in again to continue.</string>
+    <string name="pe_clear_warning">This permanently removes all entries shown in this list.</string>
+    <string name="pe_unsupported">This operation is not available in the app.</string>
+    <string name="pe_upnp">UPnP</string>
+    <string name="pe_short_gi">Short guard interval</string>
+    <string name="pe_wmm">Wi-Fi multimedia (WMM)</string>
+    <string name="pe_igmp_proxy">IGMP proxy</string>
+    <string name="pe_igmp_snoop">IGMP snooping</string>
+    <string name="pe_row_id">Entry number</string>
+    <string name="pe_clock_part">Date and time component</string>
+    <string name="pe_all_protocols">All protocols</string>
+    <string name="pe_full_day">All day</string>
+    <string name="net_static_ip">Static IP</string>
+    <string name="net_stateful_dhcp">Stateful DHCP</string>
+    <string name="net_ap_or_extender">Access Point or Extender</string>
+    <string-array name="pe_filter_types"><item>IPv4</item><item>MAC</item><item>Domain (DNS)</item><item>IPv6</item></string-array>
+    <string-array name="pe_iptv_modes"><item>Auto</item><item>Bridge</item><item>VLAN</item></string-array>
+    <string-array name="pe_iptv_port_modes"><item>Internet</item><item>IPTV</item><item>IP phone</item></string-array>
+    <string-array name="pe_regions"><item>China</item><item>United States</item><item>Europe</item><item>NCC</item><item>CIS</item></string-array>
+    <string-array name="pe_zone_locations">
+        <item>Majuro</item><item>Midway Islands</item><item>Honolulu</item><item>Juneau</item><item>Los Angeles</item>
+        <item>Salt Lake City</item><item>Mexico City</item><item>New York</item><item>Caracas</item><item>Bavaria</item>
+        <item>Washington</item><item>Ponta Delgada</item><item>London</item><item>Berlin</item><item>Athens</item>
+        <item>Moscow</item><item>Abu Dhabi</item><item>Islamabad</item><item>Dhaka</item><item>Bangkok</item>
+        <item>Beijing</item><item>Tokyo</item><item>Canberra</item><item>Honiara</item><item>Wellington</item>
+    </string-array>
+</resources>

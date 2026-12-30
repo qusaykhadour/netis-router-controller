@@ -55,6 +55,7 @@ fun SettingsScreen(
     appearance: AppAppearance = AppAppearance(),
     onLanguageChange: (AppLanguage) -> Unit = {},
     onThemeChange: (AppTheme) -> Unit = {},
+    onOpenReboot: (() -> Unit)? = null,
 ) {
     Column(
         modifier = modifier.fillMaxSize().pulseBackground().imePadding().pulseVerticalScroll()
@@ -72,7 +73,7 @@ fun SettingsScreen(
                 SettingsLink(R.string.settings_router_info, Icons.Outlined.Router, onOpenRouterInfo)
             }
         }
-        SystemCards()
+        SystemCards(openTools = onOpenTools, openReboot = onOpenReboot)
         Caption(stringResource(R.string.pe_settings))
         AppearanceSettings(appearance, onLanguageChange, onThemeChange)
         monitoringSettings?.invoke()

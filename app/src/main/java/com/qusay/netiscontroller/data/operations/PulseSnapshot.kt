@@ -7,13 +7,22 @@ import com.qusay.netiscontroller.data.router.WlanData
 import com.qusay.netiscontroller.data.router.bool01
 import com.qusay.netiscontroller.data.router.toWlanData
 import com.qusay.netiscontroller.data.router.wlanObjectAt
+import com.qusay.netiscontroller.data.router.webGuestIndex
 
-internal class PulseSnapshot(val values: Fields, val rows: List<Fields> = emptyList()) {
+internal class PulseSnapshot(val values: Fields, val rows: List<Fields> = emptyList(), val hasRows: Boolean = false) {
+    fun sameSettings(other: PulseSnapshot, page: Feature): Boolean {
+        val volatile = when (page) {
+            TIME -> setOf("date", "date2", "date3", "time", "time2", "time3", "time_now")
+            DDNS -> setOf("ddnsInfo")
+            else -> emptySet()
+        }
+        return values - volatile == other.values - volatile && (page == LOG || rows == other.rows) && hasRows == other.hasRows
+    }
     override fun toString() = "PulseSnapshot(redacted)"
 }
 
-private fun JsonObject.value(key: String) = get(key)?.takeIf { it.isJsonPrimitive }?.asString
-private fun JsonObject.objects(key: String) = get(key)?.takeIf { it.isJsonArray }?.asJsonArray?.toList().orEmpty()
+internal fun JsonObject.value(key: String) = get(key)?.takeIf { it.isJsonPrimitive }?.asString
+internal fun JsonObject.objects(key: String) = get(key)?.takeIf { it.isJsonArray }?.asJsonArray?.toList().orEmpty()
     .mapNotNull { it.takeIf { obj -> obj.isJsonObject }?.asJsonObject }
 private fun JsonObject.pick(keys: String) = keys.split(' ').mapNotNull { k -> value(k)?.let { k to it } }.toMap().toMutableMap()
 private fun MutableMap<String, String>.decode(key: String) {
@@ -49,7 +58,7 @@ internal fun wirelessFields(page: Feature, wlan: WlanData?): Fields = buildMap {
 
 private fun rowValues(page: Feature, item: JsonObject): Fields {
     if (page == LOG) return item.pick("id time msg")
-    val values = item.pick("id comment day time rule proto ipAddr extPort intPort macAddr url srcHost destHost host port")
+    val values = item.pick("id type comment day time rule proto ipAddr extPort intPort macAddr url srcHost destHost host port")
     with(values) {
         decode("comment"); decode("url")
         if (get("time") == "all") remove("time") else splitField("time", "-", "from", "until")
@@ -60,15 +69,16 @@ private fun rowValues(page: Feature, item: JsonObject): Fields {
             if (host == "0 ::/128") put("kind", "0")
             else {
                 put("kind", host.substringBefore(',')); put("address", host.substringAfter(',').substringBefore('/'))
-                put("prefix", host.substringAfter('/', "128"))
+                if ('/' in host) put("prefix", host.substringAfter('/'))
             }
+            Unit
         }
     }
     return values
 }
 
 /** Do not carry raw responses, PSKs, PINs, or management credentials into the UI. */
-internal fun snapshot(page: Feature, json: JsonObject): PulseSnapshot {
+internal fun snapshot(page: Feature, json: JsonObject, editorSecrets: Boolean = false): PulseSnapshot {
     val prefix = filterPrefixes[page]
     val list = when (page) {
         PORT -> "portFwList"; SCHEDULE -> "scheduleList"; LOG -> "sys_log_list"
@@ -76,7 +86,12 @@ internal fun snapshot(page: Feature, json: JsonObject): PulseSnapshot {
     }
     val rows = list?.let { json.objects(it).map { item -> rowValues(page, item) } }.orEmpty()
     val fields = when (page) {
-        POWER, WPS, ADVANCED, GUEST -> wirelessFields(page, json.toWlanData())
+        POWER, WPS, ADVANCED, GUEST -> wirelessFields(page, json.toWlanData()).toMutableMap().apply {
+            if (page == GUEST && editorSecrets) {
+                val index = get("radio")?.toIntOrNull()?.let(::webGuestIndex)
+                index?.let { json.wlanObjectAt(it)?.value("wpaPsk") }?.let { Base64Codec.decodeUtf8(it) }?.let { put("wpaPsk", it) }
+            }
+        }
         EXTENDER -> json.pick("dhcpEnabled").apply {
             val index = json.value("wl2g_idx")?.toIntOrNull()?.takeIf { it in 0..1 }
             if (index != null) {
@@ -87,7 +102,12 @@ internal fun snapshot(page: Feature, json: JsonObject): PulseSnapshot {
         }
         PORT -> json.pick("portFwEnabled portFwNum")
         DMZ -> json.pick("dmzEnabled dmzHost")
-        DDNS -> json.pick("ddnsInfo ddnsEnabled ddnsType ddnsDomainName").apply { decode("ddnsDomainName") }
+        DDNS -> json.pick("ddnsInfo ddnsEnabled ddnsType ddnsDomainName").apply {
+            decode("ddnsDomainName")
+            if (editorSecrets) for (key in listOf("ddnsUsername", "ddnsPassword")) {
+                json.value(key)?.let { Base64Codec.decodeUtf8(it) }?.let { put(key, it) }
+            }
+        }
         REMOTE -> buildMap {
             for (s in services) {
                 val parts = json.value("remote$s")?.split(',')
@@ -130,5 +150,14 @@ internal fun snapshot(page: Feature, json: JsonObject): PulseSnapshot {
             json.bool01(flag)?.let { put(flag, if (it) "1" else "0") }
         }
     }
-    return PulseSnapshot(normalized, rows)
+    val listSize = list?.let { json[it]?.takeIf { it.isJsonArray }?.asJsonArray?.size() }
+    val totalKey = when (page) {
+        PORT -> "portFwNum"; SCHEDULE -> "scheduleRuleNum"
+        else -> prefix?.let { "${it}FilterNum" }
+    }
+    val hasRows = listSize != null && listSize == rows.size &&
+        (totalKey == null || json.value(totalKey)?.toIntOrNull() == listSize) &&
+        (page == LOG || rows.all { it["id"]?.toIntOrNull()?.let { id -> id >= 0 } == true } &&
+            rows.map { it["id"] }.toSet().size == rows.size)
+    return PulseSnapshot(normalized, rows, hasRows)
 }

@@ -4,6 +4,7 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.qusay.netiscontroller.data.operations.networkFields
+import com.qusay.netiscontroller.data.operations.networkCredentialsMatch
 import com.qusay.netiscontroller.data.operations.primaryWan
 import com.qusay.netiscontroller.data.operations.Feature
 import com.qusay.netiscontroller.data.operations.WifiSettings
@@ -78,7 +79,7 @@ class NetisRouterApi @Inject constructor(
     override suspend fun readRouterInfo(): ApiResult<RouterInfo> = readApp("routerInfo") { json ->
         RouterInfo(
             identity = json.identity(),
-            uptimeSeconds = json.long("uptime"),
+            uptimeSeconds = null, // The repository polls routerState for uptime separately.
             cpuPercent = json.int("cpu"),
             memPercent = json.int("mem"),
             connSpeedBytesPerSec = json.long("conn_speed"),
@@ -183,9 +184,17 @@ class NetisRouterApi @Inject constructor(
     internal suspend fun addressReservations() = readApp("dhcpInfo", ::reservations)
     internal suspend fun operationMode() = readApp("mode", ::modeFields)
 
+    internal suspend fun verifyNetworkCredentials(fields: Map<String, String>): ApiResult<Boolean> {
+        val mode = "opmode_set" in fields
+        return readApp(if (mode) "mode" else "wan_lan") { networkCredentialsMatch(it, fields, mode) }
+    }
+
     internal suspend fun readPreview(page: Feature) = readApp(requireNotNull(page.readApp), page == Feature.LOG) {
         snapshot(page, it)
     }
+
+    internal suspend fun <T> readPulse(page: Feature, map: (JsonObject) -> T) =
+        readApp(requireNotNull(page.readApp), page == Feature.LOG, map)
 
     private suspend fun <T> readApp(app: String, map: (JsonObject) -> T): ApiResult<T> = readApp(app, false, map)
 

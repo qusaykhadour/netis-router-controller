@@ -10,9 +10,13 @@ class SystemPreviewTest {
     private fun bad(page: Feature, values: Fields, action: String = "save") {
         assertThrows(IllegalArgumentException::class.java) { review(page, values, action) }
     }
-    @Test fun noActionCanOpenWriter() {
-        assertFalse(previewGate.enabled)
-        for (page in listOf(RESET, REBOOT, BACKUP, PASSWORD, WIFI_SCHEDULE)) assertNull(page.readApp)
+    @Test fun previewOnlySystemActionsCannotBuildLiveSteps() {
+        for (page in listOf(RESET, REBOOT, BACKUP, WIFI_SCHEDULE)) {
+            assertNull(page.readApp)
+            assertFalse(page.canApply("save"))
+            assertThrows(IllegalArgumentException::class.java) { liveSteps(page, emptyMap(), "save") }
+        }
+        assertNull(PASSWORD.readApp)
     }
     @Test fun passwordRequiresMatchAndDoesNotRetainEitherValue() {
         val text = "unit-only-input"

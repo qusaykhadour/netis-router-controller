@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pe_unloaded">لم تُقرأ إعدادات الراوتر بعد.</string>
+    <string name="pe_confirm_action">تأكيد: %1$s</string>
+    <string name="pe_live_warning">سيُرسل التطبيق التغييرات إلى الراوتر، ثم يعيد قراءة حالته للتحقق من النتيجة.</string>
+    <string name="pe_partial">تم التحقق من خطوة سابقة، لكن تعذّر تأكيد خطوة لاحقة. أعد القراءة لمعرفة ما تغيّر.</string>
+    <string name="pe_protected">قد يقطع هذا التغيير اتصال جهاز الإدارة، أو تعذّر التحقّق من هويته.</string>
+    <string name="pe_password_relogin">ستحتاج إلى تسجيل الدخول مرة أخرى بكلمة مرور الإدارة الجديدة.</string>
+    <string name="pe_password_verified">تم التحقق من كلمة مرور الإدارة الجديدة. سجّل الدخول مجدداً للمتابعة.</string>
+    <string name="pe_clear_warning">سيحذف هذا الإجراء كل السجلات المعروضة في القائمة نهائياً.</string>
+    <string name="pe_unsupported">هذا الإجراء غير متاح في التطبيق.</string>
+    <string name="pe_upnp">التوصيل والتشغيل التلقائي (UPnP)</string>
+    <string name="pe_short_gi">فاصل الحماية القصير</string>
+    <string name="pe_wmm">دعم الوسائط المتعددة عبر Wi-Fi (WMM)</string>
+    <string name="pe_igmp_proxy">وكيل البث المتعدد (IGMP)</string>
+    <string name="pe_igmp_snoop">مراقبة عضوية البث المتعدد (IGMP)</string>
+    <string name="pe_row_id">رقم السجل</string>
+    <string name="pe_clock_part">جزء من التاريخ والوقت</string>
+    <string name="pe_all_protocols">كل البروتوكولات</string>
+    <string name="pe_full_day">طوال اليوم</string>
+    <string name="net_static_ip">عنوان ثابت</string>
+    <string name="net_stateful_dhcp">تعيين عناوين عبر DHCP</string>
+    <string name="net_ap_or_extender">نقطة وصول أو مقوّي إشارة</string>
+    <string-array name="pe_filter_types"><item>عنوان IPv4</item><item>عنوان MAC</item><item>اسم النطاق (DNS)</item><item>عنوان IPv6</item></string-array>
+    <string-array name="pe_iptv_modes"><item>تلقائي</item><item>جسر</item><item>شبكة محلية افتراضية (VLAN)</item></string-array>
+    <string-array name="pe_iptv_port_modes"><item>الإنترنت</item><item>تلفاز الإنترنت</item><item>هاتف الإنترنت</item></string-array>
+    <string-array name="pe_regions"><item>الصين</item><item>الولايات المتحدة</item><item>أوروبا</item><item>تايوان (NCC)</item><item>رابطة الدول المستقلة (CIS)</item></string-array>
+    <string-array name="pe_zone_locations">
+        <item>ماجورو</item><item>جزر ميدواي</item><item>هونولولو</item><item>جونو</item><item>لوس أنجلوس</item>
+        <item>سولت ليك سيتي</item><item>مكسيكو سيتي</item><item>نيويورك</item><item>كاراكاس</item><item>بافاريا</item>
+        <item>واشنطن</item><item>بونتا ديلغادا</item><item>لندن</item><item>برلين</item><item>أثينا</item>
+        <item>موسكو</item><item>أبوظبي</item><item>إسلام آباد</item><item>دكا</item><item>بانكوك</item>
+        <item>بكين</item><item>طوكيو</item><item>كانبيرا</item><item>هونيارا</item><item>ويلينغتون</item>
+    </string-array>
+</resources>

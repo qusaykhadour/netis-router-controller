@@ -73,6 +73,11 @@ class NetworkUtils @Inject constructor(
         return network.takeIf { routes.any { it.isDefaultRoute && it.gateway?.hostAddress == host } }
     }
 
+    internal fun managingIpv4Addresses(host: String): Set<String> = directGatewayNetwork(host)?.let { network ->
+        connectivityManager.getLinkProperties(network)?.linkAddresses.orEmpty()
+            .mapNotNull { (it.address as? java.net.Inet4Address)?.hostAddress }.toSet()
+    }.orEmpty()
+
     fun isInternetAvailable(): Boolean {
         val network = connectivityManager.activeNetwork ?: return false
         val capabilities = connectivityManager.getNetworkCapabilities(network) ?: return false

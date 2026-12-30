@@ -42,7 +42,6 @@ data class OperationRequest(
         fun blockMac(mac: String, nextRuleId: Int, commentB64: String = "") = OperationRequest(
             OperationType.BlockMac,
             mapOf(
-                "mode_name" to "skk_set",
                 "app" to "mac_filter",
                 "macFilterList" to "add",
                 "id" to nextRuleId.toString(),
@@ -196,5 +195,10 @@ class OperationExecutor(private val gateway: RouterOperationGateway) {
 
     suspend fun run(request: OperationRequest, onRebootTick: (Int) -> Unit): OperationResult = mutex.withLock {
         gateway.execute(request, onRebootTick)
+    }
+
+    internal suspend fun <T> exclusive(block: suspend () -> T): T? {
+        if (!mutex.tryLock()) return null
+        return try { block() } finally { mutex.unlock() }
     }
 }

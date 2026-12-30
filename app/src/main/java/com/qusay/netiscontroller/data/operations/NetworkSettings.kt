@@ -1,6 +1,7 @@
 package com.qusay.netiscontroller.data.operations
 
 import com.qusay.netiscontroller.data.router.Base64Codec
+import com.qusay.netiscontroller.data.router.AuthState
 import java.net.Inet6Address
 import java.net.InetAddress
 
@@ -8,6 +9,7 @@ internal typealias Fields = Map<String, String>
 
 internal data class NetworkSnapshot(
     val host: String, val config: Fields, val book: Reservations?, val mode: Fields,
+    val session: AuthState.LoggedIn? = null,
 ) {
     val canShare get() = config["type"] in listOf("1", "2") && config["dhcp"] == "2"
     override fun toString() = "NetworkSnapshot(redacted)"
@@ -190,11 +192,11 @@ internal data class Wan6(
 ) {
     override fun toString() = "Wan6(redacted)"
     fun plan(before: NetworkSnapshot): NetworkPlan {
-        require(kind in 0..2)
         val f = form("ipv6_configure", false)
         f["wan"] = "mod"; f["ipv6_set"] = "save"; f["id"] = "1"; f["ifIndex"] = "1"
         f["ver"] = if (enabled) "3" else "1"
         if (!enabled) return f.configPlan()
+        require(kind in 0..2)
         f["ipv6Type"] = if (kind == 2) "2" else "1"; f["ipv6Dhcp"] = (kind == 1).flag()
         if (kind == 1) {
             f["ipv6WanIpAddr"] = "${ip.ip6()}/${prefix.number(1..128)}"; f["ipv6WanDefGw"] = "${gateway.ip6()}/0"
@@ -245,11 +247,12 @@ internal data class ModeInput(
             f["wpaPsk"] = Base64Codec.encodeUtf8(if (encryption == 0) "" else password)
             if (mode == Mode.WISP) f["wispWanId"] = "0" else f["wlanAlias"] = "0"
             if (mode == Mode.EXTENDER || encryption != 0) {
-                require(keyType in 1..2)
+                if (mode == Mode.EXTENDER) require(keyType in 1..2)
                 f["wpaPskType"] = if (mode == Mode.WISP) "2" else keyType.toString(); f["wpaPskFormat"] = "0"
             }
         }
-        val expected = f - setOf("opmode_set", "wl_link", "wpaPsk")
+        // Slot selection and branch markers are not root response settings.
+        val expected = f - setOf("opmode_set", "wl_link", "wpaPsk", "wispWanId", "wlanAlias", "dnsMode")
         return NetworkPlan(f) { after -> expected.all { (k, v) -> after.mode[k] == v } }
     }
 }

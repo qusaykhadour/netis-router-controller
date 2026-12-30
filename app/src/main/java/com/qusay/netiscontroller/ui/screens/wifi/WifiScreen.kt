@@ -88,7 +88,8 @@ fun WifiContent(
 ) {
     val wlan = state.wlan
     val radio = wlan?.radio
-    val main = wlan?.mainSlot
+    val main = wlan?.let { data -> data.mainSlot?.takeIf { it.index == data.wl2gIdx } }
+    val unavailable = stringResource(R.string.unavailable)
     Column(
         modifier = modifier.fillMaxSize().pulseBackground().imePadding().pulseVerticalScroll()
             .padding(start = PulseHeroGutter, end = PulseHeroGutter, top = 22.dp, bottom = PulseScrollBottomPadding),
@@ -111,11 +112,11 @@ fun WifiContent(
                 InfoRow(stringResource(R.string.ssid), main.ssid)
                 InfoRow(
                     stringResource(R.string.label_status),
-                    statusLabel(main.enabledState),
+                    statusLabel(main.enabledState) ?: unavailable,
                 )
                 InfoRow(
                     stringResource(R.string.wifi_hidden_network),
-                    visibilityLabel(main.hiddenState),
+                    visibilityLabel(main.hiddenState) ?: unavailable,
                 )
                 InfoRow(stringResource(R.string.security_type), securityLabel(main.encrypt))
                 InfoRow(stringResource(R.string.wifi_mode_label), modeLabel(main.wlanBand))
@@ -124,7 +125,7 @@ fun WifiContent(
                 InfoRow(stringResource(R.string.wifi_actual_channel), radio?.actualChannel?.toString())
                 InfoRow(
                     stringResource(R.string.wifi_wps),
-                    statusLabel(main.wscEnabled),
+                    statusLabel(main.wscEnabled) ?: unavailable,
                 )
                 InfoRow(stringResource(R.string.wifi_tx_power), main.rfPower?.let { "$it%" })
                 if (editable != null && onApplyWifi != null) {
@@ -135,7 +136,11 @@ fun WifiContent(
                 }
                 if (wifiStatus != null) Text(stringResource(wifiStatus), style = MaterialTheme.typography.bodySmall)
             }
+        }
 
+        WifiGuestNetworks(wlan)
+
+        if (main != null) {
             val clients = radio?.clients.orEmpty()
             val clientTitle = if (radio?.clientsReported == true) stringResource(R.string.wifi_clients_count, clients.size)
             else stringResource(R.string.wifi_clients_unavailable)
@@ -159,14 +164,13 @@ fun WifiContent(
                     }
                 }
             }
+        }
 
-            if (header == null) {
-                IconButton(onClick = onRefresh, modifier = Modifier.align(Alignment.End)) {
-                    Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.dashboard_refresh))
-                }
+        if (header == null) {
+            IconButton(onClick = onRefresh, modifier = Modifier.align(Alignment.End)) {
+                Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.dashboard_refresh))
             }
         }
-        WifiGuestNetworks(wlan)
         WirelessCards(wlan)
     }
 }
@@ -174,9 +178,11 @@ fun WifiContent(
 @Composable
 internal fun WifiGuestNetworks(wlan: WlanData?) {
     if (wlan == null) return
+    // Multiple SSID is the web admin's specific guest slot, not any secondary WLAN.
+    val guestIndex = wlan.wl2gIdx?.takeIf { it >= 0 }?.plus(2)
+    val guest = wlan.webGuestSlot?.takeIf { it.index == guestIndex }
     InfoCard(title = stringResource(R.string.wifi_guest_networks), icon = Icons.Outlined.Group) {
         Spacer(Modifier.height(8.dp))
-        val guest = wlan.webGuestSlot
         if (guest == null) Text(stringResource(R.string.unavailable))
         else {
             GuestRow(guest)
@@ -187,10 +193,11 @@ internal fun WifiGuestNetworks(wlan: WlanData?) {
 
 @Composable
 private fun GuestRow(guest: WlanSlot) {
+    val unavailable = stringResource(R.string.unavailable)
     InfoRow(stringResource(R.string.ssid), guest.ssid)
-    InfoRow(stringResource(R.string.label_status), statusLabel(guest.enabledState))
+    InfoRow(stringResource(R.string.label_status), statusLabel(guest.enabledState) ?: unavailable)
     InfoRow(stringResource(R.string.net_security), securityLabel(guest.encrypt))
-    InfoRow(stringResource(R.string.wifi_hidden_network), visibilityLabel(guest.hiddenState))
+    InfoRow(stringResource(R.string.wifi_hidden_network), visibilityLabel(guest.hiddenState) ?: unavailable)
 }
 
 @Composable private fun statusLabel(value: Boolean?): String? = value?.let {

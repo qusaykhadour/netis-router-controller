@@ -31,15 +31,15 @@ internal fun DraftInput.application(page: Feature): Fields = when (page) {
     DDNS -> previewForm("ddns") {
         val off = flag("ddnsEnabled") == "0"
         put("ddns_set", "add"); put("ddnsEnabled", flag("ddnsEnabled")); put("ddnsType", choice("ddnsType", "0", "5"))
-        for (key in listOf("ddnsUsername", "ddnsPassword")) put(key, if (text(key, 32, off).isEmpty()) "" else MASKED)
+        for (key in listOf("ddnsUsername", "ddnsPassword")) put(key, secret(key, 32, off))
         if (!off) host("ddnsDomainName")
         put("ddnsDomainName", b64("ddnsDomainName", 64, off))
     }
     REMOTE -> previewForm("remote_access", true) {
         put("remote_set", "1")
-        for (s in services) if (flag("${s}Absent") != "1") {
+        for (s in services) if (!(present("${s}Absent") && flag("${s}Absent") == "1")) {
             val port = if (s == "PING") 0 else number("${s}Port", 1..65535)
-            val mask = flag("${s}Lan").toInt() + 2 * flag("${s}Wan").toInt()
+            val mask = (if (s == "PING" && !present("${s}Lan")) 0 else flag("${s}Lan").toInt()) + 2 * flag("${s}Wan").toInt()
             put("remote$s", "$port,$mask")
         }
         require(services.any { containsKey("remote$it") })

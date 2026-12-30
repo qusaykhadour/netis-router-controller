@@ -56,6 +56,8 @@ import java.util.Locale
 fun DeviceDetailScreen(
     onBack: () -> Unit,
     viewModel: DeviceDetailViewModel = hiltViewModel(),
+    onBlockDevice: (String) -> Unit = {},
+    onUnblockDevice: (String) -> Unit = {},
 ) {
     val device by viewModel.device.collectAsStateWithLifecycle()
     val routerState by viewModel.routerState.collectAsStateWithLifecycle()
@@ -66,6 +68,8 @@ fun DeviceDetailScreen(
         onSaveMetadata = { name, category, icon ->
             device?.let { viewModel.updateMetadata(it.mac, name, category, icon) }
         },
+        onBlockDevice = onBlockDevice,
+        onUnblockDevice = onUnblockDevice,
     )
 }
 

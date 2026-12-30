@@ -169,6 +169,22 @@ class NetisRouterApiTest {
     }
 
     @Test
+    fun `routerInfo trailing commas are cleaned without reading uptime or altering text`() = runBlocking {
+        enqueue("""{"deviceName":"test,}","uptime":"999","wan":[{"id":"1",},],}""")
+        val info = (api.readRouterInfo() as ApiResult.Success).value
+        assertEquals("test,}", info.deviceName)
+        assertNull(info.uptimeSeconds)
+        assertNull(info.wirelessRate)
+        assertNull(info.flash)
+        assertEquals(1, server.requestCount)
+
+        enqueue("""{"uptime":"0",}""")
+        assertEquals(0L, (api.readRouterState() as ApiResult.Success).value.uptimeSeconds)
+        enqueue("""{"model":"WF2409E",}""")
+        assertNull((api.readRouterState() as ApiResult.Success).value.uptimeSeconds)
+    }
+
+    @Test
     fun `html response maps to SessionExpired and non object json to InvalidResponse`() = runBlocking {
         enqueue("<html>login</html>")
         assertEquals(ApiResult.Failure(ApiFailure.SessionExpired), api.readBase())

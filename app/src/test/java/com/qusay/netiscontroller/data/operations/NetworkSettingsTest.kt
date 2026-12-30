@@ -200,6 +200,26 @@ class NetworkSettingsTest {
         assertEquals(1, count)
     }
 
+    @Test fun wanCredentialReadbackMustMatchWithoutPuttingCredentialsInSnapshot() {
+        val plan = wan(WanKind.PPPOE).plan()
+        val wanted = plan.fields.getValue("pppPassword")
+        val user = plan.fields.getValue("pppUsername")
+        fun json(password: String) = JsonParser.parseString(
+            """{"wan":[{"id":"1","ifIndex":"1","pppUsername":"$user","pppPassword":"$password"}]}"""
+        ).asJsonObject
+        assertTrue(networkCredentialsMatch(json(wanted), plan.fields, mode = false))
+        assertFalse(networkCredentialsMatch(json(""), plan.fields, mode = false))
+        assertFalse(wanted in networkFields(json(wanted)).values)
+    }
+
+    @Test fun operationModeReadsDocumentedWirelessSlotRatherThanRootFields() {
+        val plan = ModeInput(Mode.WISP, ssid = "Test", password = "fixture-pass", encryption = 4).plan(base)
+        val config = JsonParser.parseString("""{"opMode":"2","dhcpEnabled":"11","wl2g_idx":"0",
+            "wlan":[{}, {}, {}, {}, {}, {"wlanEnabled":"1","ssid":"VGVzdA==","encrypt":"4","wpaPskType":"2","wpaPskFormat":"0"}]}""").asJsonObject
+        assertTrue(plan.matches(base.copy(mode = modeFields(config))))
+        assertFalse(plan.matches(base.copy(mode = modeFields(config).minus("ssid"))))
+    }
+
     @Test fun staleBaselineNeverPosts() = runBlocking {
         val gateway = NetworkGateway(open, { base.copy(host = "changed") }) { _, _ -> error("post") }
         assertEquals(NetworkResult.STALE, gateway.apply(base, lan.plan(base)))

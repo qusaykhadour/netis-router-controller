@@ -63,7 +63,10 @@ fun RouterInfoContent(
                 stringResource(R.string.dashboard_device_name),
                 info?.deviceName ?: wanLan?.deviceName ?: dashboard?.deviceName,
             )
-            InfoRow(stringResource(R.string.uptime), Formatters.uptime(info?.uptimeSeconds ?: dashboard?.uptimeSeconds))
+            InfoRow(
+                stringResource(R.string.uptime),
+                dashboard?.uptimeSeconds?.let { Formatters.uptime(it) } ?: unavailable,
+            )
             InfoRow(stringResource(R.string.dashboard_cpu), Formatters.percent(info?.cpuPercent ?: dashboard?.cpuPercent))
             InfoRow(stringResource(R.string.dashboard_ram), Formatters.percent(info?.memPercent ?: dashboard?.memPercent))
             InfoRow(stringResource(R.string.label_wireless_rate), info?.wirelessRate)
@@ -94,8 +97,6 @@ fun RouterInfoContent(
         InfoCard(title = stringResource(R.string.dashboard_health), icon = Icons.Outlined.MonitorHeart) {
             Spacer(Modifier.height(8.dp))
             InfoRow(stringResource(R.string.temperature), unavailable)
-            InfoRow(stringResource(R.string.label_fiber), unavailable)
-            InfoRow(stringResource(R.string.label_dsl), unavailable)
         }
         Text(
             text = stringResource(R.string.unsupported_note),

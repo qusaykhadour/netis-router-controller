@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -90,10 +91,15 @@ internal fun NetworkEditor(state: RouterRepositoryState, route: String, open: (S
         }
         Panel.values().forEach { panel ->
             val summary = when (panel) {
-                Panel.WAN -> state.wanLan?.connectionType
+                Panel.WAN -> WanKind.from(snapshot?.config.orEmpty())?.let { stringArrayResource(R.array.net_wan_types)[it.ordinal] }
                 Panel.LAN -> snapshot?.config?.get("lanIpAddr") ?: state.wanLan?.lanIpAddr
                 Panel.BINDINGS -> snapshot?.book?.count?.toString()
-                Panel.MODE -> when (snapshot?.mode?.get("opMode")) { "0" -> "Router"; "2" -> "WISP"; "1" -> "AP / Extender"; else -> null }
+                Panel.MODE -> when (snapshot?.mode?.get("opMode")) {
+                    "0" -> stringArrayResource(R.array.net_modes)[0]
+                    "2" -> stringArrayResource(R.array.net_modes)[2]
+                    "1" -> stringResource(R.string.net_ap_or_extender)
+                    else -> null
+                }
                 Panel.STATUS -> null
             }
             PulseCard(panel.ordinal + 1, panel.icon, panel.label, summary, selected == panel,
@@ -205,14 +211,15 @@ internal class EditorActions(val before: NetworkSnapshot, val writable: Boolean,
                              val apply: (NetworkPlan) -> Unit, val block: (Binding, Boolean) -> Unit)
 
 @Composable
-internal fun EditorActions.Review(summary: String, title: Int = R.string.net_review, invalid: Int = R.string.net_invalid,
+internal fun EditorActions.Apply(summary: String, title: Int = R.string.net_apply, invalid: Int = R.string.net_invalid,
                                   build: () -> NetworkPlan) {
     var plan by remember { mutableStateOf<NetworkPlan?>(null) }
     var error by remember(summary, title) { mutableStateOf(false) }
     OutlinedButton(onClick = {
         plan = try { build() } catch (_: IllegalArgumentException) { null }
         error = plan == null
-    }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(stringResource(title)) }
+    }, enabled = writable && !busy, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.net_apply)) }
+    if (!writable) Hint(R.string.net_locked)
     if (error) Hint(invalid, true)
     plan?.let { command ->
         ReviewDialog(title, summary, if (command.reboot) R.string.net_reboot else R.string.net_warning,
@@ -222,9 +229,9 @@ internal fun EditorActions.Review(summary: String, title: Int = R.string.net_rev
 
 @Composable internal fun ReviewDialog(title: Int, summary: String, warning: Int, enabled: Boolean,
                                       close: () -> Unit, submit: () -> Unit) {
-    PulseGlassDialog(onDismissRequest = close, title = { Text(stringResource(title)) }, text = {
+    PulseGlassDialog(onDismissRequest = close, title = { Text(stringResource(R.string.pe_confirm_action, stringResource(title))) }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(summary); Hint(warning, true); if (!enabled) Hint(R.string.net_locked)
+            Text(summary); Hint(warning, true); Hint(R.string.pe_live_warning); if (!enabled) Hint(R.string.net_locked)
         }
     }, confirmButton = { Button(onClick = submit, enabled = enabled) { Text(stringResource(R.string.net_apply)) } },
         dismissButton = { TextButton(onClick = close) { Text(stringResource(R.string.net_cancel)) } })

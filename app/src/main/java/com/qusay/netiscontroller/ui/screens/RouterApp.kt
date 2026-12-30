@@ -140,6 +140,10 @@ fun RouterApp(viewModel: AppViewModel = hiltViewModel()) {
         LaunchedEffect(viewModel) {
             viewModel.appearanceSaveFailures.collect { snackbar.showSnackbar(errorMessage) }
         }
+        val resources by rememberUpdatedState(LocalContext.current.resources)
+        LaunchedEffect(reader) {
+            reader.results.collect { message -> snackbar.showSnackbar(resources.getString(message)) }
+        }
         Box(Modifier.fillMaxSize()) {
             RouterAppContent(
                 uiState = uiState,
@@ -348,7 +352,14 @@ private fun LoggedInScaffold(
                     route = AppRoutes.DEVICE_DETAIL,
                     arguments = listOf(navArgument("mac") { type = NavType.StringType }),
                 ) {
-                    DeviceDetailScreen(onBack = { navController.popBackStack() })
+                    val toggleDevice: (String) -> Unit = { mac ->
+                        currentDevices.firstOrNull { it.mac.equals(mac, ignoreCase = true) }?.let(onToggleMacFilter)
+                    }
+                    DeviceDetailScreen(
+                        onBack = { navController.popBackStack() },
+                        onBlockDevice = toggleDevice,
+                        onUnblockDevice = toggleDevice,
+                    )
                 }
                 composable(AppRoutes.USAGE) {
                     if (usageScreen != null) usageScreen() else EmptyUsageScreen()
@@ -357,6 +368,7 @@ private fun LoggedInScaffold(
                     SettingsScreen(
                         onOpenRouterInfo = { navController.navigate(AppRoutes.ROUTER_INFO) },
                         onOpenTools = { navController.navigate(AppRoutes.ROUTER_TOOLS) { launchSingleTop = true } },
+                        onOpenReboot = { open("${AppRoutes.ROUTER_TOOLS}/restart") },
                         onLogout = onLogout,
                         exportMessage = exportMessage,
                         onExport = onExport,
@@ -377,6 +389,9 @@ private fun LoggedInScaffold(
                 }
                 composable(AppRoutes.ROUTER_TOOLS) {
                     RouterToolsScreen(onBack = { navController.popBackStack() })
+                }
+                composable("${AppRoutes.ROUTER_TOOLS}/restart") {
+                    RouterToolsScreen(onBack = { navController.popBackStack() }, confirmRebootOnEntry = true)
                 }
             }
         }

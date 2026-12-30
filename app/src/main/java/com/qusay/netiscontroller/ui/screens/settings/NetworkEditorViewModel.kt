@@ -30,7 +30,7 @@ internal class NetworkEditorViewModel @Inject constructor(private val store: Net
             try {
                 val result = action?.invoke()
                 val snapshot = when (result) {
-                    null, NetworkResult.VERIFIED, NetworkResult.STALE -> store.read()
+                    null, NetworkResult.VERIFIED, NetworkResult.STALE, NetworkResult.UNVERIFIED -> store.read()
                     NetworkResult.RECONNECT -> null
                     else -> previous.baseline
                 }

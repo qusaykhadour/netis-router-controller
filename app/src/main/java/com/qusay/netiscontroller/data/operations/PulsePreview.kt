@@ -4,7 +4,7 @@ import com.qusay.netiscontroller.data.operations.Feature.*
 import com.qusay.netiscontroller.data.router.Base64Codec
 import com.qusay.netiscontroller.data.router.webGuestIndex
 
-/** Only these read modules may be requested. No submit capability is exposed by this editor. */
+/** Only explicitly listed Netis modules can be requested by the editors. */
 internal enum class Feature(val readApp: String? = null) {
     POWER("wlan"), GUEST("wlan"), WPS("wlan"), EXTENDER("mode"), ADVANCED("wlan"), WIFI_SCHEDULE,
     PORT("portMapping"), DMZ("portMapping"), DDNS("ddns"), REMOTE("remoteACL"), IGMP("igmp"), VPN("vpn"),
@@ -13,7 +13,6 @@ internal enum class Feature(val readApp: String? = null) {
     FIRMWARE("upgrade"), BACKUP, LOG("sys_log"), DIAGNOSTIC,
 }
 
-internal val previewGate: RouterWriteGate = DisabledRouterWriteGate()
 internal val dayBits = listOf(32, 16, 8, 4, 2, 1, 64)
 internal const val MASKED = "••••"
 internal class Preview(val steps: List<Fields>) {
@@ -21,13 +20,30 @@ internal class Preview(val steps: List<Fields>) {
 }
 
 internal fun review(page: Feature, values: Fields, action: String = "save"): Preview {
-    val input = DraftInput(values, action)
+    return Preview(pulseSteps(page, DraftInput(values, action)))
+}
+
+internal fun Feature.canApply(action: String): Boolean = when (this) {
+    WIFI_SCHEDULE, RESET, FIRMWARE, BACKUP, REBOOT, DIAGNOSTIC -> false
+    WPS -> action == "save"
+    PORT, SCHEDULE -> action in setOf("add", "mod", "del", "del_all")
+    IP, MAC, DNS, IPV6 -> action in setOf("save", "add", "mod", "del", "del_all")
+    LOG -> action == "del_all"
+    else -> action == "save"
+}
+
+internal fun liveSteps(page: Feature, values: Fields, action: String): List<Fields> {
+    require(page.canApply(action))
+    return pulseSteps(page, DraftInput(values, action, live = true))
+}
+
+private fun pulseSteps(page: Feature, input: DraftInput): List<Fields> {
     val steps = when (page) {
         POWER, GUEST, WPS, EXTENDER, ADVANCED, WIFI_SCHEDULE -> input.wireless(page)
         PASSWORD, WATCHDOG, SCHEDULE, TIME, RESET, REBOOT, FIRMWARE, BACKUP, LOG, DIAGNOSTIC -> input.system(page)
         else -> listOf(input.application(page))
     }
-    return Preview(steps)
+    return steps
 }
 
 internal fun previewForm(app: String?, short: Boolean = false, fill: MutableMap<String,String>.() -> Unit): Fields =
@@ -39,11 +55,12 @@ internal fun previewForm(app: String?, short: Boolean = false, fill: MutableMap<
     }
 
 /** Input lives only for validation. The output has no raw or reversibly encoded passwords. */
-internal class DraftInput(private val values: Fields, val action: String) {
+internal class DraftInput(private val values: Fields, val action: String, private val live: Boolean = false) {
     fun text(key: String, max: Int = 64, optional: Boolean = false): String = values[key].orEmpty().also { s ->
         require(s.length <= max && (optional || s.isNotBlank()) && s.none { it.isISOControl() })
     }
-    fun flag(key: String) = (values[key] ?: "0").also { require(it == "0" || it == "1") }
+    fun flag(key: String) = (values[key] ?: if (live) throw IllegalArgumentException() else "0")
+        .also { require(it == "0" || it == "1") }
     fun number(key: String, range: IntRange): Int {
         val s = text(key, 10)
         require(s.all { it in '0'..'9' })
@@ -75,6 +92,10 @@ internal class DraftInput(private val values: Fields, val action: String) {
         return s
     }
     fun b64(key: String, max: Int, optional: Boolean = false) = Base64Codec.encodeUtf8(text(key, max, optional))
+    fun secret(key: String, max: Int, optional: Boolean = false): String = text(key, max, optional).let {
+        when { it.isEmpty() -> ""; live -> Base64Codec.encodeUtf8(it); else -> MASKED }
+    }
+    fun present(key: String) = values.containsKey(key)
     override fun toString() = "DraftInput(redacted)"
 }
 
@@ -92,7 +113,7 @@ internal fun DraftInput.wireless(page: Feature): List<Fields> {
             put("ssid", b64("ssid", 31)); put("wlanEnabled", choice("wlanEnabled", "0", "1")); put("broadSSID", choice("broadSSID", "0", "1"))
             val code = choice("encrypt", "0", "2", "4", "6")
             put("encrypt", code)
-            if (code != "0") { require(text("wpaPsk", 63).length >= 8); put("wpaPsk", MASKED) }
+            if (code != "0") { require(text("wpaPsk", 63).isValidPassphrase()); put("wpaPsk", secret("wpaPsk", 63)) }
         })
         WPS -> listOf(previewForm(null) {
             require(action == "pin" || action == "save")
@@ -104,7 +125,7 @@ internal fun DraftInput.wireless(page: Feature): List<Fields> {
             val input = ModeInput(Mode.EXTENDER, ssid = text("ssid", 32), password = text("wpaPsk", 63, true),
                 encryption = choice("encrypt", "0", "2", "4", "6").toInt(), keyType = number("wpaPskType", 1..2))
             val plan = input.plan(NetworkSnapshot("", emptyMap(), null, mode))
-            listOf(plan.fields + ("wpaPsk" to if (input.encryption == 0) "" else MASKED))
+            listOf(plan.fields + ("wpaPsk" to if (input.encryption == 0) "" else secret("wpaPsk", 63)))
         }
         ADVANCED -> listOf(previewForm("upnp") {
             put("upnp_set", "save"); put("upnpEnabled", flag("upnpEnabled"))

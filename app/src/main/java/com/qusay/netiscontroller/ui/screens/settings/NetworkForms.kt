@@ -36,12 +36,17 @@ import com.qusay.netiscontroller.domain.blocking.MacFilterMode
 private fun Fields.wan(kind: WanKind): Wan4 {
     val active = WanKind.from(this) == kind
     fun field(name: String) = if (active) get(name).orEmpty() else ""
-    return Wan4(kind, get("mac").orEmpty().ifBlank { get("st_wanMacAddr").orEmpty() },
-        field(kind.mtuKey).ifBlank { kind.maxMtu.toString() }, staticLink = field("dhcp") == "1",
+    return Wan4(kind, get("mac").orEmpty(), field(kind.mtuKey), staticLink = field("dhcp") == "1",
         ip = field("ipAddr"), mask = field("subMask"), gateway = field("defGw"),
         server = field(if (kind.type == "2") "servName" else "servDomain"), ac = field("acName"),
-        mppe = field("mppe") == "1", dns1 = if (field("dnsMode") == "1") field("dns1") else "",
-        dns2 = if (field("dnsMode") == "1") field("dns2") else "")
+        mppe = field("mppe") == "1", dns1 = field("dns1"), dns2 = field("dns2"))
+}
+
+private fun Fields.flag(key: String): Boolean? = when (get(key)) { "0" -> false; "1" -> true; else -> null }
+
+@Composable private fun FlagChoice(label: Int, value: Boolean?, change: (Boolean) -> Unit) {
+    Choice(label, listOf(stringResource(R.string.value_disabled), stringResource(R.string.value_enabled)),
+        when (value) { false -> 0; true -> 1; null -> -1 }) { change(it == 1) }
 }
 
 @Composable internal fun WanEditor(actions: EditorActions) {
@@ -54,11 +59,17 @@ private fun Fields.wan(kind: WanKind): Wan4 {
     Choice(R.string.net_type, names, kind?.ordinal ?: -1) { kind = WanKind.values()[it] }
     val k = kind ?: return
     var input by remember(k) { mutableStateOf(f.wan(k)) }
+    val active = WanKind.from(f) == k
+    var staticLink by remember(k) { mutableStateOf(if (active) f.flag("dhcp") else null) }
+    var mppe by remember(k) { mutableStateOf(if (active) f.flag("mppe") else null) }
+    var manualDns by remember(k) { mutableStateOf(if (active) f.flag("dnsMode") else null) }
     if (k.type != "1") Account(input.user, input.password) { u, p -> input = input.copy(user = u, password = p) }
     if (k.dual) {
-        Choice(R.string.net_link, listOf("DHCP", "Static IP"), if (input.staticLink) 1 else 0) { input = input.copy(staticLink = it == 1) }
+        Choice(R.string.net_link, listOf("DHCP", stringResource(R.string.net_static_ip)), when (staticLink) { false -> 0; true -> 1; null -> -1 }) {
+            staticLink = it == 1; input = input.copy(staticLink = it == 1)
+        }
         if (k != WanKind.DUAL) Field(R.string.net_server, input.server, max = 64) { input = input.copy(server = it) }
-        if (k == WanKind.PPTP) Toggle(R.string.net_mppe, input.mppe) { input = input.copy(mppe = it) }
+        if (k == WanKind.PPTP) FlagChoice(R.string.net_mppe, mppe) { mppe = it; input = input.copy(mppe = it) }
     }
     if (input.hasIp) {
         Field(R.string.ip_address, input.ip) { input = input.copy(ip = it) }
@@ -77,36 +88,55 @@ private fun Fields.wan(kind: WanKind): Wan4 {
     }
     Field(R.string.net_mtu, input.mtu, number = true, max = 4) { input = input.copy(mtu = it) }
     Text("576–${k.maxMtu}", style = MaterialTheme.typography.bodySmall)
-    Hint(R.string.net_blank_dns)
-    Dns(input.dns1, input.dns2) { a, b -> input = input.copy(dns1 = a, dns2 = b) }
+    Choice(R.string.dashboard_dns, listOf(stringResource(R.string.net_auto), stringResource(R.string.net_manual_dns)),
+        when (manualDns) { false -> 0; true -> 1; null -> -1 }) { manualDns = it == 1 }
+    if (manualDns != false) Dns(input.dns1, input.dns2) { a, b -> input = input.copy(dns1 = a, dns2 = b) }
     if (k.type == "2") {
         Field(R.string.net_service, input.server, max = 31) { input = input.copy(server = it) }
         Field(R.string.net_ac, input.ac, max = 31) { input = input.copy(ac = it) }
     }
+    val dnsSummary = if (manualDns == true) listOf(input.dns1, input.dns2).filter(String::isNotEmpty).joinToString()
+        else stringResource(R.string.net_auto)
+    val mppeSummary = stringResource(if (input.mppe) R.string.value_enabled else R.string.value_disabled)
     val summary = buildList {
         add(names[k.ordinal]); add("MAC  ${input.mac}"); add("MTU  ${input.mtu}")
         if (input.hasIp) add("${input.ip} / ${input.mask}  ${if (k == WanKind.DUAL) "" else input.gateway}")
-        add("DNS  " + listOf(input.dns1, input.dns2).filter(String::isNotEmpty).joinToString().ifBlank { "Auto" })
+        add("DNS · $dnsSummary")
         if (k.type != "1") add("${input.server}  ${input.ac}  ••••••")
-        if (k == WanKind.PPTP) add("MPPE  " + if (input.mppe) "ON" else "OFF")
+        if (k == WanKind.PPTP) add("MPPE · $mppeSummary")
     }.joinToString("\n")
-    actions.Review(summary) { input.plan() }
+    actions.Apply(summary) {
+        val manual = requireNotNull(manualDns)
+        require(!k.dual || staticLink != null)
+        require(k != WanKind.PPTP || mppe != null)
+        require(!manual || input.dns1.isNotBlank() || input.dns2.isNotBlank())
+        (if (manual) input else input.copy(dns1 = "", dns2 = "")).plan()
+    }
 }
 
 @Composable private fun WanV6Editor(actions: EditorActions) {
     val f = actions.before.config
-    val names = listOf(stringResource(R.string.net_auto), "Static IP", "PPPoEv6")
+    val names = listOf(stringResource(R.string.net_auto), stringResource(R.string.net_static_ip), "PPPoEv6")
+    var enabled by remember { mutableStateOf(when (f["ver"]) { "1" -> false; "3" -> true; else -> null }) }
+    var share by remember { mutableStateOf(f.flag("ipv6PppSession")) }
+    var manualPrefix by remember { mutableStateOf(f.flag("ipv6PdEnable")) }
+    var manualDns by remember { mutableStateOf(f.flag("ipv6DnsAuto")) }
     var input by remember {
-        val kind = when { f["ipv6Type"] == "2" -> 2; f["ipv6Dhcp"] == "1" -> 1; else -> 0 }
+        val kind = when {
+            f["ipv6Type"] == "2" -> 2
+            f["ipv6Type"] == "1" && f["ipv6Dhcp"] == "1" -> 1
+            f["ipv6Type"] == "1" && f["ipv6Dhcp"] == "0" -> 0
+            else -> -1
+        }
         fun addr(key: String) = f[key].orEmpty().substringBefore('/').takeUnless { it == "::" }.orEmpty()
-        fun prefix(key: String) = f[key]?.substringAfter('/', "64") ?: "64"
+        fun prefix(key: String) = f[key]?.substringAfter('/', "").orEmpty()
         mutableStateOf(Wan6(f["ver"] == "3", kind, addr("ipv6WanIpAddr"), prefix("ipv6WanIpAddr"), addr("ipv6WanDefGw"),
             f["ipv6PdEnable"] == "1", addr("ipv6LanIpAddr"), prefix("ipv6LanIpAddr"), f["ipv6DnsAuto"] == "1",
             addr("ipv6Dns1"), addr("ipv6Dns2"), actions.before.canShare && f["ipv6PppSession"] == "1",
-            server = f["ipv6ServName"].orEmpty(), ac = f["ipv6AcName"].orEmpty(), mtu = f["ipv6MtuSize"] ?: "1492",
-            connection = f["ipv6ConnType"]?.toIntOrNull() ?: 0, idle = f["ipv6IdleTime"] ?: "5"))
+            server = f["ipv6ServName"].orEmpty(), ac = f["ipv6AcName"].orEmpty(), mtu = f["ipv6MtuSize"].orEmpty(),
+            connection = f["ipv6ConnType"]?.toIntOrNull() ?: -1, idle = f["ipv6IdleTime"].orEmpty()))
     }
-    Toggle(R.string.net_ipv6, input.enabled) { input = input.copy(enabled = it, user = "", password = "") }
+    FlagChoice(R.string.net_ipv6, enabled) { enabled = it; input = input.copy(enabled = it, user = "", password = "") }
     if (input.enabled) {
         Choice(R.string.net_type, names, input.kind) { input = input.copy(kind = it, user = "", password = "") }
         if (input.kind == 1) {
@@ -115,7 +145,7 @@ private fun Fields.wan(kind: WanKind): Wan4 {
             Field(R.string.dashboard_gateway, input.gateway) { input = input.copy(gateway = it) }
         }
         if (input.kind == 2) {
-            if (actions.before.canShare) Toggle(R.string.net_share, input.share) { input = input.copy(share = it, user = "", password = "") }
+            if (actions.before.canShare) FlagChoice(R.string.net_share, share) { share = it; input = input.copy(share = it, user = "", password = "") }
             if (!input.share) {
                 Account(input.user, input.password) { u, p -> input = input.copy(user = u, password = p) }
                 Field(R.string.net_service, input.server, max = 31) { input = input.copy(server = it) }
@@ -125,22 +155,27 @@ private fun Fields.wan(kind: WanKind): Wan4 {
             Choice(R.string.net_connection, stringArrayResource(R.array.net_connections).toList(), input.connection) { input = input.copy(connection = it) }
             if (input.connection == 1) Field(R.string.net_idle, input.idle, number = true) { input = input.copy(idle = it) }
         }
-        if (input.kind != 1) Toggle(R.string.net_manual_prefix, input.manualPrefix) { input = input.copy(manualPrefix = it) }
+        if (input.kind == 0 || input.kind == 2) FlagChoice(R.string.net_manual_prefix, manualPrefix) { manualPrefix = it; input = input.copy(manualPrefix = it) }
         if (input.manualPrefix || input.kind == 1) {
             Field(R.string.net_lan_ip6, input.lan) { input = input.copy(lan = it) }
             Field(R.string.net_lan_prefix, input.lanPrefix, number = true) { input = input.copy(lanPrefix = it) }
         }
-        if (input.kind != 1) Toggle(R.string.net_manual_dns, input.manualDns) { input = input.copy(manualDns = it) }
+        if (input.kind == 0 || input.kind == 2) FlagChoice(R.string.net_manual_dns, manualDns) { manualDns = it; input = input.copy(manualDns = it) }
         if (input.manualDns || input.kind == 1) Dns(input.dns1, input.dns2) { a, b -> input = input.copy(dns1 = a, dns2 = b) }
     }
     val summary = if (!input.enabled) "IPv6 · ${stringResource(R.string.value_disabled)}" else buildString {
-        append("IPv6 · ${names[input.kind]}")
+        append("IPv6 · ${names.getOrNull(input.kind).orEmpty()}")
         if (input.kind == 1) append("\n${input.ip}/${input.prefix}  ${input.gateway}")
         if (input.kind == 2) append(if (input.share) "\nIPv4 + IPv6" else "\nMTU  ${input.mtu} · ••••••")
         if (input.manualPrefix || input.kind == 1) append("\nLAN  ${input.lan}/${input.lanPrefix}")
         if (input.manualDns || input.kind == 1) append("\nDNS  ${input.dns1}  ${input.dns2}")
     }
-    actions.Review(summary) { input.plan(actions.before) }
+    actions.Apply(summary) {
+        requireNotNull(enabled)
+        require(!input.enabled || input.kind == 1 || (manualPrefix != null && manualDns != null))
+        require(!input.enabled || input.kind != 2 || !actions.before.canShare || share != null)
+        input.plan(actions.before)
+    }
 }
 
 @Composable internal fun LanEditor(actions: EditorActions, bindings: () -> Unit) {
@@ -148,7 +183,7 @@ private fun Fields.wan(kind: WanKind): Wan4 {
     var v6 by remember { mutableStateOf(false) }
     Protocol(v6) { v6 = it }
     if (v6) {
-        val methods = listOf("SLAAC + RDNSS", "SLAAC", "Stateful DHCP")
+        val methods = listOf("SLAAC + RDNSS", "SLAAC", stringResource(R.string.net_stateful_dhcp))
         var input by remember { mutableStateOf(Lan6(f["ipv6LanDhcp"]?.toIntOrNull() ?: -1,
             f["ipv6LanDhcpMin"]?.toIntOrNull()?.toString(16).orEmpty(), f["ipv6LanDhcpMax"]?.toIntOrNull()?.toString(16).orEmpty())) }
         Choice(R.string.net_assignment, methods, input.method) { input = input.copy(method = it) }
@@ -157,12 +192,15 @@ private fun Fields.wan(kind: WanKind): Wan4 {
             Field(R.string.net_start, input.min, max = 4) { input = input.copy(min = it) }
             Field(R.string.net_end, input.max, max = 4) { input = input.copy(max = it) }
         }
-        actions.Review(methods.getOrNull(input.method).orEmpty() + if (input.method == 2) "\n${input.min} – ${input.max}" else "") { input.plan() }
+        actions.Apply(methods.getOrNull(input.method).orEmpty() + if (input.method == 2) "\n${input.min} – ${input.max}" else "") { input.plan() }
         return
     }
+    val dhcpMask = f["dhcpEnabled"]?.toIntOrNull()?.takeIf { it in 0..15 }
+    if (dhcpMask == null) { Hint(R.string.net_missing, true); return }
+    var manualDns by remember { mutableStateOf(f.flag("lanAutoDns")) }
     var input by remember { mutableStateOf(Lan4(f["lanIpAddr"].orEmpty(), f["lanSubMask"].orEmpty(),
-        ((f["dhcpEnabled"]?.toIntOrNull() ?: 0) and 2) != 0, f["dhcpClientStart"].orEmpty(), f["dhcpClientEnd"].orEmpty(),
-        f["dhcpLeaseTime"].orEmpty(), f["lanAutoDns"] == "1", f["lanDns1"].orEmpty(), f["lanDns2"].orEmpty())) }
+        (dhcpMask and 2) != 0, f["dhcpClientStart"].orEmpty(), f["dhcpClientEnd"].orEmpty(),
+        f["dhcpLeaseTime"].orEmpty(), manualDns == true, f["lanDns1"].orEmpty(), f["lanDns2"].orEmpty())) }
     Field(R.string.ip_address, input.ip) { input = input.copy(ip = it) }
     Field(R.string.label_subnet_mask, input.mask) { input = input.copy(mask = it) }
     if (input.ip != f["lanIpAddr"]) Hint(R.string.net_reboot, true)
@@ -171,23 +209,30 @@ private fun Fields.wan(kind: WanKind): Wan4 {
     Field(R.string.net_end, input.end) { input = input.copy(end = it) }
     Field(R.string.net_lease, input.lease, number = true, max = 7) { input = input.copy(lease = it) }
     Hint(R.string.net_range)
-    Toggle(R.string.net_manual_dns, input.manualDns) { input = input.copy(manualDns = it) }
-    if (input.manualDns) Dns(input.dns1, input.dns2) { a, b -> input = input.copy(dns1 = a, dns2 = b) }
+    FlagChoice(R.string.net_manual_dns, manualDns) { manualDns = it; input = input.copy(manualDns = it) }
+    if (manualDns != false) Dns(input.dns1, input.dns2) { a, b -> input = input.copy(dns1 = a, dns2 = b) }
     val flag = stringResource(if (input.enabled) R.string.value_enabled else R.string.value_disabled)
     val dns = if (input.manualDns) "${input.dns1}  ${input.dns2}" else stringResource(R.string.net_auto)
-    actions.Review("${input.ip} / ${input.mask}\nDHCP · $flag\n${input.start} – ${input.end}\n${input.lease} s\nDNS · $dns", invalid = R.string.net_pool_error) { input.plan(actions.before) }
+    val lease = input.lease.toLongOrNull()?.let { stringResource(R.string.value_seconds, it) }.orEmpty()
+    actions.Apply("${input.ip} / ${input.mask}\nDHCP · $flag\n${input.start} – ${input.end}\n$lease\nDNS · $dns", invalid = R.string.net_pool_error) {
+        requireNotNull(manualDns)
+        require(manualDns == true || ("lanDns1" in f && "lanDns2" in f))
+        input.plan(actions.before)
+    }
     TextButton(onClick = bindings) { Text(stringResource(R.string.net_bindings)) }
 }
 
 @Composable internal fun ModeEditor(actions: EditorActions) {
     val mode = actions.before.mode
-    if (mode["dhcpEnabled"] == null) { Hint(R.string.net_missing, true); return }
+    val dhcpMask = mode["dhcpEnabled"]?.toIntOrNull()?.takeIf { it in 0..15 }
+    if (dhcpMask == null) { Hint(R.string.net_missing, true); return }
     val names = stringArrayResource(R.array.net_modes).toList()
     var selected by remember { mutableStateOf(when (mode["opMode"]) { "0" -> 0; "2" -> 2; else -> -1 }) }
     Choice(R.string.net_mode, names, selected) { selected = it }
     val kind = Mode.values().getOrNull(selected) ?: return
-    var input by remember(kind) { mutableStateOf(ModeInput(kind, ((mode["dhcpEnabled"]?.toIntOrNull() ?: 0) and 4) != 0,
-        mode["lanIpAddr"].orEmpty(), mode["lanSubMask"].orEmpty(), mode["lanDefGw"].orEmpty(), mode["dns1"].orEmpty(), mode["dns2"].orEmpty())) }
+    var input by remember(kind) { mutableStateOf(ModeInput(kind, (dhcpMask and 4) != 0,
+        mode["lanIpAddr"].orEmpty(), mode["lanSubMask"].orEmpty(), mode["lanDefGw"].orEmpty(), mode["dns1"].orEmpty(), mode["dns2"].orEmpty(),
+        encryption = -1, keyType = -1)) }
     if (kind == Mode.AP) {
         Toggle(R.string.net_auto_ip, input.dhcp) { input = input.copy(dhcp = it) }
         if (!input.dhcp) {
@@ -204,14 +249,17 @@ private fun Fields.wan(kind: WanKind): Wan4 {
         Choice(R.string.net_security, listOf(stringResource(R.string.net_open), "WPA", "WPA2", "WPA/WPA2"), codes.indexOf(input.encryption)) {
             input = input.copy(encryption = codes[it], password = "")
         }
-        if (input.encryption != 0) Field(R.string.net_key, input.password, secret = true, max = 63) { input = input.copy(password = it) }
+        if (input.encryption > 0) Field(R.string.net_key, input.password, secret = true, max = 63) { input = input.copy(password = it) }
+        if (kind == Mode.EXTENDER && input.encryption >= 0) {
+            Choice(R.string.pe_keytype, listOf("1", "2"), input.keyType - 1) { input = input.copy(keyType = it + 1) }
+        }
     }
     val detail = when (kind) {
         Mode.AP -> if (input.dhcp) "DHCP" else "${input.ip} / ${input.mask} · ${input.gateway}"
         Mode.ROUTER -> ""
         else -> input.ssid + if (input.encryption != 0) " · ••••••" else ""
     }
-    actions.Review("${names[selected]}\n$detail") { input.plan(actions.before) }
+    actions.Apply("${names[selected]}\n$detail") { input.plan(actions.before) }
 }
 
 @Composable internal fun BindingEditor(actions: EditorActions, filter: FilterData?) {
@@ -231,7 +279,7 @@ private fun Fields.wan(kind: WanKind): Wan4 {
         Field(R.string.net_name, active.name, max = 31) { editing = active.copy(name = it) }
         Field(R.string.ip_address, active.ip, max = 15) { editing = active.copy(ip = it) }
         Field(R.string.mac_address, active.mac, max = 17) { editing = active.copy(mac = it) }
-        actions.Review("${active.name}\n${active.ip}\n${active.mac}", if (active.id == null) R.string.net_add else R.string.net_edit,
+        actions.Apply("${active.name}\n${active.ip}\n${active.mac}", if (active.id == null) R.string.net_add else R.string.net_edit,
             R.string.net_binding_error) { book.plan(if (active.id == null) BindingAction.ADD else BindingAction.EDIT, active) }
         TextButton(onClick = { editing = null }) { Text(stringResource(R.string.net_cancel)) }
         return

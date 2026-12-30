@@ -63,9 +63,9 @@ import com.qusay.netiscontroller.ui.theme.latencyCautionAccent
 import com.qusay.netiscontroller.ui.theme.successAccent
 
 @Composable
-internal fun RouterToolsScreen(onBack: () -> Unit, viewModel: RouterToolsViewModel = hiltViewModel()) {
+internal fun RouterToolsScreen(onBack: () -> Unit, confirmRebootOnEntry: Boolean = false, viewModel: RouterToolsViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    RouterToolsContent(state, onBack, viewModel::start, viewModel::stop, viewModel::reboot, viewModel::clear)
+    RouterToolsContent(state, onBack, viewModel::start, viewModel::stop, viewModel::reboot, viewModel::clear, confirmRebootOnEntry)
 }
 
 @Composable
@@ -76,11 +76,12 @@ internal fun RouterToolsContent(
     onStop: () -> Unit,
     onReboot: () -> Unit,
     onClear: () -> Unit,
+    confirmRebootOnEntry: Boolean = false,
 ) {
     var mode by rememberSaveable { mutableStateOf(DiagnosticMode.Ping) }
     var input by rememberSaveable { mutableStateOf("") }
     // Never restore a destructive confirmation after an Activity/process recreation.
-    var confirm by remember { mutableStateOf(false) }
+    var confirm by remember { mutableStateOf(confirmRebootOnEntry) }
     val target = validDiagnosticTarget(input)
     val canStart = state.canWrite && !state.busy && !state.diagnosticActive
     val colors = MaterialTheme.colorScheme

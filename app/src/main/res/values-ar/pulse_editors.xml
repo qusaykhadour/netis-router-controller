@@ -1,7 +1,7 @@
 <resources>
     <string name="pe_local">مسودة محلية · لم تُطبّق</string>
     <string name="pe_read">قراءة القيم الحالية</string>
-    <string name="pe_read_hint">إعادة القراءة تستبدل المسودة. لا تُجلب كلمات المرور إلى المحرّر.</string>
+    <string name="pe_read_hint">إعادة القراءة تستبدل المسودة. تُحتفظ ببيانات الاعتماد المعبّأة أثناء التحرير فقط.</string>
     <string name="pe_loaded">قُرئت القيم للمراجعة</string>
     <string name="pe_preview">معاينة</string>
     <string name="pe_details">عرض الحقول التقنية</string>

@@ -31,22 +31,20 @@ import com.qusay.netiscontroller.data.operations.Feature.*
         }
         WPS -> {
             SwitchFor("wscEnabled", R.string.wifi_wps)
-            Text("PIN · $MASKED")
-            PreviewButton(R.string.pe_pin, "pin")
         }
         ADVANCED -> {
             SwitchFor("upnpEnabled", "UPnP")
             Hint(R.string.pe_two_steps)
             Input("fragThreshold", R.string.pe_frag, 4, true); Input("rtsThreshold", R.string.pe_rts, 4, true)
-            Select("regDomain", R.string.pe_region, listOf("China", "USA", "Europe", "NCC", "CIS"), listOf("13", "1", "3", "11", "12"))
+            Select("regDomain", R.string.pe_region, stringArrayResource(R.array.pe_regions).toList(), listOf("13", "1", "3", "11", "12"))
             SelectArray("preambleType", R.string.pe_preamble, R.array.pe_frames)
             SwitchFor("aggregation", R.string.pe_aggregate); SwitchFor("blockRelay", R.string.pe_isolate)
-            SwitchFor("shortGI", "Short GI"); SwitchFor("wmm", "WMM"); SwitchFor("protection", R.string.pe_protect)
+            SwitchFor("shortGI", R.string.pe_short_gi); SwitchFor("wmm", "WMM"); SwitchFor("protection", R.string.pe_protect)
         }
         WIFI_SCHEDULE -> { Hint(R.string.pe_local_only); SwitchFor("wifi", R.string.wifi_network_enabled); Days() }
         else -> return
     }
-    PreviewButton()
+    ApplyButton()
 }
 
 @Composable internal fun EditorDraft.ApplicationForm() {
@@ -63,7 +61,7 @@ import com.qusay.netiscontroller.data.operations.Feature.*
             Text("${stringResource(R.string.label_status)} · ${values["ddnsInfo"] ?: "—"}")
         }
         REMOTE -> {
-            for (s in services) if (!on("${s}Absent")) {
+            for (s in services) if ("${s}Lan" in values && !on("${s}Absent")) {
                 Caption(if (s == "TR069") "TR-069" else s)
                 if (s != "PING") Input("${s}Port", R.string.pe_service_port, 5, true)
                 SwitchFor("${s}Lan", "$s · LAN"); SwitchFor("${s}Wan", "$s · WAN")
@@ -71,14 +69,15 @@ import com.qusay.netiscontroller.data.operations.Feature.*
             for (s in listOf("FTP", "HTTPS")) values["remote$s"]?.let { Text("$s · $it") }
             if (services.any { !on("${it}Absent") && on("${it}Wan") }) Hint(R.string.pe_exposure, true)
         }
-        IGMP -> { SwitchFor("igmpProxyEnabled", "IGMP Proxy"); SwitchFor("igmpSnoopEnabled", "IGMP Snooping") }
+        IGMP -> { SwitchFor("igmpProxyEnabled", R.string.pe_igmp_proxy); SwitchFor("igmpSnoopEnabled", R.string.pe_igmp_snoop) }
         VPN -> vpnKeys.forEach { SwitchFor(it, it.removePrefix("vpnPassthru").removeSuffix("Enabled")) }
         IPTV -> {
-            Select("iptvMode", R.string.wifi_mode_label, listOf(stringResource(R.string.value_auto), "Bridge", "VLAN"))
+            SelectArray("iptvMode", R.string.wifi_mode_label, R.array.pe_iptv_modes)
             when (get("iptvMode")) {
                 "1" -> Select("iptvPort", R.string.pe_lan, listOf("LAN 1", "LAN 1 + LAN 2"))
                 "2" -> {
-                    for ((field, label) in listOf("Net" to "Internet", "Iptv" to "IPTV", "Voip" to "VoIP")) {
+                    val portModes = stringArrayResource(R.array.pe_iptv_port_modes).toList()
+                    for ((field, label) in listOf("Net", "Iptv", "Voip").zip(portModes)) {
                         Caption(label)
                         Input("vlan${field}Vid", if (field == "Net") R.string.pe_netvid else R.string.pe_video, 4, true)
                         Input("vlan${field}Pri", R.string.pe_priority, 1, true)
@@ -86,67 +85,61 @@ import com.qusay.netiscontroller.data.operations.Feature.*
                     val ports = get("iptvLanNumber").toIntOrNull()?.takeIf { it in 1..4 } ?: 0
                     for (i in 1..ports) {
                         val key = "iptvLan${i}Mode"
-                        Choice("LAN $i", listOf("Internet", "IPTV", "VoIP"), get(key).toIntOrNull() ?: -1) { set(key, it.toString()) }
+                        Choice("LAN $i", portModes, get(key).toIntOrNull() ?: -1) { set(key, it.toString()) }
                     }
                 }
             }
         }
         else -> return
     }
-    PreviewButton()
+    ApplyButton()
 }
 
-/** List edits are staged only inside this expanded form. Local additions never invent a router id. */
-@Composable internal fun EditorDraft.RuleTable(source: List<Fields>) {
+/** Draft rows never enter the displayed list until checked against a new router read. */
+@Composable internal fun EditorDraft.RuleTable(source: List<Fields>, complete: Boolean) {
+    if (!complete) { Hint(R.string.net_missing); return }
     if (page in filterPrefixes) {
         SwitchFor("enabled", R.string.pe_enabled)
         SelectArray("mode", R.string.pe_policy, R.array.pe_modes)
-        PreviewButton()
+        ApplyButton()
         HorizontalDivider()
     }
     if (page == PORT) {
         values["portFwEnabled"]?.let { Text(stringResource(if (it == "1") R.string.value_enabled else R.string.value_disabled)) }
     }
-    val rows = remember { source.toMutableStateList() }
+    val rows = source
     var editing by remember { mutableStateOf<Int?>(null) }
     Caption(stringResource(R.string.pe_rows, rows.size))
     if (editing == null) {
         rows.forEachIndexed { index, row -> key(row, index) {
-            val local = "draft" in row
             val identifiable = row["id"]?.toIntOrNull()?.let { id -> id >= 0 && rows.count { it["id"]?.toIntOrNull() == id } == 1 } == true
             val label = listOf("comment", "ipAddr", "macAddr", "url", "address", "src1", "dest1", "from").mapNotNull { row[it]?.takeIf(String::isNotBlank) }.joinToString(" · ")
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(label.ifBlank { "#${row["id"] ?: index + 1}" }, Modifier.weight(1f))
-                if (identifiable || local) TextButton(onClick = { editing = index }) { Text(stringResource(R.string.net_edit)) }
+                Text(label.ifBlank { row["id"]?.let { "#$it" } ?: "—" }, Modifier.weight(1f))
+                if (identifiable) TextButton(onClick = { editing = index }) { Text(stringResource(R.string.net_edit)) }
             }
-            if (local) Hint(R.string.pe_local)
             when {
                 identifiable -> {
-                    val original = remember { EditorDraft(page, source.firstOrNull { it["id"] == row["id"] } ?: row) }
-                    original.PreviewButton(R.string.net_delete, "del") { rows.removeAt(index) }
+                    val original = remember { EditorDraft(page, row) }
+                    original.ApplyButton(R.string.net_delete, "del")
                 }
-                local -> TextButton(onClick = { rows.removeAt(index) }) { Text(stringResource(R.string.net_delete)) }
                 else -> Hint(R.string.net_no_id, true)
             }
             HorizontalDivider()
         } }
         Button(onClick = { editing = -1 }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.pe_add)) }
-        if (rows.isNotEmpty()) PreviewButton(R.string.pe_clear, "del_all") { rows.clear() }
+        if (rows.isNotEmpty()) ApplyButton(R.string.pe_clear, "del_all")
     } else {
         val index = editing ?: return
         val current = rows.getOrNull(index).orEmpty()
-        val draft = remember(index) { EditorDraft(page, defaults(page) + current) }
+        val draft = remember(index) { EditorDraft(page, current) }
         draft.Input("comment", R.string.pe_name, 31)
         when (page) {
             PORT -> draft.PortFields()
             SCHEDULE -> draft.Days(single = true)
             else -> draft.FilterFields()
         }
-        draft.PreviewButton(if (index == -1) R.string.pe_add else R.string.net_edit, if ("id" in current) "mod" else "add") {
-            val updated = draft.values.toMap() + ("draft" to "1")
-            if (index == -1) rows.add(updated) else rows[index] = updated
-            editing = null
-        }
+        draft.ApplyButton(action = if ("id" in current) "mod" else "add")
         TextButton(onClick = { editing = null }) { Text(stringResource(R.string.cancel)) }
     }
 }
@@ -192,7 +185,7 @@ import com.qusay.netiscontroller.data.operations.Feature.*
         else -> return
     }
     if (page == IP || page == IPV6) {
-        Select("proto", R.string.pe_proto, listOf("ALL", "TCP", "UDP", if (page == IP) "ICMP" else "ICMPv6"),
+        Select("proto", R.string.pe_proto, listOf(stringResource(R.string.pe_all_protocols), "TCP", "UDP", if (page == IP) "ICMP" else "ICMPv6"),
             listOf("3", "1", "2", if (page == IP) "4" else "5"))
         if (get("proto") in listOf("1", "2")) {
             Input("start", R.string.pe_port_start, 5, true); Input("end", R.string.pe_port_end, 5, true)

@@ -44,6 +44,7 @@ class SessionManager @Inject constructor(
 
     private val mutex = Mutex()
     private var activeTarget: RouterCredentialTarget? = null
+    @Volatile private var writeTarget: RouterCredentialTarget? = null
     @Volatile private var reauthEpoch = 0
     @Volatile internal var monitoringNetwork: Network? = null
         private set
@@ -181,6 +182,7 @@ class SessionManager @Inject constructor(
         }
         // Autofill logins never reuse a local secret, including after session expiry.
         activeTarget = target.takeIf { remember || renewing }
+        writeTarget = target
         reauthEpoch++
         val loggedIn = AuthState.LoggedIn(identity, host)
         _authState.value = loggedIn
@@ -239,6 +241,42 @@ class SessionManager @Inject constructor(
         return base is ApiResult.Success && base.value.credentialTarget() == expected
     }
 
+    internal val canWriteSupportedRouter: Boolean get() {
+        val active = authState.value as? AuthState.LoggedIn ?: return false
+        val target = writeTarget ?: return false
+        return active.router.model == "WF2409E" && active.router.version == "WF2409E-V4.0.1.4296" &&
+            active.router.passwdRaw == "1" && active.host == target.host &&
+            client.currentEndpoint() == RouterCandidate(target.host, target.port)
+    }
+
+    internal fun managingIpv4Addresses(): Set<String> = networkUtils?.managingIpv4Addresses(currentHost()).orEmpty()
+
+    /** Commands are not retried through authorized(), and logout cannot swap the endpoint mid-command. */
+    internal suspend fun <T> withVerifiedWriteSession(expected: AuthState.LoggedIn?, block: suspend () -> T): T? = mutex.withLock {
+        if (expected == null || expected !== authState.value || !canWriteSupportedRouter) return@withLock null
+        val state = (api.readRouterState() as? ApiResult.Success)?.value ?: return@withLock null
+        if (state.identity.model != expected.router.model || state.identity.version != expected.router.version ||
+            state.identity.passwdRaw != "1" ||
+            routerCredentialTarget(client.currentEndpoint(), state.identity, state.stWanMacAddr) != writeTarget
+        ) return@withLock null
+        block()
+    }
+
+    /** Called only inside the verified session lock, after an acknowledged password change. */
+    internal suspend fun verifyChangedPassword(password: String): Boolean {
+        val expected = writeTarget
+        activeTarget = null
+        writeTarget = null
+        forgetPassword()
+        client.clearCookies()
+        val accepted = api.login(password) is ApiResult.Success && expected != null && routerStillMatches(expected)
+        // Require a fresh, manual login rather than keeping other password stores in sync silently.
+        client.clearCookies()
+        monitoringNetwork = null
+        _authState.value = AuthState.SessionExpired(currentHost())
+        return accepted
+    }
+
     /** Serializes read-only background work with login/logout without refreshing credentials. */
     internal suspend fun withActiveReadSession(expected: AuthState.LoggedIn, read: suspend () -> Unit) {
         mutex.withLock {
@@ -249,6 +287,7 @@ class SessionManager @Inject constructor(
     suspend fun logout(clearSavedPassword: Boolean = false) {
         mutex.withLock {
             activeTarget = null
+            writeTarget = null
             monitoringNetwork = null
             client.clearCookies()
             if (clearSavedPassword) forgetPassword()

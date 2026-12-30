@@ -14,12 +14,11 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.qusay.netiscontroller.R
 import com.qusay.netiscontroller.data.operations.*
 import com.qusay.netiscontroller.data.operations.Feature.*
-import com.qusay.netiscontroller.data.repository.RouterRepository
 import com.qusay.netiscontroller.data.router.*
-import com.qusay.netiscontroller.domain.model.ConnectionStatus
 import com.qusay.netiscontroller.ui.components.PulseGlassDialog
 import com.qusay.netiscontroller.ui.navigation.AppRoutes
 import com.qusay.netiscontroller.ui.screens.*
@@ -27,32 +26,43 @@ import com.qusay.netiscontroller.ui.screens.wifi.WifiGuestNetworks
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.async
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 
-/** No transport or write executor in the UI. A reload is always an explicit, authenticated read. */
 @HiltViewModel
-internal class PulseReader @Inject constructor(
-    private val session: SessionManager,
-    private val api: NetisRouterApi,
-    private val repository: RouterRepository,
-) : ViewModel() {
-    suspend fun load(page: Feature): PulseSnapshot? {
-        val active = session.authState.value as? AuthState.LoggedIn ?: return null
-        if (page.readApp == null || repository.state.value.connection != ConnectionStatus.CONNECTED) return null
-        val result = session.authorized { api.readPreview(page) }
-        return (result as? ApiResult.Success)?.value?.takeIf {
-            active == session.authState.value && repository.state.value.connection == ConnectionStatus.CONNECTED &&
-                (it.values.isNotEmpty() || it.rows.isNotEmpty() || page == LOG)
-        }
+internal class PulseReader @Inject constructor(private val store: PulseLiveStore) : ViewModel() {
+    private val messages = MutableSharedFlow<Int>(extraBufferCapacity = 8)
+    val results = messages.asSharedFlow()
+    val canApply get() = store.canApply
+    suspend fun load(page: Feature) = store.load(page)
+    fun apply(page: Feature, action: String, draft: Fields, baseline: PulseBaseline) = viewModelScope.async {
+        val result = try { store.apply(page, action, draft, baseline) }
+        catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: Exception) { PulseResult.UNVERIFIED }
+        messages.emit(when (result) {
+            PulseResult.VERIFIED -> R.string.net_verified
+            PulseResult.STALE -> R.string.net_stale
+            PulseResult.BUSY -> R.string.net_busy
+            PulseResult.UNVERIFIED -> R.string.net_unverified
+            PulseResult.PARTIAL -> R.string.pe_partial
+            PulseResult.PASSWORD_VERIFIED -> R.string.pe_password_verified
+            PulseResult.PROTECTED -> R.string.pe_protected
+        })
+        result
     }
 }
 
 internal val LocalPulseReader = staticCompositionLocalOf<PulseReader?> { null }
+private class PulseSubmission(val available: Boolean, val submit: (Feature, String, Fields) -> Unit)
+private val LocalPulseSubmission = staticCompositionLocalOf<PulseSubmission?> { null }
 
 private class Entry(val page: Feature, val mark: Mark, val label: Int, val detail: String? = null)
 private val advanced = Entry(ADVANCED, Mark.Gear, R.string.pe_advanced)
 private val guest = Entry(GUEST, Mark.Guest, R.string.pe_guest)
 private val wireless = listOf(Entry(POWER, Mark.Speed, R.string.pe_power), Entry(WPS, Mark.Wifi, R.string.wifi_wps),
-    Entry(EXTENDER, Mark.Router, R.string.pe_extender), advanced, Entry(WIFI_SCHEDULE, Mark.Clock, R.string.pe_wifi_schedule))
+    Entry(EXTENDER, Mark.Router, R.string.pe_extender), advanced)
 private val applications = listOf(Entry(PORT, Mark.Port, R.string.pe_port), Entry(DMZ, Mark.Router, R.string.pe_dmz),
     Entry(DDNS, Mark.Globe, R.string.pe_ddns), Entry(REMOTE, Mark.Network, R.string.pe_remote), Entry(IGMP, Mark.Multicast, R.string.pe_igmp),
     Entry(VPN, Mark.Shield, R.string.pe_vpn), Entry(IP, Mark.Ban, R.string.pe_control, "IPv4 · MAC · DNS · IPv6"),
@@ -74,16 +84,17 @@ private val system = listOf(Entry(PASSWORD, Mark.Gear, R.string.pe_password), En
     }
 }
 
-@Composable internal fun SystemCards() {
-    EditorAccordion(system)
+@Composable internal fun SystemCards(openTools: (() -> Unit)? = null, openReboot: (() -> Unit)? = null) {
+    EditorAccordion(system, openTools = openTools, openReboot = openReboot)
 }
 
-@Composable private fun EditorAccordion(entries: List<Entry>, beforeCard: @Composable (Int, Feature) -> Unit = { _, _ -> }) {
+@Composable private fun EditorAccordion(entries: List<Entry>, openTools: (() -> Unit)? = null, openReboot: (() -> Unit)? = null,
+    beforeCard: @Composable (Int, Feature) -> Unit = { _, _ -> }) {
     var selected by remember { mutableStateOf<Feature?>(null) }
     entries.forEachIndexed { i, entry ->
         beforeCard(i, entry.page)
         EditorCard(entry, i, expanded = selected == entry.page,
-            toggle = { selected = if (selected == entry.page) null else entry.page })
+            toggle = { selected = if (selected == entry.page) null else entry.page }, openTools = openTools, openReboot = openReboot)
     }
 }
 
@@ -97,16 +108,21 @@ private val system = listOf(Entry(PASSWORD, Mark.Gear, R.string.pe_password), En
     }
 }
 
-@Composable private fun EditorCard(entry: Entry, order: Int, expanded: Boolean, toggle: () -> Unit, wlan: WlanData? = null) {
+@Composable private fun EditorCard(entry: Entry, order: Int, expanded: Boolean, toggle: () -> Unit, wlan: WlanData? = null,
+    openTools: (() -> Unit)? = null, openReboot: (() -> Unit)? = null) {
     PulseCard(order, entry.mark, entry.label, entry.detail, expanded, toggle) {
         var page by remember { mutableStateOf(entry.page) }
         if (entry.page == IP) {
             val types = listOf(IP, MAC, DNS, IPV6)
-            Choice(R.string.pe_filter, listOf("IPv4", "MAC", "DNS / Domain", "IPv6"), types.indexOf(page)) { page = types[it] }
+            Choice(R.string.pe_filter, stringArrayResource(R.array.pe_filter_types).toList(), types.indexOf(page)) { page = types[it] }
         }
         key(page) {
             val seed = wirelessFields(page, wlan)
-            EditorBody(page, seed)
+            if (page == REBOOT || page == DIAGNOSTIC) {
+                if (page == REBOOT) Hint(R.string.tools_reboot_warning, true)
+                val open = if (page == REBOOT) openReboot else openTools
+                if (open != null) Button(onClick = open, modifier = Modifier.fillMaxWidth()) { Text(stringResource(entry.label)) }
+            } else EditorBody(page, seed)
         }
     }
 }
@@ -114,12 +130,12 @@ private val system = listOf(Entry(PASSWORD, Mark.Gear, R.string.pe_password), En
 @Composable private fun EditorBody(page: Feature, seed: Fields) {
     val reader = LocalPulseReader.current
     val scope = rememberCoroutineScope()
-    var loaded by remember { mutableStateOf<PulseSnapshot?>(null) }
+    var loaded by remember { mutableStateOf<PulseBaseline?>(null) }
     var loading by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
-    if (page.readApp != null) {
+    if (page.readApp != null || page == PASSWORD) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(if (loaded != null || seed.isNotEmpty()) R.string.pe_loaded else R.string.pe_local), Modifier.weight(1f),
+            Text(stringResource(if (loaded != null) R.string.pe_loaded else R.string.pe_unloaded), Modifier.weight(1f),
                 style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             if (loading) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
             else TextButton(enabled = reader != null, onClick = {
@@ -128,7 +144,7 @@ private val system = listOf(Entry(PASSWORD, Mark.Gear, R.string.pe_password), En
                     try {
                         val result = reader?.load(page)
                         failed = result == null
-                        if (result != null) loaded = result
+                        loaded = result
                     } finally { loading = false }
                 }
             }) { Text(stringResource(if (page == LOG) R.string.dashboard_refresh else R.string.pe_read)) }
@@ -136,37 +152,43 @@ private val system = listOf(Entry(PASSWORD, Mark.Gear, R.string.pe_password), En
         if (failed) Hint(R.string.net_missing, true)
         else if (page != LOG) Hint(R.string.pe_read_hint)
     }
-    key(loaded, if (loaded == null) seed else null) {
-        val form = remember {
-            val initial = loaded?.values ?: seed.ifEmpty { defaults(page) }
-            EditorDraft(page, initial)
-        }
-        val rows = loaded?.rows.orEmpty()
-        when (page) {
-            POWER, GUEST, WPS, EXTENDER, ADVANCED, WIFI_SCHEDULE -> form.WirelessForm()
-            PORT, IP, DNS, MAC, IPV6, SCHEDULE -> form.RuleTable(rows)
-            DMZ, DDNS, REMOTE, IGMP, IPTV, VPN -> form.ApplicationForm()
-            else -> form.SystemForm(rows, loaded != null)
+    LaunchedEffect(reader, page) {
+        if (reader != null && (page.readApp != null || page == PASSWORD) && loaded == null && !loading) {
+            loading = true
+            try { loaded = reader.load(page); failed = loaded == null } finally { loading = false }
         }
     }
-}
-
-// Defaults are local examples, not claims about the router. Unknown read-only fields stay absent.
-internal fun defaults(page: Feature): Fields = when (page) {
-    EXTENDER -> mapOf("radio" to "0", "dhcpEnabled" to "0", "encrypt" to "4", "wpaPskType" to "2")
-    ADVANCED -> mapOf("radio" to "0", "regDomain" to "3", "fragThreshold" to "2346", "rtsThreshold" to "2347", "preambleType" to "0")
-    PORT -> mapOf("proto" to "1")
-    DDNS -> mapOf("ddnsType" to "0")
-    REMOTE -> mapOf("HTTPPort" to "80", "SSHPort" to "22", "TR069Port" to "7547")
-    IPTV -> mapOf("iptvMode" to "0", "iptvPort" to "0", "iptvLanNumber" to "4", "vlanNetVid" to "0",
-        "vlanNetPri" to "0", "vlanIptvPri" to "0", "vlanVoipPri" to "0") + (1..4).associate { "iptvLan${it}Mode" to "0" }
-    IP, MAC, DNS, IPV6 -> mapOf("rule" to "0", "mode" to "1", "proto" to "3", "srcKind" to "0", "destKind" to "0", "kind" to "0", "prefix" to "128", "day" to "127")
-    WATCHDOG -> mapOf("pingWdogInterval" to "60", "pingWdogDelay" to "120", "pingWdogLost" to "3")
-    TIME -> mapOf("ntpEnabled" to "1", "gmt" to "3")
-    SCHEDULE, WIFI_SCHEDULE -> mapOf("day" to "127")
-    FIRMWARE -> mapOf("autoUpdate" to "0")
-    DIAGNOSTIC -> mapOf("type" to "1")
-    else -> emptyMap()
+    val submission = PulseSubmission(loaded != null && !loading && reader?.canApply == true) { feature, action, fields ->
+        val baseline = loaded
+        if (baseline != null && reader != null && !loading) {
+            loading = true
+            val request = reader.apply(feature, action, fields, baseline)
+            scope.launch {
+                try {
+                    when (request.await()) {
+                        PulseResult.VERIFIED, PulseResult.STALE, PulseResult.UNVERIFIED, PulseResult.PARTIAL -> loaded = reader.load(page)
+                        else -> Unit
+                    }
+                    failed = loaded == null
+                } finally { loading = false }
+            }
+        }
+    }
+    CompositionLocalProvider(LocalPulseSubmission provides submission) {
+    key(loaded, if (loaded == null) seed else null) {
+        val form = remember {
+            val initial = loaded?.state?.values ?: seed
+            EditorDraft(page, initial)
+        }
+        val rows = loaded?.state?.rows.orEmpty()
+        when (page) {
+            POWER, GUEST, WPS, EXTENDER, ADVANCED, WIFI_SCHEDULE -> form.WirelessForm()
+            PORT, IP, DNS, MAC, IPV6, SCHEDULE -> form.RuleTable(rows, loaded?.state?.hasRows == true)
+            DMZ, DDNS, REMOTE, IGMP, IPTV, VPN -> form.ApplicationForm()
+            else -> form.SystemForm(rows, loaded?.state?.hasRows == true)
+        }
+    }
+    }
 }
 
 internal class EditorDraft(val page: Feature, seed: Fields) {
@@ -192,50 +214,58 @@ internal class EditorDraft(val page: Feature, seed: Fields) {
     }
     @Composable fun SelectArray(key: String, label: Int, array: Int) = Select(key, label, stringArrayResource(array).toList())
 
-    @Composable fun PreviewButton(label: Int = R.string.pe_preview, action: String = "save", keep: (() -> Unit)? = null) {
+    @Composable fun ApplyButton(label: Int = R.string.net_apply, action: String = "save") {
+        if (!page.canApply(action)) return
+        val submission = LocalPulseSubmission.current
         var preview by remember { mutableStateOf<Preview?>(null) }
+        var confirmedDraft by remember { mutableStateOf<Fields?>(null) }
         var invalid by remember(revision) { mutableStateOf(false) }
-        val title = if (label == R.string.pe_preview) stringResource(label) else stringResource(R.string.pe_preview_action, stringResource(label))
+        val title = stringResource(label)
         OutlinedButton(onClick = {
-            preview = try { review(page, values, action) } catch (_: IllegalArgumentException) { null }
+            val draft = values.toMap()
+            preview = try { liveSteps(page, draft, action); review(page, draft, action) } catch (_: IllegalArgumentException) { null }
+            confirmedDraft = draft.takeIf { preview != null }
             invalid = preview == null
-        }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(title) }
+        }, enabled = submission?.available == true, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(title) }
         if (invalid) Hint(when (page) {
             PASSWORD -> R.string.pe_mismatch
             DIAGNOSTIC -> R.string.tools_invalid_target
             else -> R.string.pe_invalid
         }, true)
         preview?.let { model ->
+            val close = { preview = null; confirmedDraft = null }
             val heading = (applications + system + wireless).firstOrNull { it.page == page || (it.page == IP && page in filterPrefixes) }
-            PulseGlassDialog(onDismissRequest = { preview = null }, title = {
+            PulseGlassDialog(onDismissRequest = close, title = {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     if (heading != null) Caption(stringResource(heading.label))
-                    Text(title)
+                    Text(stringResource(R.string.pe_confirm_action, title))
                 }
             }, text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Hint(if (page == WIFI_SCHEDULE) R.string.pe_local_only else R.string.net_locked)
-                    if (page == RESET) Hint(R.string.pe_erase, true)
-                    if (page == REBOOT) Hint(R.string.tools_reboot_warning, true)
-                    var detailed by remember { mutableStateOf(false) }
-                    if (page != WIFI_SCHEDULE) Toggle(R.string.pe_details, detailed) { detailed = it }
+                    Hint(R.string.pe_live_warning)
+                    if (page in setOf(POWER, GUEST, EXTENDER, ADVANCED, IPTV)) Hint(R.string.wifi_disconnect_warning, true)
+                    if (page in setOf(DMZ, PORT, REMOTE)) Hint(R.string.pe_exposure, true)
+                    if (page == PASSWORD) Hint(R.string.pe_password_relogin, true)
+                    if (action == "del_all") Hint(R.string.pe_clear_warning, true)
                     model.steps.forEachIndexed { i, step ->
                         if (model.steps.size > 1) Text(stringResource(R.string.pe_step, i + 1), color = MaterialTheme.colorScheme.primary)
                         step.forEach { (key, value) ->
                             val display = when {
                                 key == "day" -> stringArrayResource(R.array.pe_week).filterIndexed { n, _ -> ((value.toIntOrNull() ?: 0) and dayBits[n]) != 0 }.joinToString()
-                                key in listOf("ssid", "url", "ntpTimeZone", "ddnsDomainName") || (key == "comment" && !(page == PORT && action == "del")) -> Base64Codec.decodeUtf8(value) ?: "—"
+                                key in listOf("ssid", "url", "ddnsDomainName") || (key == "comment" && !(page == PORT && action == "del")) -> Base64Codec.decodeUtf8(value) ?: "—"
                                 else -> value
                             }
-                            if (detailed) Text("$key  ·  ${display.ifEmpty { "—" }}", style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Ltr))
-                            else SummaryValue(key, display)
+                            SummaryValue(key, display)
                         }
                     }
                 }
             }, confirmButton = {
-                if (keep != null) Button(onClick = { preview = null; keep() }) { Text(stringResource(R.string.pe_keep)) }
-                else if (page != WIFI_SCHEDULE) Button(enabled = previewGate.enabled, onClick = {}) { Text(stringResource(R.string.net_apply)) }
-            }, dismissButton = { TextButton(onClick = { preview = null }) { Text(stringResource(R.string.net_cancel)) } })
+                Button(enabled = submission?.available == true, onClick = {
+                    val draft = confirmedDraft
+                    close()
+                    if (draft != null) submission?.submit?.invoke(page, action, draft)
+                }) { Text(stringResource(R.string.net_apply)) }
+            }, dismissButton = { TextButton(onClick = close) { Text(stringResource(R.string.net_cancel)) } })
         }
     }
 }
@@ -263,11 +293,24 @@ private fun Fields.toMutableStateMapCopy() = mutableStateMapOf<String, String>()
         "ddnsType" -> R.string.pe_provider; "ddnsUsername" -> R.string.net_user; "iptvMode" -> R.string.pe_iptv
         "pingWdogInterval" -> R.string.pe_period; "pingWdogDelay" -> R.string.pe_delay; "pingWdogLost" -> R.string.pe_loss
         "IpAddr", "pingWdogIp" -> R.string.tools_target; "ntpEnabled" -> R.string.pe_ntp; "ntpTimeZone" -> R.string.pe_zone
-        "autoUpdate" -> R.string.pe_auto; "default_get" -> R.string.pe_erase; "backup_get" -> R.string.pe_backup
+        "upnpEnabled" -> R.string.pe_upnp; "preambleType" -> R.string.pe_preamble; "shortGI" -> R.string.pe_short_gi
+        "wmm" -> R.string.pe_wmm; "dmzEnabled" -> R.string.pe_dmz; "ddnsEnabled", "pingWdogEnable" -> R.string.pe_enabled
+        "remoteHTTP", "remoteSSH", "remotePING", "remoteTR069" -> R.string.pe_remote
+        "igmpProxyEnabled" -> R.string.pe_igmp_proxy; "igmpSnoopEnabled" -> R.string.pe_igmp_snoop
+        "iptvPort" -> R.string.pe_lan; "time" -> R.string.pe_when
+        "macAddr" -> R.string.mac_address; "id" -> R.string.pe_row_id
+        "date", "date2", "date3", "time2", "time3" -> R.string.pe_clock_part
+        "host" -> R.string.pe_src; "port" -> R.string.pe_service_port
+        in vpnKeys -> R.string.pe_vpn
+        in (1..4).map { "iptvLan${it}Mode" } -> R.string.pe_lan
+        "vlanNetVid", "vlanIptvVid", "vlanVoipVid" -> R.string.pe_netvid
+        "vlanNetPri", "vlanIptvPri", "vlanVoipPri" -> R.string.pe_priority
+        "ipFilterEnabled", "ipv6FilterEnabled", "macFilterEnabled", "urlFilterEnabled" -> R.string.pe_enabled
+        "ipFilterMode", "ipv6FilterMode", "macFilterMode", "urlFilterMode" -> R.string.pe_policy
         else -> null
     }
     val formatted = when {
-        key == "proto" -> when (value) { "1" -> "TCP"; "2" -> "UDP"; "3" -> if (page == PORT) "TCP + UDP" else "ALL"; "4" -> "ICMP"; else -> "ICMPv6" }
+        key == "proto" -> when (value) { "1" -> "TCP"; "2" -> "UDP"; "3" -> if (page == PORT) "TCP + UDP" else stringResource(R.string.pe_all_protocols); "4" -> "ICMP"; else -> "ICMPv6" }
         key == "encrypt" -> when (value) { "0" -> stringResource(R.string.net_open); "2" -> "WPA-PSK"; "4" -> "WPA2-PSK"; else -> "WPA/WPA2-PSK" }
         key == "ddnsType" -> if (value == "5") "www.noip.com" else "www.dyndns.com"
         key == "rfPower" -> "$value%"
@@ -275,13 +318,15 @@ private fun Fields.toMutableStateMapCopy() = mutableStateMapOf<String, String>()
         key == "autoUpdate" -> stringArrayResource(R.array.pe_updates)[value.toInt()]
         key == "rule" -> stringArrayResource(R.array.pe_actions)[value.toInt()]
         key.endsWith("FilterMode") -> stringArrayResource(R.array.pe_modes)[value.toInt()]
-        key == "iptvMode" -> listOf(stringResource(R.string.value_auto), "Bridge", "VLAN")[value.toInt()]
+        key == "iptvMode" -> stringArrayResource(R.array.pe_iptv_modes)[value.toInt()]
+        key == "time" && value == "all" -> stringResource(R.string.pe_full_day)
         key == "broadSSID" -> stringResource(if (value == "1") R.string.wifi_name_hidden else R.string.wifi_name_visible)
         key.endsWith("Enabled") || key in advancedFlags || key in listOf("wifi", "pingWdogEnable") ->
             stringResource(if (value == "1") R.string.value_enabled else R.string.value_disabled)
         else -> value.ifEmpty { "—" }
     }
-    Text(if (label != null) stringResource(label) else key, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+    if (label == null) return
+    Text(stringResource(label), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
     Text(formatted, style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.ContentOrLtr))
 }
 

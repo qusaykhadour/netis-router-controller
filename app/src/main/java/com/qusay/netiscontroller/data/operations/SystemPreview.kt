@@ -17,7 +17,7 @@ private fun DraftInput.filePreview(extension: String, path: String, key: String)
 internal fun DraftInput.system(page: Feature): List<Fields> = when (page) {
     PASSWORD -> listOf(previewForm("passwd") {
         require(text("password", 63) == text("confirm", 63))
-        put("passwd_set", "passwd_set"); put("password", MASKED); put("new_pwd_confirm", MASKED)
+        put("passwd_set", "passwd_set"); put("password", secret("password", 63)); put("new_pwd_confirm", secret("confirm", 63))
     })
     WATCHDOG -> listOf(previewForm("watchdog") {
         put("watchdog_set", "save"); put("pingWdogEnable", flag("pingWdogEnable")); put("pingWdogIp", host("pingWdogIp"))

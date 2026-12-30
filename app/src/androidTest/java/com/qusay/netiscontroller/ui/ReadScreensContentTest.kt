@@ -17,6 +17,7 @@ import com.qusay.netiscontroller.data.router.WlanRadioInfo
 import com.qusay.netiscontroller.data.router.WlanSlot
 import com.qusay.netiscontroller.domain.devices.WifiClient
 import com.qusay.netiscontroller.domain.model.ConnectionStatus
+import com.qusay.netiscontroller.domain.model.DashboardSnapshot
 import com.qusay.netiscontroller.domain.model.RouterRepositoryState
 import com.qusay.netiscontroller.ui.screens.settings.NetworkContent
 import com.qusay.netiscontroller.ui.screens.settings.RouterInfoContent
@@ -86,10 +87,10 @@ class ReadScreensContentTest {
     }
 
     @Test
-    fun routerInfoShowsRealValuesAndUnavailableForUnsupported() {
+    fun routerInfoUsesStateUptimeAndHidesUnsupportedLineRows() {
         val info = RouterInfo(
             identity = identity,
-            uptimeSeconds = 403759L,
+            uptimeSeconds = null,
             cpuPercent = 14,
             memPercent = 56,
             connSpeedBytesPerSec = 310000L,
@@ -117,6 +118,7 @@ class ReadScreensContentTest {
         )
         val state = RouterRepositoryState(
             connection = ConnectionStatus.CONNECTED,
+            dashboard = DashboardSnapshot(uptimeSeconds = 403759L),
             info = info,
             wanLan = wanLan,
             time = TimeData("2026/12/28 01:40:10", "2026", true, "0 1", "time.windows.com"),
@@ -135,12 +137,9 @@ class ReadScreensContentTest {
         assertTrue(texts("172.20.0.194").isNotEmpty())
         assertTrue(texts("8.8.8.8, 8.8.4.4").isNotEmpty())
 
-        val unavailable = context.getString(R.string.unavailable)
-        val rows = texts(unavailable)
-        assertTrue("expected temperature, fiber and DSL to show Unavailable, got ${rows.size}", rows.size >= 3)
         assertTrue(texts(context.getString(R.string.temperature)).isNotEmpty())
-        assertTrue(texts(context.getString(R.string.label_fiber)).isNotEmpty())
-        assertTrue(texts(context.getString(R.string.label_dsl)).isNotEmpty())
+        assertTrue(texts(context.getString(R.string.label_fiber)).isEmpty())
+        assertTrue(texts(context.getString(R.string.label_dsl)).isEmpty())
         assertEquals(0, texts("0%").size)
     }
 

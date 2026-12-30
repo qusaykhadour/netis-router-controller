@@ -1,7 +1,7 @@
 <resources>
     <string name="pe_local">Local draft · not applied</string>
     <string name="pe_read">Read current values</string>
-    <string name="pe_read_hint">Reloading replaces this draft. Passwords are never loaded.</string>
+    <string name="pe_read_hint">Reloading replaces this draft. Any prefilled credentials are held only while editing.</string>
     <string name="pe_loaded">Loaded for review</string>
     <string name="pe_preview">Preview</string>
     <string name="pe_details">Show technical fields</string>
