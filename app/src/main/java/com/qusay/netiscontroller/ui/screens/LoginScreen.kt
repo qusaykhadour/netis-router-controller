@@ -67,6 +67,7 @@ import com.qusay.netiscontroller.data.prefs.AppTheme
 import com.qusay.netiscontroller.data.router.AuthState
 import com.qusay.netiscontroller.data.router.StaticHostPolicy
 import com.qusay.netiscontroller.R
+import com.qusay.netiscontroller.ui.components.DeveloperSocialButtons
 import com.qusay.netiscontroller.ui.components.InfoCard
 import com.qusay.netiscontroller.ui.components.PulseDropdownPopup
 import com.qusay.netiscontroller.ui.components.PulseGlassDialog
@@ -349,6 +350,7 @@ fun LoginScreen(
                     TextButton(enabled = !isLoggingIn, onClick = { help=true }, modifier=Modifier.heightIn(min=54.dp)) {
                         Text(stringResource(R.string.pulse_forgot),fontSize=16.sp)
                     }
+                    DeveloperSocialButtons(enabled = !isLoggingIn)
                 }
         }
         if (!detectedVersion.isNullOrBlank()) Text(listOfNotNull(detectedModel,detectedVersion).joinToString("  /  "),Modifier.padding(top=32.dp),fontSize=12.sp,letterSpacing=1.4.sp,color=colors.onSurfaceVariant)

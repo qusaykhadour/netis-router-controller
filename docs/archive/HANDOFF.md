@@ -1,18 +1,19 @@
-# تسليم WF2409E — إطلاق v2.0.1 عبر GitHub Actions — 2026-12-30
+# تسليم WF2409E — إطلاق v2.0.2 عبر GitHub Actions — 2026-12-30
 
 ## الهدف ومعيار القبول
-مالك واحد لـIME Insets لكل نافذة Android، من دون قفزة تمرير عند صعود الكيبورد. معيار قبول الإصدار هو نجاح تشغيل GitHub Actions للوسم `v2.0.1` وظهور `NetisRouterController-v2.0.1-release.apk` الموقّع على صفحة الإصدار.
+إيقاف تصغير شيفرة وموارد Release لمعالجة انهيار ما بعد الدخول، وإتاحة حسابَي المطوّر من شاشة الدخول وبطاقة «حول التطبيق». معيار النشر هو نجاح GitHub Actions للوسم `v2.0.2` وظهور `NetisRouterController-v2.0.2-release.apk` الموقّع على صفحة الإصدار. التحقق من زوال الانهيار يتطلب تجربة تسجيل دخول على جهاز متصل بالراوتر المدعوم.
 
 ## التغييرات المكتملة
-- اكتمل تعريب **114 مفتاح نص**: أُضيف 68 مفتاحاً للغتين، وحُدّثت 46 ترجمة عربية موجودة. صار في **666 مفتاحاً متطابقاً** في كل لغة، بدون نقص أو تكرار.
+- التحديث السابق للتعريب وصل إلى **666 مفتاحاً متطابقاً** في العربية والإنكليزية. الإصدار الحالي أضاف مفتاح «حول التطبيق» وموارد المطوّر باللغتين.
 - انتقلت نصوص الشاشات والنماذج والمحرّرات ورسائلها إلى [الموارد الأساسية](../../app/src/main/res/values/interface_text.xml) و[الموارد العربية](../../app/src/main/res/values-ar/interface_text.xml)، مع الحفاظ على المتغيّرات وصيغ الجمع وأوصاف الوصول وقيم بروتوكول الراوتر.
 - [القوائم والحوارات](../../app/src/main/java/com/qusay/netiscontroller/ui/components/PulseOverlays.kt) بتورّث إعداد لغة التطبيق وبتقرأ النصوص عبر `stringResource` مباشرةً؛ ما في `Runtime Translation Mask` أو `String Interceptor`.
 - إصلاح الدخول السابق (`706b170`) بقي كما هو: الحقل بيبدأ فاضي بكل فتحة جديدة، و`Credential Manager` بيعبّي كلمة المرور مخفيّة بعد اختيار المستخدم، والدخول بيضل يدوي.
 - [ImeViewport](../../app/src/main/java/com/qusay/netiscontroller/ui/components/ImeViewport.kt) هو المالك الوحيد لـ`imePadding()`؛ بيُستخدم بجذر التطبيق وبكل نافذة حوار مستقلة. الخلفية برا المساحة المتحركة، والتمرير والرسم بيقرؤوا القيم المتحركة بدون إعادة تركيب كل إطار.
 - [منسّق التركيز](../../app/src/main/java/com/qusay/netiscontroller/ui/components/ImeRelocation.kt) بينتظر استقرار الـInsets وإطار التخطيط التالي قبل طلب التمرير، وبيلغي الطلب إذا الحقل فقد التركيز.
-- [إعدادات الإصدار](../../app/build.gradle.kts) مضبوطة على `2.0.1` و`versionCode = 3`، وتقرأ بيانات التوقيع من متغيرات البيئة فقط.
+- [إعدادات الإصدار](../../app/build.gradle.kts) مضبوطة على `2.0.2` و`versionCode = 4`، مع إيقاف `isMinifyEnabled` و`isShrinkResources` والإبقاء على [قواعد ProGuard](../../app/proguard-rules.pro). بيانات التوقيع تُقرأ من متغيرات البيئة فقط.
+- [روابط المطوّر](../../app/src/main/java/com/qusay/netiscontroller/ui/components/DeveloperSocialLinks.kt) بتستخدم `Intent.ACTION_VIEW` لفتح فيسبوك وجيت هب بمتصفح خارجي، من دون تغيير مسار تسجيل الدخول أو تخزين كلمات المرور.
 - [سير عمل الإصدار](../../.github/workflows/build-apk.yml) بيجهّز Android SDK عبر `android-actions/setup-android@v3` قبل البناء. بيحذف مفتاح التوقيع حتى عند الفشل، وبيتحقّق من التوقيع والنسخة قبل نشر ملف الـAPK عند دفع الوسم.
-- [سجل التغييرات](../../CHANGELOG.md) بيلخّص تغييرات الإصدارين.
+- [سجل التغييرات](../../CHANGELOG.md) بيلخّص تغييرات الإصدارات.
 
 ## التحقّق والنتائج
 - في جلسة التعريب السابقة، نجح `AAPT2` بتجميع الموارد وربطها. فحص XML أكّد تطابق المفاتيح وأنواعها، والمتغيّرات وأحجام القوائم وصيغ الجمع.
@@ -23,8 +24,8 @@
 - [اختبارات تنسيق IME](../../app/src/test/java/com/qusay/netiscontroller/ui/components/ImeRelocationTest.kt) بتتحقق من تأجيل التمرير، إغلاق الكيبورد، وفقدان التركيز. بتشتغل سحابياً قبل التوقيع؛ مؤشرات 60/120 FPS لسه بدها قياس على أجهزة فعلية.
 
 ## متابعة الإطلاق السحابي
-1. تحقّق من نجاح تشغيل `main` أولاً، وبعد دفع الوسم تابِع تشغيل `v2.0.1` في [GitHub Actions](https://github.com/qusaykhadour/netis-router-controller/actions/workflows/build-apk.yml).
-2. تأكّد من فحص التوقيع واسم الملف المرفق على [صفحة الإصدار v2.0.1](https://github.com/qusaykhadour/netis-router-controller/releases/tag/v2.0.1)، ولا تعتبر وجود الوسم لوحده إثبات نشر.
+1. تابِع تشغيل `main` وتشغيل الوسم `v2.0.2` في [GitHub Actions](https://github.com/qusaykhadour/netis-router-controller/actions/workflows/build-apk.yml).
+2. تأكّد من فحص التوقيع واسم الملف المرفق على [صفحة الإصدار v2.0.2](https://github.com/qusaykhadour/netis-router-controller/releases/tag/v2.0.2)، ولا تعتبر وجود الوسم لوحده إثبات نشر. راجع البصمة والحجم في [إشعار الملكية](../../COPYRIGHT.md).
 
 ## القيود والمراجع
 - ممنوع تشغيل `Gradle` أو `ADB` محلياً. لا تعتمد على نتائج النسخ السابقة كدليل على بناء نسخة الإصدار الجديدة أو توقيعها.

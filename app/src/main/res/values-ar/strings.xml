@@ -155,6 +155,12 @@
     <string name="label_status">الحالة</string>
     <string name="dashboard_health">حالة الراوتر</string>
     <string name="settings_router_info">معلومات الراوتر</string>
+    <string name="settings_about">حول التطبيق</string>
+    <string name="developer_name">قصي خضور</string>
+    <string name="developer_facebook">فيسبوك</string>
+    <string name="developer_github">جيت هب</string>
+    <string name="developer_profile">%1$s على %2$s</string>
+    <string name="developer_browser_unavailable">ما في متصفح متاح لفتح هالرابط.</string>
     <string name="settings_wifi">الواي فاي</string>
     <string name="settings_network">الشبكة</string>
     <string name="label_wireless_rate">سرعة اللاسلكي</string>

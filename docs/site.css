@@ -172,6 +172,11 @@ h1 strong {display:block;font-weight:inherit;color:var(--blue);background:linear
 .login .art {height:clamp(150px,23svh,224px);margin:0 auto;object-fit:contain}
 .login .ph-btn {margin:12px 0}
 .login bdi {display:block;font-size:14px;color:var(--muted);margin:6px auto 19px}
+.login-socials {display:flex;justify-content:center;gap:10px}
+.login-socials .round {width:44px;min-height:44px;color:var(--blue)}
+.about-meta {padding:12px;border-bottom:1px solid var(--edge)}
+#screen .about-meta h3 {margin:0 0 2px}
+.row .grow small {display:block}
 #notice {position:absolute;width:90%;left:5%;bottom:92px;background:var(--ink);color:var(--page);font-size:14px;text-align:center;border-radius:15px;padding:12px;pointer-events:none;box-shadow:0 8px 24px var(--shade);z-index:5}
 #notice:empty {display:none}
 #result {padding:11px 0 0;color:var(--good);font-size:14px}
@@ -201,6 +206,8 @@ details p {color:var(--muted);line-height:1.85;padding-bottom:25px;max-width:62c
 .download .cta {margin-inline-start:auto}
 footer {padding:38px 0 42px;flex-wrap:wrap;gap:10px 24px}
 footer p:nth-child(2) {margin-inline-end:auto}
+.footer-social {display:inline-flex;align-items:center;gap:6px}
+.footer-social .icon {display:block;width:16px;height:16px;color:var(--blue)}
 @media(hover:hover) {
   .links a:hover,footer a:hover,.caption button:hover,.release a:hover,summary:hover,.utilities button:hover,#shortcuts button:hover,.tabbar button:hover {color:var(--blue)}
   .cta:hover,.github:hover {transform:translateY(-2px);border-color:var(--blue)}

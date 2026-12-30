@@ -12,15 +12,13 @@
 | المنصة والتوافق · Platform and compatibility | Android 8.0+ · Netis WF2409E |
 | المصدر الرسمي · Official source | [qusaykhadour/netis-router-controller](https://github.com/qusaykhadour/netis-router-controller) |
 | الموقع · Website | [Netis Router Controller](https://qusaykhadour.github.io/netis-router-controller/) |
-| الإصدار الموقّع · Signed release | [v2.0.1](https://github.com/qusaykhadour/netis-router-controller/releases/tag/v2.0.1) · `versionCode 3` |
-| سجل البناء وفحص التوقيع · Build and signature verification | [GitHub Actions #52701669622](https://github.com/qusaykhadour/netis-router-controller/actions/runs/52701669622) |
-| ملف التثبيت · Installation file | [NetisRouterController-v2.0.1-release.apk](https://github.com/qusaykhadour/netis-router-controller/releases/download/v2.0.1/NetisRouterController-v2.0.1-release.apk) |
+| الإصدار الموقّع · Signed release | [v2.0.2](https://github.com/qusaykhadour/netis-router-controller/releases/tag/v2.0.2) · `versionCode 4` |
+| سجل البناء وفحص التوقيع · Build and signature verification | [GitHub Actions · v2.0.2](https://github.com/qusaykhadour/netis-router-controller/actions/workflows/build-apk.yml?query=branch%3Av2.0.2) |
+| ملف التثبيت · Installation file | [NetisRouterController-v2.0.2-release.apk](https://github.com/qusaykhadour/netis-router-controller/releases/download/v2.0.2/NetisRouterController-v2.0.2-release.apk) |
 
 **SHA-256 · بصمة ملف الإصدار المنشور**
 
-```text
-3da9471d5856003f912db8cbecee96bb1507606fd36af6da4713b2038e9753df
-```
+تُضاف البصمة والحجم بعد التحقق من الملف المنشور. · The SHA-256 digest and file size will be recorded after verifying the published APK.
 
 <div dir="rtl" lang="ar">
 
@@ -42,4 +40,4 @@ The signed release is available for personal, non-commercial use under the [prop
 
 Third-party libraries and trademarks belong to their respective owners. Netis and the model name identify compatibility only. This independent application is not affiliated with or endorsed by the router manufacturer. Mandatory legal rights and applicable platform permissions are unaffected.
 
-**طلبات الإذن · Permission requests:** [Qusay Khadour on GitHub](https://github.com/qusaykhadour)
+**طلبات الإذن · Permission requests:** [Qusay Khadour on GitHub](https://github.com/qusaykhadour) · [Qusay Khadour on Facebook](https://www.facebook.com/QUSAY.KHADOUR)

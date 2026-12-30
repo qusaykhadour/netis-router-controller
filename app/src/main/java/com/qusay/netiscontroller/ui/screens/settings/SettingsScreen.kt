@@ -30,11 +30,13 @@ import com.qusay.netiscontroller.ui.screens.pulseBackground
 import com.qusay.netiscontroller.ui.screens.pulseIn
 import com.qusay.netiscontroller.ui.screens.pulseVerticalScroll
 import com.qusay.netiscontroller.domain.usage.DateRange
+import com.qusay.netiscontroller.BuildConfig
 import com.qusay.netiscontroller.R
 import com.qusay.netiscontroller.data.prefs.AppAppearance
 import com.qusay.netiscontroller.data.prefs.AppLanguage
 import com.qusay.netiscontroller.data.prefs.AppTheme
 import com.qusay.netiscontroller.ui.components.AppearanceSettings
+import com.qusay.netiscontroller.ui.components.DeveloperSocialRows
 import com.qusay.netiscontroller.ui.components.NetisPanel
 import com.qusay.netiscontroller.ui.components.PulsePressIndication
 import com.qusay.netiscontroller.ui.components.PulseSettingsRow
@@ -77,11 +79,33 @@ fun SettingsScreen(
         AppearanceSettings(appearance, onLanguageChange, onThemeChange)
         monitoringSettings?.invoke()
         ExportSection(onExport = onExport, message = exportMessage)
+        AboutAppCard()
         Button(
             onClick = { onLogout(false) },
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text(stringResource(R.string.logout))
+        }
+    }
+}
+
+@Composable
+private fun AboutAppCard() {
+    NetisPanel {
+        Column(Modifier.fillMaxWidth()) {
+            Text(
+                text = stringResource(R.string.settings_about),
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                text = "v${BuildConfig.VERSION_NAME}",
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            DeveloperSocialRows()
         }
     }
 }

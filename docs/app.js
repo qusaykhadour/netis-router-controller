@@ -10,6 +10,15 @@ let arabic = navigator.language.toLowerCase().startsWith('ar');
 let light = false;
 let paused = motion.matches;
 const t = (en, ar) => arabic ? ar : en;
+const appVersion = 'v2.0.2';
+const developerProfiles = [
+  ['facebook', 'https://www.facebook.com/QUSAY.KHADOUR', 'Facebook', 'فيسبوك'],
+  ['github', 'https://github.com/qusaykhadour', 'GitHub', 'جيت هب']
+];
+const brandPaths = {
+  facebook: 'M13.7 22v-9h3l.45-3.5H13.7V7.3c0-1 .28-1.7 1.73-1.7h1.87V2.5c-.32-.04-1.43-.14-2.72-.14-2.7 0-4.55 1.65-4.55 4.68V9.5H7V13h3.03v9z',
+  github: $('.github svg path').getAttribute('d')
+};
 const paths = {
   home: 'M3 10 12 3 21 10V19Q21 21 19 21H15V14H9V21H5Q3 21 3 19Z',
   network: 'M9 3H15V8H9ZM3 16H9V21H3ZM15 16H21V21H15ZM12 8V12M6 16V12H18V16',
@@ -39,7 +48,7 @@ const paths = {
   download: 'M12 3V15M7 10l5 5 5-5M3 16v3q0 2 2 2h14q2 0 2-2v-3',
   pause: 'M8 5V19M16 5V19', play: 'M6 4 20 12 6 20Z'
 };
-const icon = (name, cls = '') => `<svg class="icon ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"/></svg>`;
+const icon = (name, cls = '') => `<svg class="icon ${cls}" viewBox="0 0 24 24" ${brandPaths[name] ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"'} aria-hidden="true"><path d="${brandPaths[name] || paths[name]}"/></svg>`;
 document.querySelectorAll('[data-icon]').forEach(el => { el.innerHTML = icon(el.dataset.icon); });
 $('#waves').innerHTML = `<svg viewBox="0 0 1200 420" preserveAspectRatio="none" aria-hidden="true">
   <defs><linearGradient id="wave"><stop stop-color="#1461ed"/><stop offset=".54" stop-color="#40dfff"/><stop offset="1" stop-color="#3477ff"/></linearGradient></defs>
@@ -110,6 +119,14 @@ const toolsTitle = () => t('System tools','أدوات النظام');
 const infoTitle = () => t('Router information','معلومات الراوتر');
 const speedTitle = () => t('Speed limits','حدود السرعة');
 const quick = (route, glyph, text) => `<button data-go="${route}">${icon(glyph)}${text}</button>`;
+const developerName = () => t('QUSAY KHADOUR','قصي خضور');
+function developerLink([glyph, url, en, ar], showName = false) {
+  const platform = t(en, ar);
+  const name = developerName();
+  return `<a class="${showName ? 'row' : 'round'}" href="${url}" target="_blank" rel="noopener noreferrer"
+    aria-label="${t(`${name} on ${platform}`, `${name} على ${platform}`)}">${showName
+    ? `${tile(glyph)}<span class="grow">${name}<small>${platform}</small></span>${icon('next','chev')}` : icon(glyph)}</a>`;
+}
 
 function graph() {
   let y = 0;
@@ -132,7 +149,8 @@ function login() {
     <h2>${t('Welcome back','أهلاً بعودتك')}</h2><bdi dir="ltr">Netis WF2409E · 192.168.1.1</bdi>
     <small>${t('Demo only. No password or biometric data needed.','تجربة فقط. لا حاجة لكلمة مرور أو بصمة حقيقية.')}</small>
     ${button('fingerprint', icon('fingerprint') + (state.filled ? t('•••••••• · Filled','•••••••• · تمت التعبئة') : t('Simulate fingerprint','جرّب البصمة')), true)}
-    ${button('signin', t('Sign in to demo','تسجيل الدخول التجريبي'))}</div>`;
+    ${button('signin', t('Sign in to demo','تسجيل الدخول التجريبي'))}
+    <div class="login-socials">${developerProfiles.map(profile => developerLink(profile)).join('')}</div></div>`;
 }
 function home() {
   return `<div class="ph-head">${tile('router')}<div><h2>${t('My network','شبكتي')}</h2><small dir="ltr">Netis WF2409E</small></div>
@@ -189,6 +207,10 @@ function info() {
   return header('router',infoTitle(),'system') + card(pair(t('Model','الطراز'),'Netis WF2409E') + pair(t('Firmware','البرنامج الثابت'),'V4.0.1.4296') +
     pair(t('Uptime','مدة التشغيل'),uptime()) + pair('CPU','16%') + pair('RAM','56%') + pair('LAN','192.168.1.1') + pair('WAN','192.0.2.5'));
 }
+function aboutApp() {
+  return card(`<div class="about-meta"><h3>${t('About app','حول التطبيق')}</h3><small><bdi dir="ltr">${appVersion}</bdi></small></div>` +
+    developerProfiles.map(profile => developerLink(profile, true)).join(''), false);
+}
 function otherPages() {
   switch (state.page) {
     case 'network': return header('network',label('network')) + card(row('wifi','wifi',wifiTitle(),names[state.saved.ssid]) + row('wifi','guest',t('Guest network','شبكة الضيوف'),onOff(state.saved.guest)) + row('wan','globe',t('Internet','الإنترنت'),'DHCP') + row('lan','lan',t('Local network','الشبكة المحلية'),'LAN') + row('devices','devices',label('devices'),String(count())),false);
@@ -197,7 +219,7 @@ function otherPages() {
     case 'apps': return header('apps',t('Applications','التطبيقات')) + card(row('limits','speed',speedTitle(),'QoS') + row('devices','ban',t('Access control','التحكم بالوصول')) + row('usage','clock',t('Usage','الاستهلاك')),false);
     case 'usage': return header('clock',t('Estimated usage','الاستهلاك التقديري'),'apps') + card(pair(t('Today','اليوم'),'1.42 GiB') + pair(t('Past week','آخر أسبوع'),'8.15 GiB') + `<p>${t('Estimates cover sampled periods only.','يغطي التقدير الفترات التي تتوفر فيها عينات فقط.')}</p>`);
     case 'limits': return header('speed',speedTitle(),'apps') + card(toggle('qos',t('Quality of service','جودة الخدمة'),state.qos) + (state.qos ? select('limit',t('Download limit','حد التنزيل'),['1 MB/s','2 MB/s','4 MB/s'],state.limit) : '') + `<p>${t('Demo settings only. No actual traffic is limited.','إعدادات تجريبية لا تؤثر في سرعة شبكتك.')}</p>`);
-    case 'system': return header('system',label('system')) + card(row('tools','tools',toolsTitle()) + row('info','router',infoTitle()),false) + card(toggle('lang',t('Arabic interface','واجهة عربية'),arabic) + toggle('light',t('Light mode','الوضع الفاتح'),light)) + card(row('login','login',t('Sign out','تسجيل الخروج')),false);
+    case 'system': return header('system',label('system')) + card(row('tools','tools',toolsTitle()) + row('info','router',infoTitle()),false) + card(toggle('lang',t('Arabic interface','واجهة عربية'),arabic) + toggle('light',t('Light mode','الوضع الفاتح'),light)) + aboutApp() + card(row('login','login',t('Sign out','تسجيل الخروج')),false);
     case 'reboot': return header('reset',t('Restart router?','إعادة تشغيل الراوتر؟'),'tools') + card(`<p>${t('This resets the simulated uptime. A real restart would temporarily disconnect Wi-Fi.','ستُصفّر مدة تشغيل المحاكي فقط. إعادة تشغيل الراوتر الحقيقي تقطع الاتصال مؤقتاً.')}</p>` + confirmButtons('confirm-reboot',t('Restart','إعادة التشغيل')));
   }
 }

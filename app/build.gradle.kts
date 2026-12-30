@@ -16,8 +16,8 @@ android {
         applicationId = "com.qusay.netiscontroller"
         minSdk = 26
         targetSdk = 34
-        versionCode = 3
-        versionName = "2.0.1"
+        versionCode = 4
+        versionName = "2.0.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -47,8 +47,9 @@ android {
         release {
             // CI rejects unsigned artifacts; never fall back to the debug key.
             if (releaseKeystorePath != null) signingConfig = signingConfigs.getByName("release")
-            isMinifyEnabled = true
-            isShrinkResources = true
+            // Keep the signed build free of R8 stripping while the post-login regression is addressed.
+            isMinifyEnabled = false
+            isShrinkResources = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
