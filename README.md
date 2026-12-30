@@ -71,9 +71,13 @@ In the simulator, open **Sign in**, tap the fingerprint icon inside the password
 2. Join the router’s trusted local network and check the detected gateway and model. Use the **admin password**, which may differ from the Wi-Fi password.
 3. Review changes before confirming. Changing the network name or password may disconnect your phone. Available settings depend on the firmware.
 
-**SHA-256** · `NetisRouterController-v2.0.3-release.apk` · تُنشر البصمة والحجم بعد صدور الملف الموقّع. / Checksum and size will be recorded after the signed build is published.
+**SHA-256** · `NetisRouterController-v2.0.3-release.apk` · 14.33 MiB (15,023,787 bytes)
 
-[سجل الإصدار · Changelog](CHANGELOG.md) · [فحص التوقيع والبناء · Build & signature checks](https://github.com/qusaykhadour/netis-router-controller/actions/workflows/build-apk.yml)
+```text
+61897f04cb9c86ea5dfd0026971d02b0b5420149691f705e52d3097478e3a6d2
+```
+
+[سجل الإصدار · Changelog](CHANGELOG.md) · [فحص التوقيع والبناء · Build & signature checks](https://github.com/qusaykhadour/netis-router-controller/actions/runs/52716334219)
 
 ## الخصوصية والتقنيات · Privacy & engineering
 
