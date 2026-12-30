@@ -2,6 +2,7 @@ package com.qusay.netiscontroller.data.router
 
 import com.google.gson.Gson
 import com.qusay.netiscontroller.data.operations.Feature
+import com.qusay.netiscontroller.data.operations.WifiSettings
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -79,6 +80,35 @@ class NetisRouterApiReadsTest {
         enqueue("""{"wl2g_idx":0,"wlan":[{},{},{"ssid":"Z3Vlc3Q=","encrypt":4,"wpaPsk":"private","pin_code":"private"}]}""")
         val data = success(api.readPreview(Feature.GUEST))
         assertEquals(mapOf("radio" to "0", "ssid" to "guest", "encrypt" to "4"), data.values)
+    }
+
+    @Test
+    fun `main editor reads a password only for the matching live baseline`() = runBlocking<Unit> {
+        val response = fixture("wlan")
+        enqueue(response)
+        val main = requireNotNull(WifiSettings.from(success(api.readWlan()), 0))
+        server.takeRequest()
+
+        enqueue(response)
+        assertTrue(success(api.readMainWifiPassword(main))?.isNotBlank() == true)
+        assertEquals("mode_name=skk_get&wl_link=0&app=wlan", server.takeRequest().body.readUtf8())
+
+        enqueue(response)
+        assertNull(success(api.readMainWifiPassword(main.copy(ssid = "Stale network"))))
+        server.takeRequest()
+
+        enqueue(response.replace("\"wpaPsk\":\"U0VDUkVUX1dQQV9QU0s=\"", "\"wpaPsk\":\"\""))
+        assertNull(success(api.readMainWifiPassword(main)))
+        server.takeRequest()
+    }
+
+    @Test
+    fun `wan status and editor both use primary wan not array order`() = runBlocking {
+        val response = """{"wan":[{"id":2,"ifIndex":2,"type":2,"dhcp":2},{"id":1,"ifIndex":1,"type":1,"dhcp":0}]}"""
+        enqueue(response)
+        assertEquals("DHCP", success(api.readWanLan()).connectionType)
+        enqueue(response)
+        assertEquals("1", success(api.networkConfiguration())["id"])
     }
 
     @Test

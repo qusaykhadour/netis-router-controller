@@ -43,7 +43,6 @@ class SessionManager @Inject constructor(
     val authState: StateFlow<AuthState> = _authState.asStateFlow()
 
     private val mutex = Mutex()
-    private var skipAutomaticLogin = false
     private var activeTarget: RouterCredentialTarget? = null
     @Volatile private var reauthEpoch = 0
     @Volatile internal var monitoringNetwork: Network? = null
@@ -61,34 +60,35 @@ class SessionManager @Inject constructor(
         }
         val router = (discovered as ApiResult.Success).value
         showDiscoveredRouter(router)
-        val target = router.base.credentialTarget()
-        if (!skipAutomaticLogin && target != null && client.currentEndpoint() == router.candidate) {
-            val saved = loadRememberedPassword(target)
-            if (saved != null) {
-                skipAutomaticLogin = true
-                val result = loginInternal(saved, expectedTarget = target)
-                forgetIfRejected(result)
-            }
-        }
         discovered
     }
 
     suspend fun connect(manualHost: String? = null): ApiResult<DiscoveredRouter> = mutex.withLock {
         if (_authState.value is AuthState.LoggedIn) return@withLock ApiResult.Failure(ApiFailure.RejectedHost)
-        skipAutomaticLogin = true
         discovery.discover(manualHost).also {
             if (it is ApiResult.Success) showDiscoveredRouter(it.value)
         }
     }
 
-    suspend fun login(password: String, remember: Boolean): ApiResult<RouterIdentity> {
+    suspend fun login(
+        password: String,
+        remember: Boolean,
+        passwordManagerId: String? = null,
+        onVerified: (RouterCredentialTarget, AuthState.LoggedIn) -> Unit = { _, _ -> },
+    ): ApiResult<RouterIdentity> {
         if (password.isBlank()) return ApiResult.Failure(ApiFailure.LoginRejected)
         return mutex.withLock {
             val active = _authState.value as? AuthState.LoggedIn
             if (active != null) return@withLock ApiResult.Success(active.router)
-            skipAutomaticLogin = true
+            val expected = if (passwordManagerId != null) {
+                val base = api.readBase()
+                if (base is ApiResult.Failure) return@withLock base
+                val target = (base as ApiResult.Success).value.credentialTarget()
+                if (target?.passwordManagerId() != passwordManagerId) return@withLock ApiResult.Failure(ApiFailure.RejectedHost)
+                target
+            } else null
             if (!remember) forgetPassword()
-            loginInternal(password, remember = remember)
+            loginInternal(password, remember = remember, expectedTarget = expected, onVerified = onVerified)
         }
     }
 
@@ -106,18 +106,10 @@ class SessionManager @Inject constructor(
         }
     }
 
-    private fun BaseInfo.credentialTarget() = credentialTarget(identity, wanMac)
+    private fun BaseInfo.credentialTarget() = routerCredentialTarget(client.currentEndpoint(), identity, wanMac)
 
     // A private IP can be shared by unrelated routers. The reported MAC is an additional
     // identity check, not cryptographic server authentication (this firmware uses HTTP).
-    private fun credentialTarget(identity: RouterIdentity, rawMac: String?): RouterCredentialTarget? {
-        if (identity.vender != "NETIS" || identity.model != "WF2409E" || identity.passwdRaw != "1") return null
-        val endpoint = client.currentEndpoint() ?: return null
-        val mac = rawMac?.trim()?.lowercase()?.takeIf { WAN_MAC.matches(it) } ?: return null
-        if (mac == "00:00:00:00:00:00" || mac == "02:00:00:00:00:00" || mac.take(2).toInt(16) % 2 != 0) return null
-        return RouterCredentialTarget(endpoint.host, endpoint.port, mac)
-    }
-
     private suspend fun loadRememberedPassword(target: RouterCredentialTarget): String? {
         if (!prefs.settings.first().rememberPassword) return null
         return withContext(Dispatchers.IO) { credentials.loadRouterPassword(target) }?.takeIf { it.isNotBlank() }
@@ -144,6 +136,7 @@ class SessionManager @Inject constructor(
         remember: Boolean = false,
         renewing: Boolean = false,
         expectedTarget: RouterCredentialTarget? = null,
+        onVerified: (RouterCredentialTarget, AuthState.LoggedIn) -> Unit = { _, _ -> },
     ): ApiResult<RouterIdentity> {
         val loginHost = currentHost()
         val loginNetwork = if (renewing) null else networkUtils?.directGatewayNetwork(loginHost)
@@ -167,7 +160,7 @@ class SessionManager @Inject constructor(
             _authState.value = AuthState.NeedsInitialPassword(host, identity)
             return ApiResult.Failure(ApiFailure.LoginRejected)
         }
-        val target = credentialTarget(identity, state.stWanMacAddr)
+        val target = routerCredentialTarget(client.currentEndpoint(), identity, state.stWanMacAddr)
         if (identity.passwdRaw != "1" || identity.model.isNullOrBlank() ||
             (expectedTarget != null && expectedTarget != target)
         ) {
@@ -186,9 +179,12 @@ class SessionManager @Inject constructor(
                 host == loginHost && it == networkUtils?.directGatewayNetwork(host)
             }
         }
-        activeTarget = target
+        // Autofill logins never reuse a local secret, including after session expiry.
+        activeTarget = target.takeIf { remember || renewing }
         reauthEpoch++
-        _authState.value = AuthState.LoggedIn(identity, host)
+        val loggedIn = AuthState.LoggedIn(identity, host)
+        _authState.value = loggedIn
+        if (!renewing && target != null) onVerified(target, loggedIn)
         return ApiResult.Success(identity)
     }
 
@@ -252,7 +248,6 @@ class SessionManager @Inject constructor(
 
     suspend fun logout(clearSavedPassword: Boolean = false) {
         mutex.withLock {
-            skipAutomaticLogin = true
             activeTarget = null
             monitoringNetwork = null
             client.clearCookies()
@@ -261,7 +256,4 @@ class SessionManager @Inject constructor(
         }
     }
 
-    private companion object {
-        val WAN_MAC = Regex("(?:[0-9a-f]{2}:){5}[0-9a-f]{2}")
-    }
 }

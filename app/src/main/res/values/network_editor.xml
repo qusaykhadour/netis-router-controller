@@ -5,7 +5,7 @@
     <string name="net_status">Connection details and time</string>
     <string name="net_config">Network settings</string>
     <string name="net_reload">Reload</string>
-    <string name="net_locked">Preview only. Changes cannot be sent to the router in this build.</string>
+    <string name="net_locked">Saving changes to the router is disabled in this build.</string>
     <string name="net_missing">Current settings are unavailable or incomplete. Reconnect and reload.</string>
     <string name="net_stale">Settings changed or this operation is unsafe. Check the current values.</string>
     <string name="net_busy">The router is busy. Try again later.</string>

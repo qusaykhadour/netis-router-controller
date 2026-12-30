@@ -18,5 +18,6 @@ local.properties
 *.aab
 *.ap_
 *.dex
+/signing/
 temp-gradle.zip  
 temp-gradle.zip  

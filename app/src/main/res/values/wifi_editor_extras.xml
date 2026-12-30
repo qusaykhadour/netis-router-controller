@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wifi_loading_password">Reading the current password from the router…</string>
+    <string name="wifi_password_prefilled">Current password loaded. Leave it as is to keep it.</string>
+    <string name="wifi_password_read_failed">Could not load the current password. Enter the current or a new password (8–63 printable ASCII characters).</string>
+    <string name="wifi_clients_unavailable">Wi-Fi client list unavailable</string>
+    <string name="wifi_width_mhz">%1$d MHz</string>
+    <string name="wifi_name_hidden">Hidden</string>
+    <string name="wifi_name_visible">Visible</string>
+    <string name="wifi_mode_b">802.11b</string>
+    <string name="wifi_mode_g">802.11g</string>
+    <string name="wifi_mode_n">802.11n</string>
+    <string name="wifi_mode_bg">802.11b/g</string>
+    <string name="wifi_mode_gn">802.11g/n</string>
+    <string name="wifi_mode_bgn">802.11b/g/n</string>
+</resources>

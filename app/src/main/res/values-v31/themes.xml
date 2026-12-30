@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.NetisRouterController" parent="Theme.NetisRouterController.Base">
+        <item name="android:windowSplashScreenBackground">#FF0B182A</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/pulse_launch_router</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@android:color/transparent</item>
+    </style>
+</resources>

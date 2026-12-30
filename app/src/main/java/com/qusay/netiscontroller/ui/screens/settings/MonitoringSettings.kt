@@ -3,15 +3,15 @@ package com.qusay.netiscontroller.ui.screens.settings
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.provider.Settings
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
+import com.qusay.netiscontroller.ui.components.PulseGlassDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -21,10 +21,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -37,6 +37,9 @@ import com.qusay.netiscontroller.data.prefs.AppSettings
 import com.qusay.netiscontroller.data.prefs.RouterPreferences
 import com.qusay.netiscontroller.domain.notifications.parseDailyUsageLimit
 import com.qusay.netiscontroller.ui.components.NetisPanel
+import com.qusay.netiscontroller.ui.components.PulsePressIndication
+import com.qusay.netiscontroller.ui.components.PulseSettingsRow
+import com.qusay.netiscontroller.ui.components.bringFocusedInputIntoView
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -87,16 +90,19 @@ internal fun MonitoringSettings(
     if (showLimit) {
         var input by rememberSaveable { mutableStateOf(settings.dailyUsageLimitMiB?.toString().orEmpty()) }
         val limit = parseDailyUsageLimit(input)
-        AlertDialog(
+        PulseGlassDialog(
             onDismissRequest = { showLimit = false },
+            acceptsTextInput = true,
             title = { Text(stringResource(R.string.monitoring_limit_title)) },
             text = {
                 OutlinedTextField(
                     value = input,
                     onValueChange = { if (it.length <= 12) input = it },
                     label = { Text(stringResource(R.string.monitoring_limit_field)) },
+                    modifier = Modifier.fillMaxWidth().bringFocusedInputIntoView(),
                     supportingText = { Text(stringResource(R.string.monitoring_limit_help)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    shape = RoundedCornerShape(13.dp),
                     singleLine = true,
                     isError = input.isNotBlank() && limit == null,
                 )
@@ -114,11 +120,11 @@ internal fun MonitoringSettings(
 
 @Composable
 private fun MonitorToggle(checked: Boolean, onChange: (Boolean) -> Unit, title: Int, detail: Int) {
-    ListItem(
-        modifier = Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onChange),
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        headlineContent = { Text(stringResource(title)) },
-        supportingContent = { Text(stringResource(detail)) },
-        trailingContent = { Switch(checked = checked, onCheckedChange = null) },
+    PulseSettingsRow(
+        title = stringResource(title),
+        detail = stringResource(detail),
+        modifier = Modifier.toggleable(value = checked, interactionSource = remember { MutableInteractionSource() },
+            indication = PulsePressIndication, role = Role.Switch, onValueChange = onChange),
+        trailing = { Switch(checked = checked, onCheckedChange = null) },
     )
 }

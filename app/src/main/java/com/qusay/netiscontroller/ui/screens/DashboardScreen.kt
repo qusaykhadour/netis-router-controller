@@ -6,19 +6,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ShowChart
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.MonitorHeart
 import androidx.compose.material.icons.outlined.Router
-import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -40,7 +37,9 @@ import com.qusay.netiscontroller.domain.model.RouterRepositoryState
 import com.qusay.netiscontroller.domain.usage.UsageSummary
 import com.qusay.netiscontroller.ui.components.InfoCard
 import com.qusay.netiscontroller.ui.components.InfoRow
-import com.qusay.netiscontroller.ui.components.NetisPanel
+import com.qusay.netiscontroller.ui.components.PulseHeroCard
+import com.qusay.netiscontroller.ui.components.PulseHeroGutter
+import com.qusay.netiscontroller.ui.components.ScreenHeader
 import com.qusay.netiscontroller.ui.components.StatusBanner
 import com.qusay.netiscontroller.ui.theme.successAccent
 import com.qusay.netiscontroller.ui.theme.warningAccent
@@ -57,102 +56,66 @@ fun DashboardSection(
     devices: List<KnownDeviceView> = emptyList(),
     todayUsage: UsageSummary? = null,
     lastSampleAt: Long? = null,
-    onOpenWifi: (() -> Unit)? = null,
-    onOpenUsage: (() -> Unit)? = null,
+    onBack: (() -> Unit)? = null,
+    onOpenLimits: (() -> Unit)? = null,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val snapshot = state.dashboard
     Column(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier = modifier.fillMaxWidth().padding(horizontal = PulseHeroGutter, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.dashboard), Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium)
+        ScreenHeader(stringResource(R.string.pulse_clients), onBack) {
             IconButton(onClick = onRefresh, enabled = !state.isRefreshing) {
                 Icon(Icons.Default.Refresh, stringResource(R.string.dashboard_refresh))
             }
         }
-        if (state.connection == ConnectionStatus.OFFLINE || state.connection == ConnectionStatus.RECONNECTING) {
-            StatusBanner(text = stringResource(R.string.stale_warning))
-        }
         if (snapshot == null) {
             Text(stringResource(R.string.dashboard_no_data), color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
-            NetisPanel(
-                modifier = Modifier.fillMaxWidth(),
-                color = MaterialTheme.colorScheme.primaryContainer,
-                featured = true,
-            ) {
-                Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.Outlined.Router, null, tint = MaterialTheme.colorScheme.secondary)
-                        Text(
-                            snapshot.model ?: stringResource(R.string.unavailable),
-                            Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
-                        )
-                        Text(
-                            text = stringResource(connectionLabel(state.connection)),
-                            color = if (state.connection == ConnectionStatus.CONNECTED) successAccent else warningAccent,
-                            style = MaterialTheme.typography.labelLarge,
-                        )
-                    }
-                    HorizontalDivider(Modifier.padding(vertical = 12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Metric(
-                            stringResource(R.string.dashboard_speed),
-                            Formatters.bytesPerSecond(snapshot.connSpeedBytesPerSec) ?: stringResource(R.string.unavailable),
-                            MaterialTheme.colorScheme.primary, Modifier.weight(1f),
-                        )
-                        val total = todayUsage?.takeIf { it.buckets.isNotEmpty() }?.let { Formatters.bytes(it.estimatedBytes) }
-                        Metric(
-                            stringResource(R.string.usage_today_title), total ?: stringResource(R.string.usage_no_samples_dashboard),
-                            MaterialTheme.colorScheme.secondary, Modifier.weight(1f),
-                        )
-                    }
-                    TextButton(onClick = { expanded = !expanded }, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(if (expanded) R.string.dashboard_collapse else R.string.dashboard_expand))
-                        Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null)
-                    }
+            PulseHeroCard {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Outlined.Router, null, tint = MaterialTheme.colorScheme.secondary)
+                    Text(
+                        snapshot.model ?: stringResource(R.string.unavailable),
+                        Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(
+                        text = stringResource(connectionLabel(state.connection)),
+                        color = if (state.connection == ConnectionStatus.CONNECTED) successAccent else warningAccent,
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+                HorizontalDivider(Modifier.padding(vertical = 12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Metric(
+                        stringResource(R.string.dashboard_speed),
+                        Formatters.bytesPerSecond(snapshot.connSpeedBytesPerSec) ?: stringResource(R.string.unavailable),
+                        MaterialTheme.colorScheme.primary, Modifier.weight(1f),
+                    )
+                    val total = todayUsage?.takeIf { it.buckets.isNotEmpty() }?.let { Formatters.bytes(it.estimatedBytes) }
+                    Metric(
+                        stringResource(R.string.usage_today_title), total ?: stringResource(R.string.usage_no_samples_dashboard),
+                        MaterialTheme.colorScheme.secondary, Modifier.weight(1f),
+                    )
+                }
+                TextButton(onClick = { expanded = !expanded }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(if (expanded) R.string.dashboard_collapse else R.string.dashboard_expand))
+                    Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null)
                 }
             }
             if (expanded) DashboardDetails(state, snapshot, todayUsage, lastSampleAt)
         }
-        if (onOpenWifi != null || onOpenUsage != null) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (onOpenWifi != null) {
-                    DashboardShortcut(stringResource(R.string.wifi_settings), Icons.Outlined.Wifi, onOpenWifi, Modifier.weight(1f))
-                }
-                if (onOpenUsage != null) {
-                    DashboardShortcut(stringResource(R.string.usage_title), Icons.AutoMirrored.Outlined.ShowChart, onOpenUsage, Modifier.weight(1f))
-                }
-            }
+        if (state.connection == ConnectionStatus.OFFLINE || state.connection == ConnectionStatus.RECONNECTING) {
+            StatusBanner(text = stringResource(R.string.stale_warning))
+        }
+        if (onOpenLimits != null) TextButton(onClick = onOpenLimits, modifier = Modifier.align(Alignment.End)) {
+            Text(stringResource(R.string.pulse_per_device))
         }
         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Metric(stringResource(R.string.online), devices.count { it.status == DeviceStatus.ONLINE }.toString(), successAccent, Modifier.weight(1f))
             Metric(stringResource(R.string.offline), devices.count { it.status == DeviceStatus.OFFLINE }.toString(), MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
             Metric(stringResource(R.string.stale_device), devices.count { it.status == DeviceStatus.STALE }.toString(), warningAccent, Modifier.weight(1f))
-        }
-    }
-}
-
-@Composable
-private fun DashboardShortcut(
-    label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    onClick: () -> Unit,
-    modifier: Modifier,
-) {
-    Surface(onClick = onClick, modifier = modifier, shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
-            Text(label, style = MaterialTheme.typography.labelLarge)
         }
     }
 }

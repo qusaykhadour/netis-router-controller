@@ -1,3 +1,141 @@
+# تسليم دفعة الواجهة الثانية — Credential Manager وSystem Splash · 2026-12-30
+
+## 1. الهدف ومعيار القبول
+
+إكمال مهام التصميم: اختيار كلمة المرور من Android Credential Manager عند النقر على الحقل الحقيقي، حفظها اختيارياً بعد نجاح دخول يدوي ومؤكّد، وتغيير أيقونة بداية Android إلى `/// Netis` وحدها مع إبقاء مشهد Compose للراوتر وحركته دون تعديل.
+
+## 2. المنجَز بالكود
+
+- [RouterCredentials.kt](app/src/main/java/com/qusay/netiscontroller/ui/screens/RouterCredentials.kt) يطلب `GetCredentialRequest` بخيار كلمات المرور فقط، ويعرض `CreatePasswordRequest` بعد نجاح الدخول. أُضيفت حزم AndroidX Credentials وGoogle Play Services ‏`1.2.2` في [app/build.gradle.kts](app/build.gradle.kts#L110-L119)، بدون رفع `compileSdk`.
+- [LoginScreen.kt](app/src/main/java/com/qusay/netiscontroller/ui/screens/LoginScreen.kt#L148-L197) و[RouterAutofill.kt](app/src/main/java/com/qusay/netiscontroller/ui/screens/RouterAutofill.kt): لا حقل وهمي بحجم `1.dp` ولا `AutofillManager` القديم. النقر على الحقل الفارغ يفتح منتقي النظام عند توفّر حساب الراوتر. الإلغاء أو غياب نتيجة مطابقة يرجّع الإدخال اليدوي. قبول التعبئة لا يضغط زر الدخول. [RouterApp.kt](app/src/main/java/com/qusay/netiscontroller/ui/screens/RouterApp.kt#L91-L109) يعرض حفظ كلمة المرور من نطاق يبقى موجوداً بعد خروج مشهد الدخول.
+- [PasswordManagerAccount.kt](app/src/main/java/com/qusay/netiscontroller/data/router/PasswordManagerAccount.kt) يربط المعرف بعنوان الراوتر ومنفذه وبصمة الـMAC، ولا يعرض عنوان الـMAC الخام للمزوّد. [SessionManager.kt](app/src/main/java/com/qusay/netiscontroller/data/router/SessionManager.kt#L73-L92) يعيد مطابقة الراوتر قبل إرسال كلمة معبّأة، ولا يقدّم الحفظ إلا بعد تأكيد الدخول وهوية الجهاز. سجلات النموذج القديم المرتبطة بعنوان IP وحده لا تُطابق المعرّف الجديد؛ يلزم دخول يدوي وحفظ أول مرة بالحساب الجديد. هذا فصل بين الراوترات، مو مصادقة تشفيرية للـFirmware اللي يستخدم HTTP.
+- [pulse_launch_router.xml](app/src/main/res/drawable/pulse_launch_router.xml) صار شعار `/// Netis` داخل مساحة أمان قناع Android. تغيّر مورد `System Splash` فقط من ناحية الرسم؛ لا تعديل على رسم الراوتر الثلاثي أو مراحل وتوقيت حركته في [LoginScreen.kt](app/src/main/java/com/qusay/netiscontroller/ui/screens/LoginScreen.kt#L118-L148). مراجع التنفيذ: [Android Credential Manager — Passwords](https://developer.android.com/identity/passwords) و[Android Splash Screen](https://developer.android.com/develop/ui/views/launch/splash-screen).
+
+## 3. الفحوص والنتائج الفعلية
+
+- `:app:checkDebugAarMetadata` نجح بعد جلب حزم الاعتماد من المستودع الرسمي، ثم شُغّل الأمر المطلوب `./gradlew.bat testDebugUnitTest --offline` باستخدام الـSDK المحلي: **BUILD SUCCESSFUL**. تقارير JUnit: **306 اختباراً من 39 مجموعة، 0 فشل، 0 أخطاء، 0 تخطّي**. نجحت الحالات الثلاث الجديدة في [SessionManagerTest.kt](app/src/test/java/com/qusay/netiscontroller/data/router/SessionManagerTest.kt#L374-L423): منع إرسال الكلمة لراوتر مختلف، اقتراح الحفظ بعد نجاح موثّق فقط، وعدم اقتراح حفظ محاولة مرفوضة.
+- فحص `git diff --check` مرّ. ما شغّلنا ADB أو اختبارات الواجهة على جهاز؛ تشغيل JVM لا يثبت ظهور البصمة أو شكل الأيقونة فعلياً.
+
+## 4. الباقي وأول خطوة
+
+**توقّف بانتظار توجيه قصي.** إذا طلب اختبار جهاز لاحقاً، تحقّق من حفظ وتعبئة وإلغاء Google Password Manager، وبقاء الزر يدوياً، ثم ظهور شعار البداية وانتقاله لمشهد الراوتر. نوع توثيق الجهاز (بصمة/قفل شاشة أو ما يتيحه المزوّد) يحدّده Android ومزوّد كلمات المرور، وليس التطبيق.
+
+## 5. الحدود
+
+بلا وكلاء فرعيين، Commit أو Push أو تغيير بوابات الكتابة. لا اتصال بالراوتر الحقيقي؛ اختبارات المصادقة استعملت خادماً وهمياً محلياً. الأقسام التالية سجلّ سابق، وليست توجيهاً لاستئناف أي دفعة أخرى.
+
+---
+
+# تسليم دفعة الواجهة الأولى — الطي التلقائي والكيبورد · 2026-12-30
+
+## 1. الهدف ومعيار القبول
+
+تنفيذ البندين 1 و2 فقط: بطاقة واحدة مفتوحة بكل من النظام والشبكة والتطبيقات، مع طيّ متحرك، وبقاء الحقل النشط وإجراء الدخول أو الحفظ ظاهرين فوق لوحة المفاتيح في الدخول وحوارات الإدخال.
+
+## 2. المنجَز بالكود
+
+- [PulseEditors.kt:66–113](app/src/main/java/com/qusay/netiscontroller/ui/screens/settings/PulseEditors.kt#L66-L113): `EditorAccordion` يحفظ بطاقة واحدة مختارة لكل قائمة في النظام والتطبيقات ويستخدم `PulseCard`. [NetworkEditor.kt:62–144](app/src/main/java/com/qusay/netiscontroller/ui/screens/settings/NetworkEditor.kt#L62-L144) كان يعمل أصلاً بحالة `selected` واحدة و`AnimatedVisibility`؛ أُبقي مسار الطي فيه كما هو. ما تغيّر سلوك بطاقات Wi-Fi أو روابط التنقّل. طي البطاقة يتبع عمر المسودة المؤقتة الموجود مسبقاً؛ لم يُضف حفظ لمسودات الحقول.
+- [LoginScreen.kt:152–174](app/src/main/java/com/qusay/netiscontroller/ui/screens/LoginScreen.kt#L152-L174) و[LoginScene](app/src/main/java/com/qusay/netiscontroller/ui/screens/LoginScreen.kt#L373-L437): زر الدخول ينتقل إلى مساحة ثابتة خارج التمرير عندما يكون حقل كلمة المرور مركّزاً والكيبورد ظاهراً. [RouterAutofill.kt:94–144](app/src/main/java/com/qusay/netiscontroller/ui/screens/RouterAutofill.kt#L94-L144) يبلّغ عن تركيز الحقل الأصلي، بدون طلب تركيز تلقائي أو تغيير منطق المصادقة/التعبئة.
+- [FocusedInput.kt](app/src/main/java/com/qusay/netiscontroller/ui/components/FocusedInput.kt) يمرّر للحقل المركّز بـ`BringIntoViewRequester` عند التركيز وتغيّر مساحة الكيبورد. [PulseOverlays.kt:90–153](app/src/main/java/com/qusay/netiscontroller/ui/components/PulseOverlays.kt#L90-L153) يطبّق `imePadding` و`verticalScroll` على نوافذ الإدخال مع إبقاء زر الإجراء خارج التمرير. النوافذ المغطّاة: [عنوان الراوتر](app/src/main/java/com/qusay/netiscontroller/ui/screens/LoginScreen.kt#L291-L343)، [Wi-Fi](app/src/main/java/com/qusay/netiscontroller/ui/screens/wifi/WifiSettingsEditor.kt#L124-L201)، [اسم الجهاز](app/src/main/java/com/qusay/netiscontroller/ui/screens/devices/DeviceDetailScreen.kt#L226-L285)، [حد الاستهلاك](app/src/main/java/com/qusay/netiscontroller/ui/screens/settings/MonitoringSettings.kt#L90-L117)، و[يوم الفوترة وإدخال التاريخ](app/src/main/java/com/qusay/netiscontroller/ui/screens/usage/UsageScreen.kt#L315-L410). أُضيف تمرير التركيز أيضاً لحقول [المحررات المشتركة](app/src/main/java/com/qusay/netiscontroller/ui/screens/settings/NetworkEditor.kt#L159-L172)، [QoS](app/src/main/java/com/qusay/netiscontroller/ui/screens/BandwidthScreen.kt#L145-L152)، [التشخيص](app/src/main/java/com/qusay/netiscontroller/ui/screens/tools/RouterToolsScreen.kt#L119-L130) و[بحث الأجهزة](app/src/main/java/com/qusay/netiscontroller/ui/screens/devices/DevicesTabScreen.kt#L135-L153).
+
+## 3. الفحوص والنتائج الفعلية
+
+- مراجعة ثابتة لاستدعاءات حقول النص والحوار، ولحالة الطيّ؛ مرّ `git diff --check` على تغييرات الواجهة المتتبّعة، وفُحصت الملفات الجديدة بـ`git diff --no-index --check` دون أخطاء مسافات.
+- أُضيف اختبارا Compose في [PulseAccordionTest.kt](app/src/androidTest/java/com/qusay/netiscontroller/ui/PulseAccordionTest.kt) واختبار لحقل Wi-Fi وزر المراجعة في [WifiSettingsEditorTest.kt:70–76](app/src/androidTest/java/com/qusay/netiscontroller/ui/WifiSettingsEditorTest.kt#L70-L76). لم تُبنَ أو تُشغّل الاختبارات. لا إثبات تشغيل للكيبوبورد أو الرسم أو الطي على جهاز في هذه الدفعة.
+- مراجع APIs: [BringIntoViewRequester](https://developer.android.com/reference/kotlin/androidx/compose/foundation/relocation/BringIntoViewRequester)، [Insets in Compose](https://developer.android.com/develop/ui/compose/system/insets-ui)، [DialogProperties](https://developer.android.com/reference/kotlin/androidx/compose/ui/window/DialogProperties).
+
+## 4. الباقي وأول خطوة
+
+**التوقّف بانتظار رسالة قصي الثانية في نفس الجلسة.** إذا طلب التحقق لاحقاً، افحص سلوك التبويبات الثلاثة، ثم الدخول وكل نوافذ الإدخال على جهاز معزول بلوحة مفاتيح فعلية، خصوصاً الشاشة القصيرة/الوضع الأفقي والعربية وإدخال التاريخ. لا تُعتبر مهام الدفعات السابقة أمراً بالمتابعة الآن.
+
+## 5. الحدود
+
+ما شغّلنا Gradle أو ADB، وما استخدمنا وكلاء فرعيين أو اتصلنا بالراوتر. ما صار Commit أو Push أو Worktree، وما تغيّرت بوابات الكتابة. الأقسام اللي تحت محفوظة كسجل سابق.
+
+---
+
+# متابعة التنفيذ — تثبيت الموديل وتصحيح تحقق إعادة التشغيل · 2026-12-30
+
+## 1. الهدف ومعيار القبول
+
+أكمل الخطة المعتمدة أدناه بالترتيب، من دون وكلاء فرعيين. الحفظ لمسارات موثقة فقط، بعد تأكيد عربي، وإرسال واحد ثم تحقق. لا تُعلن اكتمال الجرد الحيّ أو نجاح الكتابة على الجهاز قبل توفر دليل لكل مسار.
+
+## 2. المنجَز
+
+- سجّل قصي الدخول بنفسه في Chrome؛ فتحنا Home وWi-Fi وRouter Information في نفس الجلسة. بدون Console أو نقل الجلسة. أكد `routerInfo` الموديل `WF2409E` والنسخة `WF2409E-V4.0.1.4296`. رصدنا `HTTP 200` والمعاينة لـ`wlan` و`routerInfo` فقط. ظهر في `wlan` كلٌّ من `wl2g_idx`, `broadSSID`, `wscEnabled`, `wlanEnabled`, `channelWidth` و`encrypt`؛ لم نتأكد من جميع الحالات الشرطية. `routerInfo` أعطى 90 مسار حقل مع أنواعها، وفاصلة زائدة يعالجها `LenientJson` الموجود. لم يرد `uptime` فيه؛ مرجع §2.2 و§7 يوثّق `uptime` في `routerState`. ظهرت واجهة تسجيل الدخول مجدداً عند محاولة متابعة الجرد؛ لا دليل على السبب.
+- [RouterToolsGateway.kt:121–123](app/src/main/java/com/qusay/netiscontroller/data/operations/RouterToolsGateway.kt#L121-L123): غيّرنا مصدر مدة التشغيل إلى `routerState` قبل الإرسال وبعد العدّ، وخليّنا شرط الإقرار ثم انخفاض المدة كما هو. [RouterToolsGatewayTest.kt:88–107](app/src/test/java/com/qusay/netiscontroller/data/operations/RouterToolsGatewayTest.kt#L88-L107): الاختبار يفرض مصدر القراءة الصحيح ويثبت عدم الإرسال إذا تعذر الحصول على مدة مرجعية.
+
+## 3. الفحوص والنتائج الفعلية
+
+- قبل التعديل: `gradlew.bat :app:testDebugUnitTest --offline --console=plain` → `BUILD SUCCESSFUL`.
+- `gradlew.bat :app:testDebugUnitTest --tests '*RouterToolsGatewayTest' --offline --console=plain`: RED: فشل اختباران من 10 لأن الطلب استخدم `routerInfo` بدل `routerState`؛ GREEN: `BUILD SUCCESSFUL` بعد التصحيح. `git diff --check` لمساري التعديل انتهى بنجاح، مع تحذير LF/CRLF فقط. لم يُشغّل Lint أو اختبار جهاز بعد التصحيح.
+
+## 4. الباقي وأول خطوة
+
+1. تابع **الحفظ أولاً**. اربط البوابات في `OperationsModule.kt` بجلسة مؤكدة لنفس الراوتر والموديل/الـFirmware، وباختبارات للحالة غير المصادَق عليها أو المخالفة؛ لا تستبدل الأقفال بـ`true` عام. اربط إعادة التشغيل في `SystemForms.kt` بمسار الأدوات الموجود بدل زر المعاينة الفارغ؛ أعد استخدام التأكيد ونتيجته. افصل مسار Wi-Fi الرئيسي والضيف، ولا تفتح الحقول غير المثبتة. بعدها وحّد مسار تنفيذ نماذج Pulse الأخرى بعقود §7 واختبارات عدم الإرسال عندما تكون القراءة ناقصة أو تغيّرت.
+2. انتقل بعدها لجميع القراءات وموارد العربية حسب آخر خطة أدناه. استخدم [المصدر الموثّق §7](docs/router-api.md#L417-L438) والعينات المنقّاة، وميّزها عن التحقق الحيّ. لاستئناف جرد القراءات الحيّة الناقصة فقط، قصي يدخل مجدداً بنفسه في المتصفح، ولا تسترجع الكوكيز أو بيانات الاعتماد.
+
+## 5. القيود والدروس
+
+- وافق قصي على قراءة ملفات التنفيذ اللازمة في `app/` و`docs/` وعلى العمل في المجلد الحالي فوق التعديلات القديمة في `main`، **بلا Commit أو Push أو Worktree**. لا تمسح شيئاً من الشغل السابق. ما استُعمل أي وكيل فرعي.
+- بوابات الإنتاج كلها ما زالت مغلقة. لا تغيير إعدادات ولا إعادة تشغيل فعلية ولا طلب `skk_set.cgi` للراوتر؛ اختبارات النقل وهمية. لا أسرار أو ردود خام محفوظة. تبويب Chrome أعاد عرض صفحة الدخول؛ اتركه للمستخدم.
+
+---
+
+# التسليم المعتمد — القراءة والكتابة الحيّة على WF2409E · 2026-12-30
+
+## 1. الهدف ومعيار القبول
+
+وافق قصي على التصميم المعماري. المطلوب بالتسلسل، ضمن مشروع `wifi router` ومن دون وكلاء فرعيين: **(1)** تفعيل الحفظ الفعلي للحقول والإجراءات المدعومة بواجهة الويب على هذا الإصدار، مع تأكيد عربي ونتيجة مثبتة؛ **(2)** تدقيق قراءات جميع التبويبات على الراوتر، وعدم عرض قيمة مخمّنة أو حقل غير مدعوم. لا يُعلن تطابق 100% إلا بعد جرد الحقول المشروطة ومطابقتها بالأدلة.
+
+## 2. المنجَز بهالجلسة
+
+- اكتملت مراجعة المسارات الأولية واعتماد التصميم، **ولم يبدأ تنفيذ التغييرات**. يوجد تعديلات سابقة غير مودَعة في المشروع، منها تغييرات Wi‑Fi؛ حافظ عليها وراجع الفرق الحالي قبل أي تعديل.
+- [OperationsModule.kt:49–67](app/src/main/java/com/qusay/netiscontroller/di/OperationsModule.kt#L49-L67) فيه خمس بوابات إنتاج مطفّية: العامة (حجب MAC)، `@WifiWrites`، `@ToolsWrites`، `@QosWrites`، `@NetworkWrites`.
+- [PulseEditors.kt:129–159](app/src/main/java/com/qusay/netiscontroller/ui/screens/settings/PulseEditors.kt#L129-L159) يغذّي بعض النماذج بقيم معاينة محلية؛ [زر تطبيق Pulse](app/src/main/java/com/qusay/netiscontroller/ui/screens/settings/PulseEditors.kt#L185-L228) مربوط بقفل منفصل و`onClick` فارغ. [PulsePreview.kt:16–30](app/src/main/java/com/qusay/netiscontroller/data/operations/PulsePreview.kt#L16-L30) ينتج عرضاً محجوب الأسرار وليس طلباً صالحاً للإرسال. [RouterInfoScreen.kt:94–104](app/src/main/java/com/qusay/netiscontroller/ui/screens/settings/RouterInfoScreen.kt#L94-L104) يعرض صفوف الألياف وDSL رغم عدم دعمها.
+
+## 3. الفحوص والنتائج الفعلية
+
+- `gradlew.bat :app:testDebugUnitTest --tests '*WlanFieldMappingTest' --offline --console=plain` انتهى بـ`BUILD SUCCESSFUL`: [7 اختبارات](app/build/test-results/testDebugUnitTest/TEST-com.qusay.netiscontroller.data.router.WlanFieldMappingTest.xml#L2-L10)، صفر فشل/خطأ/تخطٍّ. تؤكد العينات `broadSSID=1` للإخفاء، و`wscEnabled=0` للتعطيل، وفصل فتحة الضيف والقيمة المفقودة عن القيمة `0`؛ لا تثبت حالة الراوتر الحالية.
+- فحص `GET http://192.168.1.1/index.html` بلا جلسة أعاد `302` إلى تسجيل الدخول. لم تُقرأ إعدادات محمية، ولم يُرسل أي `skk_set.cgi` أو أمر إعادة تشغيل، ولم يُشغَّل اختبار على هاتف.
+
+## 4. التنفيذ بالجلسة القادمة — بالترتيب
+
+1. **البدء:** راجع [عقود الراوتر وحدودها](docs/router-api.md#L417-L438) والتصميم المعتمد أعلاه. عند الحاجة لقراءة `skk_get.cgi` الحيّة، اطلب من قصي **يدخل كلمة مرور إدارة الراوتر بنفسه بصفحة الدخول المحلية** على `192.168.1.1`، أو يستخدم جلسة إدارة مسجّلة ومتاحة؛ لا تطلب إرسالها بالمحادثة. تحقّق من المصادقة والموديل عبر المسار الطبيعي قبل قراءة الإعدادات. إذا لم تتوفر الجلسة، استخدم العينات المنقّاة للاختبار وعلّم التحقق الحيّ كمعلّق.
+2. **الحفظ الفعلي أولاً:** جرد الحقول القابلة للتحرير والإجراءات لكل قسم وحالة في §7 من [مرجع الراوتر](docs/router-api.md#L417)، ثم فعّل البوابات الخمس ضمن مساراتها الموثّقة واربط أزرار `PulseEditors` بالحفظ، بدل مجرد إلغاء القفل. افصل عرض التأكيد المحجوب عن بناء الطلب الفعلي الموثّق. أعد استخدام بوابات التنفيذ الموجودة ووحّد تسلسل الكتابة: قراءة حديثة للحالة → تأكيد عربي يعرض قبل/بعد ويحذّر من الانقطاع أو تعريض خدمة للشبكة عند اللزوم → إرسال واحد عبر `skk_set.cgi` بالغلاف الصحيح لكل إجراء → استطلاع `result.cgi` فقط عند `SETTING` → إعادة قراءة ومطابقة. اختبر Wi‑Fi والشبكة والحجب وQoS والأدوات ثم التطبيقات والنظام، بما فيها IPTV وDMZ وتحويل المنافذ وDDNS والوقت ومراقب الاتصال. إعادة التشغيل بتأكيد منفصل وتحقق من عودة الراوتر وانخفاض `uptime`، لا من انتهاء العدّاد وحده. أضف النصوص للمفاتيح المقابلة في `values-ar` مع اختبارات للحالات الناقصة أو المتضاربة.
+3. **تدقيق القراءات ثانياً:** طابق المحللات والشاشات مع الاستجابات المصادَق عليها في الرئيسية، الأجهزة، Wi‑Fi، الشبكة، التطبيقات والنظام. أزل `defaults(page)` وأي fallback يؤلف حالة للراوتر؛ فرّق بين المفقود والصفر/المعطّل، وأبقِ القيم القديمة موسومة كقديمة إن عُرضت. أخفِ الألياف وDSL والقياسات غير المدعومة، وتحقّق من حالات WPS والإخفاء والضيف وسائر مفاتيح التفعيل ومن اكتمال النص العربي. شغّل اختبارات الوحدة وLint، وسجّل لكل قسم ما تحقق محلياً وما ثبت فعلياً على الجهاز وما بقي غير موثّق.
+
+## 5. القيود والاستنتاجات
+
+- لا تتجاوز المصادقة ولا تسجّل كلمات المرور أو الردود الخام أو الكوكيز. اجعل القراءة الحية منفصلة عن اختبارات الكتابة؛ لا ترسل أوامر تغيّر إعدادات الراوتر لمجرد الاختبار من دون موافقة محددة على العملية، ولا تضف إعادة إرسال تلقائية بعد خطأ أو انقطاع.
+- `HTTP 200` ليس نجاحاً. استخدم نتيجة غير مؤكدة عند غياب إقرار الراوتر أو تعذّر إثبات الحالة بعده. حافظ على حماية جهاز الإدارة من الحجب. لا تفتح زر حقل غير مدعوم أو مجهول العقد؛ رفع البرنامج الثابت واستعادة ملف إعدادات أو إعادة ضبط المصنع ليست حفظ إعداد عادي ولها عقود منفصلة.
+- هذا القسم هو نقطة الاستئناف المعتمدة؛ الأقسام التالية سجل سابق محفوظ. لا وكلاء فرعيين، ولا تنفيذ إضافي حتى يبدأ قصي الجلسة القادمة.
+
+---
+
+# القسم 3 — قراءة الراوتر ومحرّر Wi-Fi · 2026-12-30
+- توحّدت قراءة `skk_get.cgi`: ‏`broadSSID=1` يعني الاسم مخفي، وWPS من `wscEnabled`، والضيف من فتحة `wl2g_idx + 2`؛ الحقول الغائبة ما بتنحسب مطفّاة.
+- اكتمل محرّر Wi-Fi بالإخفاء والأمان والنمط وعرض القناة وقنوات المنطقة، وتعبئة كلمة المرور الحالية عند توفّرها، مخفيّة افتراضياً ومن دون تخزين.
+- الفحص الثابت أكّد وجود 57 نصّ باللغتين. ما اتشغّلت الاختبارات أو Gradle أو ADB، وما صار اتصال بالراوتر أو بناء APK؛ الخطوة التالية بانتظار أمر قصي.
+
+# القسم 2 — حركة شاشة الدخول وتنسيقها · 2026-12-30
+
+- [LoginScreen.kt](app/src/main/java/com/qusay/netiscontroller/ui/screens/LoginScreen.kt) يوسّط عنوان كلمة مرور الإدارة بالعربي والإنجليزي. [RouterAutofill.kt](app/src/main/java/com/qusay/netiscontroller/ui/screens/RouterAutofill.kt) يبقي معرّف Autofill بحجم `1.dp` وشفافية كاملة، من دون تعطيل التعبئة التلقائية.
+- عند الفتح، تظهر رسمة الراوتر وحدها في وسط خلفية Pulse لمدة `1.4 ثانية` ثم تصعد مع ظهور النموذج بتلاشٍ. عند نجاح الدخول، يتلاشى النموذج؛ ترجع الرسمة للوسط وتكبر وتتلاشى لتكشف الرئيسية. [RouterApp.kt](app/src/main/java/com/qusay/netiscontroller/ui/screens/RouterApp.kt) ينهي طبقة الدخول بعد اكتمال الحركة.
+- **التحقّق:** `.\gradlew.bat testDebugUnitTest lintDebug --offline` → `BUILD SUCCESSFUL`. نجح **295/295** اختبار JVM، بلا فشل أو أخطاء أو تخطّي. Lint: **0 أخطاء، 108 تحذيرات**. أُضيفت اختبارات Compose للحركة والتوسيط لكن ما تشغّلت ضمن هالأمر؛ ما شغّلنا ADB ولا عملنا فحص بصري على جهاز.
+- **التالي:** التوقف بانتظار توجيه قصي.
+
+---
+
+# فحص واجهة Pulse — 2026-12-30
+
+- **النطاق:** التحقق من قوائم وحوارات Pulse، والـHero الموحّد، وتظليل البطاقات وشريط التنقّل، من دون تشغيل التطبيق على جهاز.
+- **إصلاح التجميع:** نقل شريط أدوات الدخول إلى `LoginUtilitySlot` داخل `app/src/main/java/com/qusay/netiscontroller/ui/screens/LoginScreen.kt` لحل تعارض نطاق `AnimatedVisibility`، مع إبقاء الحركة والقياسات كما هي. جرى تعريف `ANDROID_HOME` للـSDK المثبّت لهالعملية فقط؛ ما تغيّر ضبط المشروع أو النظام.
+- **النتيجة:** `.\gradlew.bat testDebugUnitTest lintDebug --offline` انتهى بـ`BUILD SUCCESSFUL`. تقارير JVM: **295/295**، بلا فشل أو أخطاء أو تخطّي. تقرير Lint: **0 أخطاء، 108 تحذيرات** (`app/build/reports/lint-results-debug.html`).
+- **التالي:** التوقف بانتظار توجيه قصي. لم يُشغّل ADB ولم يُجرَ اختبار بصري أو اتصال بالراوتر.
+
+---
+
 # تسليم Pulse النهائي — 2026-12-29
 
 ## 1. الهدف ومعيار القبول

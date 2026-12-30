@@ -2,23 +2,22 @@ package com.qusay.netiscontroller.ui.screens.devices
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lan
-import androidx.compose.material3.AlertDialog
+import com.qusay.netiscontroller.ui.components.PulseGlassDialog
+import com.qusay.netiscontroller.ui.components.PulsePopupOption
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -46,6 +45,9 @@ import com.qusay.netiscontroller.R
 import com.qusay.netiscontroller.ui.components.InfoCard
 import com.qusay.netiscontroller.ui.components.InfoRow
 import com.qusay.netiscontroller.ui.components.ScreenHeader
+import com.qusay.netiscontroller.ui.components.bringFocusedInputIntoView
+import com.qusay.netiscontroller.ui.screens.PulseScrollBottomPadding
+import com.qusay.netiscontroller.ui.screens.pulseVerticalScroll
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -93,7 +95,8 @@ fun DeviceDetailContent(
             )
         } else {
             Column(
-                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+                modifier = Modifier.fillMaxSize().pulseVerticalScroll()
+                    .padding(start = 16.dp, end = 16.dp, top = 22.dp, bottom = PulseScrollBottomPadding),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 InfoCard(title = stringResource(R.string.devices), icon = Icons.Outlined.Devices) {
@@ -180,7 +183,7 @@ fun DeviceDetailContent(
     }
 
     if (showBlockConfirmation && device != null) {
-        AlertDialog(
+        PulseGlassDialog(
             onDismissRequest = { showBlockConfirmation = false },
             title = { Text(stringResource(R.string.block_device_confirm_title)) },
             text = {
@@ -221,7 +224,6 @@ fun DeviceDetailContent(
 }
 
 @Composable
-@OptIn(ExperimentalLayoutApi::class)
 private fun EditDeviceDialog(
     device: KnownDeviceView,
     onDismiss: () -> Unit,
@@ -231,38 +233,37 @@ private fun EditDeviceDialog(
     var category by remember { mutableStateOf(device.category) }
     var icon by remember { mutableStateOf(device.icon) }
 
-    AlertDialog(
+    PulseGlassDialog(
         onDismissRequest = onDismiss,
+        acceptsTextInput = true,
         title = { Text(stringResource(R.string.edit_device)) },
+        flushBody = true,
         text = {
             Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).bringFocusedInputIntoView(),
                     label = { Text(stringResource(R.string.custom_name)) },
                     singleLine = true,
+                    shape = RoundedCornerShape(13.dp),
                 )
-                Text(stringResource(R.string.category), style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.category), Modifier.padding(horizontal = 18.dp),
+                    style = MaterialTheme.typography.labelLarge)
+                Column(Modifier.selectableGroup()) {
                     for (option in DeviceCategory.values()) {
-                        FilterChip(
-                            selected = category == option.name,
-                            onClick = { category = if (category == option.name) null else option.name },
-                            label = { Text(categoryLabel(option)) },
-                        )
+                        PulsePopupOption(categoryLabel(option), category == option.name,
+                            { category = if (category == option.name) null else option.name })
                     }
                 }
-                Text(stringResource(R.string.label_icon), style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.label_icon), Modifier.padding(horizontal = 18.dp),
+                    style = MaterialTheme.typography.labelLarge)
+                Column(Modifier.selectableGroup()) {
                     for (option in DeviceIcon.values()) {
-                        FilterChip(
-                            selected = icon == option.name,
-                            onClick = { icon = if (icon == option.name) null else option.name },
-                            label = { Text(iconLabel(option)) },
-                        )
+                        PulsePopupOption(iconLabel(option), icon == option.name,
+                            { icon = if (icon == option.name) null else option.name })
                     }
                 }
             }

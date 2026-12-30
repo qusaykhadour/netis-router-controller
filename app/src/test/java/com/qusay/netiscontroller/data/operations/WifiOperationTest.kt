@@ -14,7 +14,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class WifiOperationTest {
-    private val main = WifiSettings(0, 0, "Before", true, true, 4, 11, 1, 0, "02:00:00:00:00:01")
+    private val main = WifiSettings(0, 0, "Before", true, true, 4, 11, 1, 0, "02:00:00:00:00:01", regDomain = 3)
     private val password = "Example-pass9"
     private val changed = WifiEdit("Cafe + شبكة", false, 13, password)
     private val request get() = requireNotNull(main.plan(changed))
@@ -41,15 +41,32 @@ class WifiOperationTest {
     }
 
     @Test fun guestUsesCurrentSlotMacAndNeverSendsChannel() {
-        val guest = main.copy(slotIndex = 3, mac = "02:00:00:00:00:04", band = null, width = null, channel = null)
+        val guest = main.copy(slotIndex = 2, mac = "02:00:00:00:00:04", band = null, width = null, channel = null)
         assertEquals(mapOf(
             "mode_name" to "skk_set", "app" to "multiple_ssid", "multiple_ssid_set" to "save",
-            "wl_link" to "0", "access" to "0", "wl_idx" to "0", "wlanMacAddr" to "02:00:00:00:00:04",
+            "wl_link" to "0", "access" to "0", "wl_idx" to "2", "wlanMacAddr" to "02:00:00:00:00:04",
             "ssid" to Base64Codec.encodeUtf8("Guest"), "wlanEnabled" to "1", "encrypt" to "4",
             "wpaPsk" to Base64Codec.encodeUtf8(password), "broadSSID" to "1", "multiple_sele" to "1",
         ), requireNotNull(guest.plan(WifiEdit("Guest", true, null, password))).fields)
         assertNull(guest.plan(changed))
+        assertNull(guest.copy(slotIndex = 3).plan(WifiEdit("Guest", true, null, password)))
         assertNull(guest.copy(mac = "FF:FF:FF:FF:FF:FF").plan(WifiEdit("Guest", true, null, password)))
+    }
+
+    @Test fun mainAppliesAndVerifiesExplicitSecurityModeWidthAndVisibility() = runTest {
+        val edit = changed.copy(hidden = false, encrypt = 0, band = 3, width = 0, password = "")
+        val planned = requireNotNull(main.plan(edit))
+        assertEquals("0", planned.fields["broadSSID"])
+        assertEquals("0", planned.fields["encrypt"])
+        assertEquals("3", planned.fields["wlanBand"])
+        assertEquals("0", planned.fields["channelWidth"])
+        assertFalse(planned.fields.containsKey("wpaPsk"))
+        assertNull(main.plan(edit.copy(width = 6)))
+        val response = after(psk = "")
+        val readback = response.copy(body = response.body.replace("\"broadSSID\":\"1\"", "\"broadSSID\":\"0\"")
+            .replace("\"encrypt\":\"4\"", "\"encrypt\":\"0\"").replace("\"wlanBand\":\"11\"", "\"wlanBand\":\"3\"")
+            .replace("\"channelWidth\":\"1\"", "\"channelWidth\":\"0\""))
+        assertTrue(gateway(RecordingTransport(current(), reply("SUCCESS"), readback)).execute(planned) is OperationResult.Success)
     }
 
     @Test fun validationFailsClosedAtBoundaries() {
@@ -63,6 +80,16 @@ class WifiOperationTest {
         assertNull(main.copy(encrypt = 20).plan(changed))
         assertNull(main.copy(band = null).plan(changed))
         assertNull(main.copy(encrypt = 0).plan(WifiEdit("Before", true, 0, "")))
+    }
+
+    @Test fun channelOptionsAndWidthFollowTheRouterRegionAndMode() {
+        val usa = main.copy(regDomain = 1)
+        assertEquals((0..11).toList(), usa.channelOptions)
+        assertNull(usa.plan(changed))
+        assertNotNull(usa.plan(changed.copy(channel = 11)))
+        assertNull(main.plan(changed.copy(band = 3, width = 1)))
+        assertNotNull(main.plan(changed.copy(band = 3, width = 0)))
+        assertEquals(listOf(0, 7), main.copy(regDomain = null, channel = 7).channelOptions)
     }
 
     @Test fun disabledGateNeverContactsTransport() = runTest {
@@ -133,7 +160,7 @@ class WifiOperationTest {
     }
 
     @Test fun mainWritePermissionDoesNotOpenTheGuestGate() = runTest {
-        val guest = main.copy(slotIndex = 3, channel = null, mac = "02:00:00:00:00:04")
+        val guest = main.copy(slotIndex = 2, channel = null, mac = "02:00:00:00:00:04")
         val planned = requireNotNull(guest.plan(WifiEdit("Guest", true, null, password)))
         val transport = RecordingTransport()
         assertEquals(OperationResult.Failure(OperationFailure.NotEnabled), gateway(transport).execute(planned))
@@ -150,7 +177,7 @@ class WifiOperationTest {
     private fun readback(ssid: String, enabled: Boolean, channel: Int, psk: String) = CgiOutcome.Http(200, """
         {"vender":"NETIS","model":"WF2409E","version":"WF2409E-V4.0.1.4296","wl2g_idx":"0","wlanNum":"1","wlan":[{
          "id":"1","ssid":"${Base64Codec.encodeUtf8(ssid)}","wlanEnabled":"${if (enabled) 1 else 0}","broadSSID":"1",
-         "encrypt":"4","wlanBand":"11","channel":"$channel","channelWidth":"1","wlanMacAddr":"${main.mac}",
+          "encrypt":"4","wlanBand":"11","channel":"$channel","channelWidth":"1","regDomain":"3","wlanMacAddr":"${main.mac}",
          "wpaPsk":"${Base64Codec.encodeUtf8(psk)}"}]}
     """.trimIndent())
 

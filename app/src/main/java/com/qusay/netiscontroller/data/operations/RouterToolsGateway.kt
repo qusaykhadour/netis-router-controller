@@ -118,7 +118,8 @@ internal class RouterToolsGateway(
         return lines.takeIf { it.isNotEmpty() }?.let { DiagnosticSample(idle = false, lines = it) }
     }
 
-    private suspend fun readUptime(): Long? = read("routerInfo")?.get("uptime").stringOrNull()
+    // WF2409E exposes uptime in routerState, not in the routerInfo page response.
+    private suspend fun readUptime(): Long? = read("routerState")?.get("uptime").stringOrNull()
         ?.toLongOrNull()?.takeIf { it >= 0 }
 
     private suspend fun read(app: String) = transport.postForm(

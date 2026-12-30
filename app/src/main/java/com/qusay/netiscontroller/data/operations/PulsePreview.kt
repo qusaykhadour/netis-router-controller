@@ -2,6 +2,7 @@ package com.qusay.netiscontroller.data.operations
 
 import com.qusay.netiscontroller.data.operations.Feature.*
 import com.qusay.netiscontroller.data.router.Base64Codec
+import com.qusay.netiscontroller.data.router.webGuestIndex
 
 /** Only these read modules may be requested. No submit capability is exposed by this editor. */
 internal enum class Feature(val readApp: String? = null) {
@@ -87,8 +88,8 @@ internal fun DraftInput.wireless(page: Feature): List<Fields> {
         })
         GUEST -> listOf(previewForm("multiple_ssid") {
             put("multiple_ssid_set", "save"); put("access", "0"); put("multiple_sele", "1")
-            put("wl_idx", (radio() + 2).toString()); put("wlanMacAddr", text("wlanMacAddr", 17, true).ifEmpty { "—" })
-            put("ssid", b64("ssid", 31)); put("wlanEnabled", flag("wlanEnabled")); put("broadSSID", flag("broadSSID"))
+            put("wl_idx", requireNotNull(webGuestIndex(radio())).toString()); put("wlanMacAddr", text("wlanMacAddr", 17))
+            put("ssid", b64("ssid", 31)); put("wlanEnabled", choice("wlanEnabled", "0", "1")); put("broadSSID", choice("broadSSID", "0", "1"))
             val code = choice("encrypt", "0", "2", "4", "6")
             put("encrypt", code)
             if (code != "0") { require(text("wpaPsk", 63).length >= 8); put("wpaPsk", MASKED) }
@@ -96,7 +97,7 @@ internal fun DraftInput.wireless(page: Feature): List<Fields> {
         WPS -> listOf(previewForm(null) {
             require(action == "pin" || action == "save")
             put("wps_set", if (action == "pin") "mkpin" else "ap")
-            if (action == "save") put("wscEnabled", flag("wscEnabled"))
+            if (action == "save") put("wscEnabled", choice("wscEnabled", "0", "1"))
         })
         EXTENDER -> {
             val mode = mapOf("dhcpEnabled" to number("dhcpEnabled", 0..15).toString(), "wl2g_idx" to radio().toString())

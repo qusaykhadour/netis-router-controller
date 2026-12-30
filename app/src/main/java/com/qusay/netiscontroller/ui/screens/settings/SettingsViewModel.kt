@@ -9,7 +9,12 @@ import com.qusay.netiscontroller.data.operations.OperationRequest
 import com.qusay.netiscontroller.data.operations.OperationResult
 import com.qusay.netiscontroller.data.operations.OperationType
 import com.qusay.netiscontroller.data.operations.RouterWriteGate
+import com.qusay.netiscontroller.data.operations.WifiSettings
 import com.qusay.netiscontroller.data.repository.RouterRepository
+import com.qusay.netiscontroller.data.router.ApiResult
+import com.qusay.netiscontroller.data.router.AuthState
+import com.qusay.netiscontroller.data.router.NetisRouterApi
+import com.qusay.netiscontroller.data.router.SessionManager
 import com.qusay.netiscontroller.di.WifiWrites
 import com.qusay.netiscontroller.domain.model.ConnectionStatus
 import com.qusay.netiscontroller.domain.model.RouterRepositoryState
@@ -25,6 +30,8 @@ class SettingsViewModel @Inject constructor(
     private val routerRepository: RouterRepository,
     private val operationExecutor: OperationExecutor,
     @WifiWrites private val wifiWriteGate: RouterWriteGate,
+    private val session: SessionManager,
+    private val api: NetisRouterApi,
 ) : ViewModel() {
     val state: StateFlow<RouterRepositoryState> = routerRepository.state
     val wifiWritesEnabled: Boolean get() = wifiWriteGate.enabled
@@ -32,6 +39,14 @@ class SettingsViewModel @Inject constructor(
     val wifiSaving = _wifiSaving.asStateFlow()
     private val _wifiStatus = MutableStateFlow<Int?>(null)
     val wifiStatus = _wifiStatus.asStateFlow()
+
+    suspend fun currentWifiPassword(settings: WifiSettings): String? {
+        val active = session.authState.value as? AuthState.LoggedIn ?: return null
+        if (state.value.connection != ConnectionStatus.CONNECTED) return null
+        val result = session.authorized { api.readMainWifiPassword(settings) }
+        if (active != session.authState.value || state.value.connection != ConnectionStatus.CONNECTED) return null
+        return (result as? ApiResult.Success)?.value
+    }
 
     fun applyWifi(request: OperationRequest) {
         if (request.type != OperationType.Wifi || !wifiWritesEnabled || state.value.connection != ConnectionStatus.CONNECTED ||

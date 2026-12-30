@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wifi_loading_password">جارٍ قراءة كلمة المرور الحالية من الراوتر…</string>
+    <string name="wifi_password_prefilled">جُلبت كلمة المرور الحالية. اتركها كما هي إذا ما بدك تغيّرها.</string>
+    <string name="wifi_password_read_failed">تعذّر جلب كلمة المرور الحالية. أدخلها أو اكتب كلمة جديدة (من 8 إلى 63 محرف ASCII قابل للطباعة).</string>
+    <string name="wifi_clients_unavailable">قائمة الأجهزة المتصلة بالواي فاي غير متاحة</string>
+    <string name="wifi_width_mhz">%1$d ميغاهرتز</string>
+    <string name="wifi_name_hidden">مخفي</string>
+    <string name="wifi_name_visible">ظاهر</string>
+    <string name="wifi_mode_b">802.11b</string>
+    <string name="wifi_mode_g">802.11g</string>
+    <string name="wifi_mode_n">802.11n</string>
+    <string name="wifi_mode_bg">802.11b/g</string>
+    <string name="wifi_mode_gn">802.11g/n</string>
+    <string name="wifi_mode_bgn">802.11b/g/n</string>
+</resources>

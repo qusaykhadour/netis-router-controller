@@ -2,8 +2,10 @@ package com.qusay.netiscontroller.ui.screens
 
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -18,11 +20,15 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import com.qusay.netiscontroller.R
 import com.qusay.netiscontroller.domain.devices.DeviceStatus
 import com.qusay.netiscontroller.domain.devices.KnownDeviceView
 import com.qusay.netiscontroller.domain.model.*
+import com.qusay.netiscontroller.ui.components.PulseHeroCard
+import com.qusay.netiscontroller.ui.components.PulseHeroGutter
+import com.qusay.netiscontroller.ui.components.PulsePressIndication
 import com.qusay.netiscontroller.ui.navigation.AppRoutes
 import com.qusay.netiscontroller.ui.screens.settings.ApplicationCards
 import com.qusay.netiscontroller.ui.screens.settings.Glass
@@ -56,19 +62,27 @@ private val late = CubicBezierEasing(.17f,.68f,.23f,1.04f)
         AppRoutes.SETTINGS, AppRoutes.ROUTER_INFO, AppRoutes.ROUTER_TOOLS -> 3
         else -> 0
     }
-    Row(Modifier.fillMaxWidth().background(if(dark) Color(0xe80c1726) else c.surface).navigationBarsPadding()
-        .drawBehind { drawLine(c.outlineVariant, Offset.Zero,Offset(size.width,0f),1.dp.toPx()) }.padding(horizontal=14.dp)) {
+    val shape = RoundedCornerShape(25.dp)
+    val glass = if (dark) listOf(Color(0xe80c1726), c.surface.copy(alpha = .88f))
+        else listOf(c.surface.copy(alpha = .96f), c.surfaceContainer.copy(alpha = .9f))
+    Row(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.displayCutout)
+        .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)).padding(start = 10.dp, end = 10.dp, top = 4.dp, bottom = 7.dp)
+        .height(IntrinsicSize.Min).pulseOutline(shape, c.outlineVariant)
+        .background(Brush.verticalGradient(glass), shape).selectableGroup()) {
         tabRoutes.forEachIndexed { i, dest ->
             val selected = active == i
             val color = if(selected) c.primary else c.onSurfaceVariant
-            Column(Modifier.weight(1f).selectable(selected,role=Role.Tab,onClick={if(route!=dest) open(dest)})
-                .heightIn(min=72.dp).drawBehind {
-                    if(selected) drawLine(color,Offset(center.x-19.5.dp.toPx(),0f),Offset(center.x+19.5.dp.toPx(),0f),2.dp.toPx())
+            // The equal-width cells share the bar's outer clip; Row mirrors their placement in RTL.
+            Column(Modifier.weight(1f).fillMaxHeight().heightIn(min = 72.dp)
+                .selectable(selected, interactionSource = remember { MutableInteractionSource() },
+                    indication = PulsePressIndication, role = Role.Tab, onClick = { if (route != dest) open(dest) })
+                .drawBehind {
+                    if(selected) drawLine(color,Offset(center.x-14.dp.toPx(),5.dp.toPx()),Offset(center.x+14.dp.toPx(),5.dp.toPx()),2.dp.toPx(), cap = StrokeCap.Round)
                 }, horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp,Alignment.CenterVertically)) {
                 Box(Modifier.size(56.dp,33.dp).background(if(!selected) Color.Transparent else if(dark) PulseTint else c.primaryContainer,RoundedCornerShape(50)),contentAlignment=Alignment.Center) {
                     Glyph(listOf(Mark.Home,Mark.Network,Mark.Apps,Mark.System)[i],23,color)
                 }
-                Text(stringResource(tabTitles[i]),fontSize=14.sp,fontWeight=FontWeight.SemiBold,color=color,lineHeight=19.sp)
+                Text(stringResource(tabTitles[i]),fontSize=14.sp,fontWeight=FontWeight.SemiBold,color=color,lineHeight=19.sp,textAlign=TextAlign.Center)
             }
         }
     }
@@ -112,7 +126,7 @@ private val late = CubicBezierEasing(.17f,.68f,.23f,1.04f)
                 val stroke=if(dark) Brush.horizontalGradient(0f to Color(0xff4790ff),.6f to Color(0xff45cfff),1f to Color(0xff7bf6ff),endX=330f)
                     else Brush.horizontalGradient(listOf(c.primary,c.secondary),endX=330f)
                 drawPath(area,Brush.verticalGradient(listOf(if(dark) Color(0x6e39bbff) else c.primaryContainer,Color(0x04158fff)),startY=10f,endY=89f))
-                drawPath(path,stroke,style=Stroke(2.6f,cap=StrokeCap.Round,pathEffect=PathEffect.dashPathEffect(floatArrayOf(650f,650f),650f*(1f-draw.value))))
+                drawPath(path,stroke,style=Stroke(if(dark) 2.6f else 3.4f,cap=StrokeCap.Round,pathEffect=PathEffect.dashPathEffect(floatArrayOf(650f,650f),650f*(1f-draw.value))))
                 drawLine(c.primary.copy(alpha=.5f),Offset(x,y),Offset(x,89f),1f,pathEffect=PathEffect.dashPathEffect(floatArrayOf(3f,3f)))
                 drawCircle(if(dark) Color(0x3359eaff) else c.primary.copy(alpha=.2f),10f,Offset(x,y))
                 drawCircle(if(dark) Color(0xffcbffff) else c.surface,4f,Offset(x,y))
@@ -124,16 +138,12 @@ private val late = CubicBezierEasing(.17f,.68f,.23f,1.04f)
 
 @Composable private fun PulseSpeed(state: RouterRepositoryState) {
     val c=MaterialTheme.colorScheme; val dark=c.background==NightBackground
-    val shape=RoundedCornerShape(21.dp)
     val online=state.connection==ConnectionStatus.CONNECTED
     val bytes=state.dashboard?.connSpeedBytesPerSec?.takeIf { online && it>=0 }
     val connected=if(online) state.dashboard?.connected else false
     val status=if(connected==true) successAccent else c.onSurfaceVariant
     val breath by rememberInfiniteTransition(label="Status").animateFloat(1f,.43f,infiniteRepeatable(tween(1100,easing=cssEase),RepeatMode.Reverse),label="Live")
-    Column(Modifier.fillMaxWidth().heightIn(min=265.dp).pulseIn().clip(shape).drawWithCache {
-        val fill=angled(155f,size.width,size.height,0f to Color(0xb8193550),.67f to Color(0xa3102338),1f to Color(0xbd112238))
-        onDrawBehind { if(dark) drawRect(fill) else drawRect(c.surface) }
-    }.border(1.dp,if(dark) Color(0x399ad6ff) else c.outlineVariant,shape).padding(horizontal=18.dp,vertical=17.dp)) {
+    PulseHeroCard {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
             Text(stringResource(R.string.pulse_speed),Modifier.weight(1f),fontSize=16.sp,fontWeight=FontWeight.SemiBold,color=if(dark) Color(0xffcae1f6) else c.onSurface)
             Row(Modifier.background(status.copy(alpha=.08f),RoundedCornerShape(40.dp)).padding(horizontal=13.dp,vertical=4.dp),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -161,7 +171,9 @@ private val late = CubicBezierEasing(.17f,.68f,.23f,1.04f)
 
 @Composable internal fun PulseLine(mark: Mark,label: String,value: String="",click: ()->Unit) {
     val c=MaterialTheme.colorScheme
-    Row(Modifier.fillMaxWidth().heightIn(min=59.dp).clickable(onClick=click),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(11.dp)) {
+    Row(Modifier.fillMaxWidth().heightIn(min=59.dp).clickable(
+        interactionSource = remember { MutableInteractionSource() }, indication = PulsePressIndication,
+        role = Role.Button, onClick = click).padding(horizontal=14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(11.dp)) {
         Box(Modifier.size(37.dp).background(if(c.background==NightBackground) PulseTint else c.primaryContainer,RoundedCornerShape(12.dp)),contentAlignment=Alignment.Center) { Glyph(mark) }
         Text(label,Modifier.weight(1f),color=c.onSurface,fontWeight=FontWeight.SemiBold,fontSize=17.sp)
         if(value.isNotEmpty()) Text(value,color=c.onSurfaceVariant,fontSize=14.sp)
@@ -174,7 +186,8 @@ private val late = CubicBezierEasing(.17f,.68f,.23f,1.04f)
     val d=state.dashboard; val count=devices.count { it.status==DeviceStatus.ONLINE }
     val settings=stringResource(R.string.settings)
     val shape=RoundedCornerShape(21.dp)
-    Column(Modifier.fillMaxSize().pulseBackground().verticalScroll(rememberScrollState()).padding(horizontal=21.dp,vertical=10.dp)) {
+    Column(Modifier.fillMaxSize().pulseBackground().pulseVerticalScroll()
+        .padding(start = PulseHeroGutter, end = PulseHeroGutter, top = 22.dp, bottom = PulseScrollBottomPadding)) {
         Row(Modifier.fillMaxWidth().heightIn(min=81.dp).pulseIn(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
             Box(Modifier.size(49.dp).background(if(dark) PulseTint else c.primaryContainer,RoundedCornerShape(16.dp)).border(1.dp,c.primary.copy(alpha=.15f),RoundedCornerShape(16.dp)),contentAlignment=Alignment.Center) { Glyph(Mark.Router) }
             Column(Modifier.weight(1f)) {
@@ -191,27 +204,38 @@ private val late = CubicBezierEasing(.17f,.68f,.23f,1.04f)
         Column(Modifier.fillMaxWidth().pulseIn(460,130,late).clip(shape).drawWithCache {
             val fill=angled(130f,size.width,size.height,0f to Color(0xe0152538),1f to Color(0xd6111e2f))
             onDrawBehind { if(dark) drawRect(fill) else drawRect(c.surface) }
-        }.border(1.dp,c.outlineVariant,shape).padding(horizontal=14.dp,vertical=1.dp)) {
+        }.border(1.dp,c.outlineVariant,shape).padding(vertical=1.dp)) {
             PulseLine(Mark.Clients,stringResource(R.string.pulse_clients),if(state.dashboardUpdatedAt==null) "—" else stringResource(R.string.pulse_count,count)){open(AppRoutes.DEVICES)}
-            HorizontalDivider(Modifier.padding(start=51.dp))
+            HorizontalDivider(Modifier.padding(start=65.dp,end=14.dp))
             PulseLine(Mark.Wifi,stringResource(R.string.pulse_wifi),"2.4 GHz"){open(AppRoutes.WIFI)}
-            HorizontalDivider(Modifier.padding(start=51.dp))
+            HorizontalDivider(Modifier.padding(start=65.dp,end=14.dp))
             PulseLine(Mark.Lan,stringResource(R.string.pulse_lan),state.wanLan?.lanIpAddr ?: d?.lanIp ?: "—"){open(PulseRoutes.LAN)}
-            HorizontalDivider(Modifier.padding(start=51.dp))
+            HorizontalDivider(Modifier.padding(start=65.dp,end=14.dp))
             PulseLine(Mark.Globe,stringResource(R.string.pulse_wan),state.wanLan?.connectionType ?: "—"){open(PulseRoutes.WAN)}
         }
-        Row(Modifier.fillMaxWidth().heightIn(min=45.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
+        Row(Modifier.fillMaxWidth().heightIn(min=45.dp),verticalAlignment=Alignment.CenterVertically) {
             Text(stringResource(R.string.pulse_quick),fontSize=19.sp,fontWeight=FontWeight.Bold,color=c.onBackground)
-            Row(Modifier.heightIn(min=44.dp).clickable { open(AppRoutes.ROUTER_TOOLS) },horizontalArrangement=Arrangement.spacedBy(7.dp),verticalAlignment=Alignment.CenterVertically) {
-                Glyph(Mark.Restart,18,c.onSurfaceVariant);Text(stringResource(R.string.pulse_restart),fontSize=15.sp,color=c.onSurfaceVariant)
-            }
         }
-        Row(Modifier.fillMaxWidth().pulseIn(460,130,late),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            val items=listOf(Triple(Mark.Guest,R.string.pulse_guest,PulseRoutes.GUEST),Triple(Mark.Speed,R.string.pulse_limits,PulseRoutes.QOS),Triple(Mark.Ban,R.string.pulse_block,PulseRoutes.BLOCKED))
-            items.forEach { (icon,id,route) ->
-                val corner=RoundedCornerShape(15.dp)
-                Row(Modifier.weight(if(icon==Mark.Speed) 1.35f else 1f).heightIn(min=50.dp).clip(corner).background(if(dark) Color(0xff122239) else c.surface).border(1.dp,if(dark) Color(0x2390bbec) else c.outlineVariant,corner).clickable { open(route) },verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp,Alignment.CenterHorizontally)) {
-                    Glyph(icon,19);Text(stringResource(id),fontWeight=FontWeight.SemiBold,fontSize=15.sp,lineHeight=20.sp,color=c.onSurface)
+        val quick = listOf(Triple(Mark.Guest,R.string.pulse_guest,PulseRoutes.GUEST),
+            Triple(Mark.Speed,R.string.pulse_limits,PulseRoutes.QOS), Triple(Mark.Ban,R.string.pulse_block,PulseRoutes.BLOCKED),
+            Triple(Mark.Restart,R.string.pulse_restart,AppRoutes.ROUTER_TOOLS))
+        Column(Modifier.fillMaxWidth().pulseIn(460,130,late), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            quick.chunked(2).forEach { row ->
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEach { (icon, id, route) ->
+                        val corner = RoundedCornerShape(15.dp)
+                        Row(Modifier.weight(1f).fillMaxHeight().heightIn(min = 54.dp)
+                            .pulseOutline(corner, c.outlineVariant).background(if(dark) c.surfaceVariant else c.surface, corner)
+                            .clickable(interactionSource = remember { MutableInteractionSource() },
+                                indication = PulsePressIndication, role = Role.Button) { open(route) }
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
+                            Glyph(icon, 18)
+                            Text(stringResource(id), fontWeight = FontWeight.SemiBold, fontSize = 15.sp,
+                                lineHeight = 20.sp, color = c.onSurface, textAlign = TextAlign.Center)
+                        }
+                    }
                 }
             }
         }
@@ -225,10 +249,12 @@ private val late = CubicBezierEasing(.17f,.68f,.23f,1.04f)
         PulseRoutes.GUEST->R.string.wifi_guest_networks
         else->R.string.pulse_blacklist
     }
-    Column(Modifier.fillMaxSize().pulseBackground().imePadding().verticalScroll(rememberScrollState()).padding(horizontal=17.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+    Column(Modifier.fillMaxSize().pulseBackground().imePadding().pulseVerticalScroll()
+        .padding(start = 17.dp, end = 17.dp, top = 22.dp, bottom = PulseScrollBottomPadding),
+        verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Text(stringResource(title),fontSize=26.sp,fontWeight=FontWeight.Bold,color=c.onBackground,modifier=Modifier.pulseIn().padding(vertical=10.dp))
         @Composable fun item(mark: Mark,id: Int,target: String,value: String="") {
-            Glass(1) {
+            Glass(1, horizontalPadding = 0.dp) {
                 PulseLine(mark,stringResource(id),value) { open(target) }
             }
         }
@@ -236,7 +262,6 @@ private val late = CubicBezierEasing(.17f,.68f,.23f,1.04f)
             PulseRoutes.APPS -> ApplicationCards(open)
             PulseRoutes.GUEST -> {
                 WirelessCards(state.wlan, guestOnly = true)
-                item(Mark.Wifi,R.string.pulse_wifi,AppRoutes.WIFI)
             }
             PulseRoutes.BLOCKED -> {
                 val denied=state.filter?.list?.filter { it.rule==0 }

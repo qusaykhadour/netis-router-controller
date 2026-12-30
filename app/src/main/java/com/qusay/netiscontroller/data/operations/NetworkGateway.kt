@@ -14,13 +14,19 @@ import javax.inject.Singleton
 private fun JsonObject.text(key: String) = get(key)?.takeIf { it.isJsonPrimitive }?.asString
 private fun JsonObject.pick(keys: String): Fields = keys.split(' ').mapNotNull { key -> text(key)?.let { key to it } }.toMap()
 
+internal fun JsonObject.primaryWan(): JsonObject? {
+    val rows = get("wan")?.takeIf { it.isJsonArray }?.asJsonArray?.mapNotNull {
+        it.takeIf { row -> row.isJsonObject }?.asJsonObject
+    }.orEmpty()
+    val wan = rows.singleOrNull { it.text("id") == "1" }
+        ?: rows.singleOrNull()?.takeIf { it.text("id") == null } ?: return null
+    return wan.takeIf { it.text("ifIndex")?.let { index -> index == "1" } != false }
+}
+
 internal fun networkFields(json: JsonObject): Fields {
     val root = json.pick("lanIpAddr lanSubMask lanDefGw dhcpEnabled dhcpClientStart dhcpClientEnd dhcpLeaseTime lanAutoDns lanDns1 lanDns2 " +
         "nic0Addr nic1Addr macClone st_wanMacAddr ipv6LanDhcp ipv6LanDhcpMin ipv6LanDhcpMax ipv6LanIpAddr ipv6PdEnable ipv6DnsAuto ipv6Dns1 ipv6Dns2 wl2g_idx")
-    val rows = json["wan"]?.takeIf { it.isJsonArray }?.asJsonArray?.toList().orEmpty().filter { it.isJsonObject }.map { it.asJsonObject }
-    val wan = rows.singleOrNull { it.text("id") == "1" }
-        ?: rows.singleOrNull()?.takeIf { it.text("id") == null } ?: return root
-    if (wan.text("ifIndex")?.let { it != "1" } == true) return root
+    val wan = json.primaryWan() ?: return root
     return root + wan.pick("id ifIndex type dhcp mac dnsMode dns1 dns2 ipAddr subMask defGw ipoeMtu pppMtu l2tpMtu pptpMtu connType servDomain servName acName mppe " +
         "ver ipv6Type ipv6Dhcp ipv6WanIpAddr ipv6WanDefGw ipv6PppSession ipv6ConnType ipv6ServName ipv6AcName ipv6MtuSize ipv6IdleTime")
 }

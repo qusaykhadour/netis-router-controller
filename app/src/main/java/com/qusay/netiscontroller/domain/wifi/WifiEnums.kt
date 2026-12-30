@@ -19,6 +19,22 @@ object WifiEnums {
 
     fun width(value: Int?): WifiWidth? = WifiWidth.values().firstOrNull { it.wireValue == value }
 
+    fun isModeWidthPair(band: Int?, width: Int?): Boolean = mode(band) != null && when (width) {
+        WifiWidth.M20.wireValue -> true
+        WifiWidth.M40.wireValue -> band in setOf(8, 10, 11)
+        else -> false
+    }
+
+    /** Keep the current selection selectable; unknown regions never imply channels 1–13. */
+    fun channels(regDomain: Int?, current: Int?): List<Int> {
+        val max = when (regDomain) {
+            1, 11 -> 11
+            3, 12, 13 -> 13
+            else -> 0
+        }
+        return ((0..max).toList() + listOfNotNull(current?.takeIf { it in 1..13 })).distinct().sorted()
+    }
+
     /** 0 = Auto, 1..13 = Fixed channel, anything else = null. */
     fun channel(value: Int?): ChannelOption? = when (value) {
         0 -> ChannelOption.Auto

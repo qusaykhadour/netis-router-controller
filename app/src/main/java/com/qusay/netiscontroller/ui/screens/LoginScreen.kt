@@ -1,18 +1,10 @@
 package com.qusay.netiscontroller.ui.screens
 
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -20,43 +12,50 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.*
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 import com.qusay.netiscontroller.ui.theme.NightBackground
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.Icons
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import com.qusay.netiscontroller.data.prefs.AppAppearance
 import com.qusay.netiscontroller.data.prefs.AppLanguage
 import com.qusay.netiscontroller.data.prefs.AppTheme
@@ -64,6 +63,18 @@ import com.qusay.netiscontroller.data.router.AuthState
 import com.qusay.netiscontroller.data.router.StaticHostPolicy
 import com.qusay.netiscontroller.R
 import com.qusay.netiscontroller.ui.components.InfoCard
+import com.qusay.netiscontroller.ui.components.PulseDropdownPopup
+import com.qusay.netiscontroller.ui.components.PulseGlassDialog
+import com.qusay.netiscontroller.ui.components.PulsePopupOption
+import com.qusay.netiscontroller.ui.components.bringFocusedInputIntoView
+import com.qusay.netiscontroller.ui.components.bringInputIntoViewWhen
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+private const val SplashHoldMillis = 1_400L
+private val LoginTopPadding = 12.dp
+private val LoginUtilityHeight = 60.dp
+private val LoginMoveEase = CubicBezierEasing(.65f, 0f, .35f, 1f)
 
 enum class LoginFailure {
     WRONG_CREDENTIALS,
@@ -74,6 +85,7 @@ enum class LoginFailure {
     UNKNOWN,
 }
 
+@OptIn(ExperimentalLayoutApi::class, ExperimentalComposeUiApi::class)
 @Composable
 fun LoginScreen(
     auth: AuthState,
@@ -85,42 +97,127 @@ fun LoginScreen(
     onLogin: (String, Boolean) -> Unit,
     onConnectHost: (String) -> Unit,
     onRetry: () -> Unit,
-    rememberPasswordEnabled: Boolean = false,
     appearance: AppAppearance = AppAppearance(),
     onLanguageChange: (AppLanguage) -> Unit = {},
     onThemeChange: (AppTheme) -> Unit = {},
+    showSplash: Boolean = true,
+    onSplashShown: () -> Unit = {},
+    onExitFinished: () -> Unit = {},
+    passwordManagerId: String? = null,
+    onManagedPasswordLogin: ((String, String) -> Unit)? = null,
 ) {
     var password by remember(detectedHost) { mutableStateOf("") }
-    var rememberPassword by remember(rememberPasswordEnabled) { mutableStateOf(rememberPasswordEnabled) }
+    var filledAccount by remember(detectedHost) { mutableStateOf<String?>(null) }
+    var lookingUpPassword by remember(passwordManagerId) { mutableStateOf(false) }
+    var passwordFocused by remember(detectedHost) { mutableStateOf(false) }
     var passwordVisible by remember { mutableStateOf(false) }
     var showHostDialog by remember { mutableStateOf(false) }
     var hostInput by remember { mutableStateOf(detectedHost.orEmpty()) }
     var hostError by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
     var help by remember { mutableStateOf(false) }
-    val dark = colors.background == NightBackground
-    val move = CubicBezierEasing(.23f,.75f,.22f,1.03f)
-    val automatic = isLoggingIn && rememberPasswordEnabled && password.isEmpty()
+    val signedIn = auth is AuthState.LoggedIn
+    var introduced by remember { mutableStateOf(!showSplash) }
+    val splashFinished by rememberUpdatedState(onSplashShown)
+    val loginExitFinished by rememberUpdatedState(onExitFinished)
+    LaunchedEffect(Unit) {
+        if (!introduced) {
+            delay(SplashHoldMillis)
+            introduced = true
+            splashFinished()
+        }
+    }
+    val formVisible = introduced && !signedIn
+    val scroll = rememberScrollState()
+    val center = remember { Animatable(if (formVisible) 0f else 1f) }
+    val reveal = remember { Animatable(0f) }
+    var exitScrollOffset by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(introduced, signedIn) {
+        if (!introduced) return@LaunchedEffect
+        if (signedIn) {
+            // AnimatedVisibility removes the form before the art arrives at center.
+            exitScrollOffset = scroll.value
+            if (center.value < 1f) center.animateTo(1f, tween(480, easing = LoginMoveEase))
+            reveal.animateTo(1f, tween(470, easing = LoginMoveEase))
+            loginExitFinished()
+        } else {
+            exitScrollOffset = null
+            reveal.snapTo(0f)
+            center.animateTo(0f, tween(700, easing = LoginMoveEase))
+        }
+    }
+    val activity = LocalContext.current.credentialActivity()
+    val scope = rememberCoroutineScope()
+    val focus = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val pickerId = passwordManagerId.takeIf { formVisible && !isLoggingIn && !showHostDialog && !help &&
+        onManagedPasswordLogin != null && auth !is AuthState.NeedsInitialPassword }
+    val currentPickerId by rememberUpdatedState(pickerId)
+    val openPasswordPicker: ((() -> Unit) -> Boolean)? = if (activity != null && pickerId != null) {
+        { manualEntry ->
+            if (password.isNotEmpty()) false else {
+                if (!lookingUpPassword) {
+                    lookingUpPassword = true
+                    scope.launch {
+                        try {
+                            val saved = getRouterPassword(activity, pickerId)
+                            if (currentPickerId == pickerId && password.isEmpty()) {
+                                if (saved == null) manualEntry() else {
+                                    passwordVisible = false
+                                    filledAccount = pickerId
+                                    password = saved
+                                }
+                            }
+                        } finally {
+                            lookingUpPassword = false
+                        }
+                    }
+                }
+                true
+            }
+        }
+    } else null
+    LaunchedEffect(passwordManagerId) {
+        if (filledAccount != null && filledAccount != passwordManagerId) {
+            password = ""
+            filledAccount = null
+        }
+    }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .pulseBackground(login = true)
-            .safeDrawingPadding()
-            .imePadding()
-            .verticalScroll(rememberScrollState())
-            .padding(top = 12.dp, bottom = 18.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    val submit: () -> Unit = {
+        val account = filledAccount
+        if (account == null || account == passwordManagerId) {
+            passwordVisible = false
+            focus.clearFocus()
+            keyboard?.hide()
+            if (account == null) onLogin(password, false) else onManagedPasswordLogin?.invoke(password, account)
+        }
+    }
+    val dockLogin = formVisible && passwordFocused && WindowInsets.isImeVisible &&
+        auth !is AuthState.NeedsInitialPassword
+    val loginAction: @Composable () -> Unit = { LoginActionButton(isLoggingIn, password.isNotBlank(), submit) }
+    LoginScene(
+        formVisible = formVisible,
+        leaving = signedIn,
+        verifying = isLoggingIn && !signedIn && password.isNotEmpty(),
+        scroll = scroll,
+        artScrollOffset = { exitScrollOffset ?: scroll.value },
+        center = { center.value },
+        reveal = { reveal.value },
+        footer = if (dockLogin) loginAction else null,
     ) {
-        PulseUtility(appearance, onLanguageChange, onThemeChange)
-        RouterArt(automatic)
+        LoginUtilitySlot(formVisible, appearance, onLanguageChange, onThemeChange)
+        Spacer(Modifier.height(PulseRouterArtHeight))
+        AnimatedVisibility(formVisible, enter = fadeIn(tween(500, delayMillis = 170, easing = LoginMoveEase)),
+            exit = fadeOut(tween(220, easing = LoginMoveEase))) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
         val host = when (auth) {
             is AuthState.LoggedIn -> auth.host
             is AuthState.NeedsInitialPassword -> auth.host
             is AuthState.SessionExpired -> auth.host
             else -> detectedHost
         }
-        Column(Modifier.pulseIn(delay = 120, easing = move), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(stringResource(R.string.pulse_welcome), fontSize = 32.sp, lineHeight = 46.sp, fontWeight = FontWeight.Bold, color = colors.onBackground)
             val edit = stringResource(R.string.login_change_router)
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -148,7 +245,7 @@ fun LoginScreen(
             }
         } else {
                 Column(
-                    modifier = Modifier.widthIn(max = 496.dp).fillMaxWidth().padding(horizontal = 28.dp).pulseIn(delay = 210, easing = move),
+                    modifier = Modifier.widthIn(max = 496.dp).fillMaxWidth().padding(horizontal = 28.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     if (auth is AuthState.SessionExpired) {
@@ -161,36 +258,28 @@ fun LoginScreen(
                     }
 
                     val passwordLabel = stringResource(R.string.pulse_password)
-                    Text(passwordLabel, Modifier.fillMaxWidth().padding(bottom = 8.dp), fontWeight=FontWeight.SemiBold, fontSize=17.sp, color=colors.onSurface)
-                    OutlinedTextField(
-                        value = password,
-                        enabled = !isLoggingIn,
-                        leadingIcon = { Glyph(Mark.Lock,21,colors.onSurfaceVariant) },
-                        shape = RoundedCornerShape(16.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = colors.surfaceVariant, unfocusedContainerColor = colors.surfaceVariant,
-                            unfocusedBorderColor = if (dark) Color(0x47a0ccec) else colors.outlineVariant,
-                        ),
-                        onValueChange = { password = it },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp).semantics { contentDescription = passwordLabel },
-                        singleLine = true,
-                        visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        trailingIcon = {
-                            val hint = stringResource(if (passwordVisible) R.string.login_hide_password else R.string.login_show_password)
-                            IconButton(onClick = { passwordVisible = !passwordVisible }, modifier = Modifier.semantics { contentDescription = hint }) {
-                                if (passwordVisible) Icon(Icons.Default.VisibilityOff, null) else Glyph(Mark.Eye,22,colors.onSurfaceVariant)
-                            }
-                        },
-                    )
+                     Text(passwordLabel, Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp), textAlign = TextAlign.Center,
+                        fontWeight=FontWeight.SemiBold, fontSize=17.sp, color=colors.onSurface)
+                    val fieldShape = RoundedCornerShape(16.dp)
                     Row(
-                        modifier = Modifier.fillMaxWidth().heightIn(min=69.dp).toggleable(rememberPassword, enabled = !isLoggingIn, role=Role.Switch) { rememberPassword = it },
+                        Modifier.fillMaxWidth().heightIn(min = 60.dp)
+                            .bringInputIntoViewWhen(passwordFocused)
+                            .pulseOutline(fieldShape, colors.outline).background(colors.surfaceVariant, fieldShape)
+                            .padding(start = 14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(stringResource(R.string.pulse_remember),Modifier.weight(1f),fontSize=16.sp,color=colors.onSurface)
-                        val shift by animateDpAsState(if (rememberPassword) 18.dp else 0.dp,tween(200,easing=cssEase),label="Remember")
-                        Box(Modifier.size(43.dp,25.dp).background(if(rememberPassword) colors.primary else if(dark) Color(0xff526479) else colors.outline,RoundedCornerShape(30.dp)).padding(4.dp)) {
-                            Box(Modifier.offset(x=shift).size(17.dp).background(if(rememberPassword) colors.onPrimary else Color.White, RoundedCornerShape(50)))
+                        Glyph(Mark.Lock, 21, colors.onSurfaceVariant)
+                        key(detectedHost) {
+                            RouterPasswordField(password, {
+                                password = it
+                                if (it.isEmpty()) filledAccount = null
+                            }, passwordLabel, !isLoggingIn, passwordVisible, Modifier.weight(1f),
+                                onFocusChanged = { passwordFocused = it }, onCredentialTap = openPasswordPicker)
+                        }
+                        val hint = stringResource(if (passwordVisible) R.string.login_hide_password else R.string.login_show_password)
+                        IconButton(onClick = { passwordVisible = !passwordVisible }, enabled = !isLoggingIn, modifier = Modifier.semantics { contentDescription = hint }) {
+                            if (passwordVisible) Icon(Icons.Default.VisibilityOff, null) else Glyph(Mark.Eye,22,colors.onSurfaceVariant)
                         }
                     }
 
@@ -212,19 +301,9 @@ fun LoginScreen(
                         )
                     }
 
-                    Spacer(Modifier.height(11.dp))
-                    Row(Modifier.fillMaxWidth().heightIn(min=58.dp).clip(RoundedCornerShape(16.dp)).drawWithCache {
-                        val fill = angled(105f,size.width,size.height,0f to if(dark) Color(0xff49bafd) else colors.primary,1f to if(dark) Color(0xff71e8ff) else colors.secondary)
-                        onDrawBehind { drawRect(fill) }
-                    }.clickable(enabled = !isLoggingIn && password.isNotBlank(),role=Role.Button) {
-                        passwordVisible=false; onLogin(password,rememberPassword)
-                    }, horizontalArrangement = Arrangement.spacedBy(12.dp,Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
-                        if (isLoggingIn) {
-                            val spin by rememberInfiniteTransition(label="Auth").animateFloat(0f,360f,infiniteRepeatable(tween(660,easing=LinearEasing)),label="Spinner")
-                            androidx.compose.foundation.Canvas(Modifier.size(21.dp)) { drawArc(colors.onPrimary,spin,270f,false,style=androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx())) }
-                        }
-                        Text(stringResource(if(automatic) R.string.pulse_auto else if(isLoggingIn) R.string.pulse_signing else R.string.login), color=colors.onPrimary,fontSize=19.sp,fontWeight=FontWeight.Bold)
-                        if(!isLoggingIn) Glyph(Mark.Arrow,22,colors.onPrimary)
+                    if (!dockLogin) {
+                        Spacer(Modifier.height(11.dp))
+                        loginAction()
                     }
 
                     Spacer(Modifier.height(8.dp))
@@ -235,15 +314,18 @@ fun LoginScreen(
                 }
         }
         if (!detectedVersion.isNullOrBlank()) Text(listOfNotNull(detectedModel,detectedVersion).joinToString("  /  "),Modifier.padding(top=32.dp),fontSize=12.sp,letterSpacing=1.4.sp,color=colors.onSurfaceVariant)
+        }
+        }
     }
-    if (help) {
-        AlertDialog(onDismissRequest={help=false}, title={Text(stringResource(R.string.pulse_forgot))},
+    if (help && formVisible) {
+        PulseGlassDialog(onDismissRequest={help=false}, title={Text(stringResource(R.string.pulse_forgot))},
             text={Text(stringResource(R.string.pulse_help))},confirmButton={TextButton(onClick={help=false}){Text(stringResource(R.string.dialog_confirm))}})
     }
 
-    if (showHostDialog) {
-        AlertDialog(
+    if (showHostDialog && formVisible) {
+        PulseGlassDialog(
             onDismissRequest = { showHostDialog = false },
+            acceptsTextInput = true,
             title = { Text(stringResource(R.string.dialog_router_address)) },
             text = {
                 Column {
@@ -254,7 +336,9 @@ fun LoginScreen(
                             hostError = false
                         },
                         label = { Text(stringResource(R.string.dialog_router_address)) },
+                        modifier = Modifier.fillMaxWidth().bringFocusedInputIntoView(),
                         singleLine = true,
+                        shape = RoundedCornerShape(13.dp),
                         isError = hostError,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                     )
@@ -272,6 +356,9 @@ fun LoginScreen(
                 TextButton(enabled = !isLoggingIn, onClick = {
                     val normalized = StaticHostPolicy.normalizeHost(hostInput)
                     if (normalized != null && StaticHostPolicy.isAllowedHost(normalized)) {
+                        password = ""
+                        filledAccount = null
+                        passwordVisible = false
                         showHostDialog = false
                         onConnectHost(normalized)
                     } else {
@@ -290,12 +377,122 @@ fun LoginScreen(
     }
 }
 
+@Composable
+private fun LoginActionButton(isLoggingIn: Boolean, hasPassword: Boolean, onLogin: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val dark = colors.background == NightBackground
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).clip(RoundedCornerShape(16.dp)).drawWithCache {
+        val fill = angled(105f, size.width, size.height, 0f to if (dark) Color(0xff49bafd) else colors.primary,
+            1f to if (dark) Color(0xff71e8ff) else colors.secondary)
+        onDrawBehind { drawRect(fill) }
+    }.clickable(enabled = !isLoggingIn && hasPassword, role = Role.Button, onClick = onLogin),
+        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically) {
+        if (isLoggingIn) {
+            val spin by rememberInfiniteTransition(label = "Auth").animateFloat(0f, 360f,
+                infiniteRepeatable(tween(660, easing = LinearEasing)), label = "Spinner")
+            androidx.compose.foundation.Canvas(Modifier.size(21.dp)) {
+                drawArc(colors.onPrimary, spin, 270f, false, style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+            }
+        }
+        Text(stringResource(if (isLoggingIn) R.string.pulse_signing else R.string.login), color = colors.onPrimary,
+            fontSize = 19.sp, fontWeight = FontWeight.Bold)
+        if (!isLoggingIn) Glyph(if (rtl) Mark.ArrowLeft else Mark.ArrowRight, 22, colors.onPrimary)
+    }
+}
+
+@Composable
+private fun LoginScene(
+    formVisible: Boolean,
+    leaving: Boolean,
+    verifying: Boolean,
+    scroll: ScrollState,
+    artScrollOffset: () -> Int,
+    center: () -> Float,
+    reveal: () -> Float,
+    footer: (@Composable () -> Unit)?,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val windowHeight = maxHeight
+        val density = LocalDensity.current
+        val direction = LocalLayoutDirection.current
+        val safe = WindowInsets.safeDrawing
+        val safeTop = safe.getTop(density)
+        val centerShiftX = (safe.getRight(density, direction) - safe.getLeft(density, direction)) / 2f
+        if (leaving || !LocalPulseCanvas.current) {
+            Spacer(Modifier.matchParentSize().graphicsLayer { alpha = 1f - reveal() }.pulseBackground(force = true))
+        }
+        Column(Modifier.fillMaxSize().imePadding().safeDrawingPadding()) {
+            val viewport = Modifier.weight(1f).fillMaxWidth()
+            Box(when {
+                footer != null -> viewport.clipToBounds()
+                formVisible -> viewport.pulseScrollEdges(scroll, blur = false)
+                else -> viewport
+            }) {
+                // Dock inside the safe content area, but use the full window's center for both transitions.
+                RouterArt(verifying, Modifier.align(Alignment.TopCenter).graphicsLayer {
+                    val anchoredY = LoginTopPadding.toPx() + LoginUtilityHeight.toPx() - artScrollOffset()
+                    val windowCenterY = windowHeight.toPx() / 2f - safeTop - size.height / 2f
+                    val progress = center()
+                    val exit = reveal()
+                    translationY = lerp(anchoredY, windowCenterY, progress)
+                    translationX = centerShiftX * progress
+                    scaleX = 1f + .40f * exit
+                    scaleY = scaleX
+                    alpha = 1f - exit
+                    compositingStrategy = CompositingStrategy.ModulateAlpha
+                })
+                Column(
+                    modifier = Modifier.fillMaxSize().verticalScroll(scroll, enabled = formVisible)
+                        .padding(top = LoginTopPadding, bottom = PulseScrollBottomPadding),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    content = content,
+                )
+            }
+            if (footer != null) {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Box(Modifier.widthIn(max = 496.dp).fillMaxWidth().padding(horizontal = 28.dp, vertical = 8.dp)) {
+                        footer()
+                    }
+                }
+            }
+        }
+        if (leaving) {
+            // Home is drawn underneath, but cannot receive accidental taps before the reveal.
+            Spacer(Modifier.matchParentSize().pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) awaitPointerEvent().changes.forEach { it.consume() }
+                }
+            })
+        }
+    }
+}
+
+@Composable
+private fun LoginUtilitySlot(visible: Boolean, appearance: AppAppearance, language: (AppLanguage) -> Unit, theme: (AppTheme) -> Unit) {
+    Box(Modifier.fillMaxWidth().height(LoginUtilityHeight), contentAlignment = Alignment.Center) {
+        AnimatedVisibility(visible, enter = fadeIn(tween(460, delayMillis = 160)), exit = fadeOut(tween(160))) {
+            PulseUtility(appearance, language, theme)
+        }
+    }
+}
+
 @Composable private fun PulseUtility(appearance: AppAppearance, language: (AppLanguage)->Unit, theme: (AppTheme)->Unit) {
     val c=MaterialTheme.colorScheme
     var menu by remember { mutableStateOf(0) }
     val ar = appearance.language?.isRtl ?: (LocalLayoutDirection.current == LayoutDirection.Rtl)
     val lang = stringResource(R.string.appearance_language)
     val mode = stringResource(R.string.appearance_theme)
+    val languageOptions = AppLanguage.entries.map { it to
+        stringResource(if (it.isRtl) R.string.appearance_arabic else R.string.appearance_english) }
+    // Popup windows can supply the device's resources rather than the app's scoped locale.
+    val themeOptions = listOf(
+        AppTheme.SYSTEM to stringResource(R.string.appearance_theme_system),
+        AppTheme.LIGHT to stringResource(R.string.appearance_theme_light),
+        AppTheme.DARK to stringResource(R.string.appearance_theme_dark),
+    )
     Row(Modifier.widthIn(max=496.dp).fillMaxWidth().heightIn(min=60.dp).padding(horizontal=28.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             Row(horizontalArrangement=Arrangement.spacedBy(9.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -307,15 +504,15 @@ fun LoginScreen(
                 Row(Modifier.heightIn(min=48.dp).semantics { contentDescription=lang }.clickable { menu=1 }.padding(horizontal=6.dp),horizontalArrangement=Arrangement.spacedBy(7.dp),verticalAlignment=Alignment.CenterVertically) {
                     Glyph(Mark.Globe,18,c.onSurface); Text(stringResource(if(ar) R.string.appearance_arabic else R.string.appearance_english),fontSize=16.sp,color=c.onSurface); Glyph(Mark.Down,14,c.onSurface)
                 }
-                DropdownMenu(expanded=menu==1,onDismissRequest={menu=0}) {
-                    for (v in AppLanguage.values()) DropdownMenuItem(text={Text(stringResource(if(v.isRtl) R.string.appearance_arabic else R.string.appearance_english))},onClick={menu=0;language(v)})
+                PulseDropdownPopup(expanded=menu==1,onDismissRequest={menu=0}) {
+                    for ((v, label) in languageOptions) PulsePopupOption(label, v.isRtl == ar, { menu=0;language(v) })
                 }
             }
             Box {
                 IconButton(onClick={menu=2},modifier=Modifier.semantics { contentDescription=mode }) { Glyph(Mark.Mode,21,c.onSurface) }
-                DropdownMenu(expanded=menu==2,onDismissRequest={menu=0}) {
-                    for ((v,id) in listOf(AppTheme.SYSTEM to R.string.appearance_theme_system,AppTheme.LIGHT to R.string.appearance_theme_light,AppTheme.DARK to R.string.appearance_theme_dark)) {
-                        DropdownMenuItem(text={Text(stringResource(id))},onClick={menu=0;theme(v)},modifier=Modifier.semantics { selected=appearance.theme==v })
+                PulseDropdownPopup(expanded=menu==2,onDismissRequest={menu=0}) {
+                    for ((v, label) in themeOptions) {
+                        PulsePopupOption(label, appearance.theme == v, { menu=0;theme(v) })
                     }
                 }
             }

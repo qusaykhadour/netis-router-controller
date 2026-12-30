@@ -1,25 +1,24 @@
 package com.qusay.netiscontroller.ui.screens
 
 import android.net.Uri
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -27,15 +26,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -59,7 +64,9 @@ import com.qusay.netiscontroller.domain.usage.UsageSummary
 import com.qusay.netiscontroller.ui.AppUiState
 import com.qusay.netiscontroller.ui.AppViewModel
 import com.qusay.netiscontroller.ui.components.NotificationPermissionEffect
+import com.qusay.netiscontroller.ui.components.PulseHeroGutter
 import com.qusay.netiscontroller.ui.components.StatusBanner
+import com.qusay.netiscontroller.ui.components.pulseGlassSurface
 import com.qusay.netiscontroller.ui.navigation.AppRoutes
 import com.qusay.netiscontroller.ui.screens.devices.DeviceDetailScreen
 import com.qusay.netiscontroller.ui.screens.devices.DevicesTabContent
@@ -88,6 +95,15 @@ fun RouterApp(viewModel: AppViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
     val loggedIn = uiState.auth is AuthState.LoggedIn
+    val activity = LocalContext.current.credentialActivity()
+    LaunchedEffect(viewModel, activity) {
+        if (activity == null) return@LaunchedEffect
+        viewModel.passwordSaves.collect { request ->
+            if (!activity.isFinishing && viewModel.canOfferPasswordSave(request)) {
+                offerRouterPasswordSave(activity, request.id, request.password)
+            }
+        }
+    }
     val devicesViewModel: DevicesTabViewModel = hiltViewModel()
     val devices by devicesViewModel.devices.collectAsStateWithLifecycle()
     val todayUsage by devicesViewModel.todayUsage.collectAsStateWithLifecycle()
@@ -127,11 +143,11 @@ fun RouterApp(viewModel: AppViewModel = hiltViewModel()) {
         Box(Modifier.fillMaxSize()) {
             RouterAppContent(
                 uiState = uiState,
-                onLogin = viewModel::login,
+                onLogin = { password, _ -> viewModel.login(password) },
+                onManagedPasswordLogin = viewModel::login,
                 onConnectHost = viewModel::connectToHost,
                 onRetry = viewModel::retry,
                 onLogout = viewModel::logout,
-                onRememberPasswordChange = viewModel::setRememberPassword,
                 onPoll = viewModel::pollOnce,
                 devices = if (loggedIn) devices else emptyList(),
                 todayUsage = if (loggedIn) todayUsage else null,
@@ -154,7 +170,10 @@ fun RouterApp(viewModel: AppViewModel = hiltViewModel()) {
                 onLanguageChange = viewModel::setAppLanguage,
                 onThemeChange = viewModel::setAppTheme,
             )
-            SnackbarHost(snackbar, Modifier.align(Alignment.TopCenter).safeDrawingPadding())
+            SnackbarHost(snackbar, Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(12.dp)) { data ->
+                Text(data.visuals.message, Modifier.pulseGlassSurface(20.dp).padding(horizontal = 16.dp, vertical = 12.dp),
+                    color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium)
+            }
         }
     }
     }
@@ -177,55 +196,61 @@ fun RouterAppContent(
     onToggleMacFilter: (KnownDeviceView) -> Unit = {},
     macFilterActionRunning: Boolean = false,
     monitoringSettings: (@Composable () -> Unit)? = null,
-    onRememberPasswordChange: (Boolean) -> Unit = {},
     appearance: AppAppearance = AppAppearance(),
     onLanguageChange: (AppLanguage) -> Unit = {},
     onThemeChange: (AppTheme) -> Unit = {},
+    onManagedPasswordLogin: ((String, String) -> Unit)? = null,
 ) {
     val signedIn = uiState.auth is AuthState.LoggedIn
-    val exitEase = CubicBezierEasing(.5f,.05f,.27f,1f)
-    val away = with(LocalDensity.current) { 20.dp.roundToPx() }
-    Box(Modifier.fillMaxSize()) {
-    if (signedIn) {
-        LoggedInScaffold(
-            repository = uiState.repository,
-            devices = devices,
-            todayUsage = todayUsage,
-            lastSampleAt = lastSampleAt,
-            usageScreen = usageScreen,
-            exportMessage = exportMessage,
-            onExport = onExport,
-            onRetry = onRetry,
-            onLogout = onLogout,
-            onToggleMacFilter = onToggleMacFilter,
-            macFilterActionRunning = macFilterActionRunning,
-            monitoringSettings = monitoringSettings,
-            rememberPassword = uiState.rememberPassword,
-            onRememberPasswordChange = onRememberPasswordChange,
-            appearance = appearance,
-            onLanguageChange = onLanguageChange,
-            onThemeChange = onThemeChange,
-        )
-    }
-    AnimatedVisibility(visible = !signedIn, enter = EnterTransition.None,
-        exit = fadeOut(tween(440,easing=exitEase)) + scaleOut(tween(440,easing=exitEase),targetScale=1.065f) +
-            slideOutVertically(tween(440,easing=exitEase)) { -away }) {
-        LoginScreen(
-            auth = uiState.auth,
-            isLoggingIn = uiState.isLoggingIn || signedIn,
-            failure = uiState.loginFailure,
-            detectedHost = uiState.detectedHost,
-            detectedModel = uiState.detectedModel,
-            detectedVersion = uiState.detectedVersion,
-            onLogin = onLogin,
-            onConnectHost = onConnectHost,
-            onRetry = onRetry,
-            rememberPasswordEnabled = uiState.rememberPassword,
-            appearance = appearance,
-            onLanguageChange = onLanguageChange,
-            onThemeChange = onThemeChange,
-        )
-    }
+    var splashShown by rememberSaveable { mutableStateOf(false) }
+    var loginExitFinished by remember { mutableStateOf(signedIn && splashShown) }
+    LaunchedEffect(signedIn) { if (!signedIn) loginExitFinished = false }
+    Box(Modifier.fillMaxSize().pulseBackground()) {
+        CompositionLocalProvider(LocalPulseCanvas provides true) {
+            if (signedIn) {
+                val home = if (loginExitFinished) Modifier else Modifier.clearAndSetSemantics { }
+                Box(home.fillMaxSize()) {
+                    LoggedInScaffold(
+                        repository = uiState.repository,
+                        devices = devices,
+                        todayUsage = todayUsage,
+                        lastSampleAt = lastSampleAt,
+                        usageScreen = usageScreen,
+                        exportMessage = exportMessage,
+                        onExport = onExport,
+                        onRetry = onRetry,
+                        onLogout = onLogout,
+                        onToggleMacFilter = onToggleMacFilter,
+                        macFilterActionRunning = macFilterActionRunning,
+                        monitoringSettings = monitoringSettings,
+                        appearance = appearance,
+                        onLanguageChange = onLanguageChange,
+                        onThemeChange = onThemeChange,
+                    )
+                }
+            }
+            if (!signedIn || !loginExitFinished) {
+                LoginScreen(
+                    auth = uiState.auth,
+                    isLoggingIn = uiState.isLoggingIn || signedIn,
+                    failure = uiState.loginFailure,
+                    detectedHost = uiState.detectedHost,
+                    detectedModel = uiState.detectedModel,
+                    detectedVersion = uiState.detectedVersion,
+                    onLogin = onLogin,
+                    onConnectHost = onConnectHost,
+                    onRetry = onRetry,
+                    appearance = appearance,
+                    onLanguageChange = onLanguageChange,
+                    onThemeChange = onThemeChange,
+                    showSplash = !splashShown,
+                    onSplashShown = { splashShown = true },
+                    onExitFinished = { loginExitFinished = true },
+                    passwordManagerId = uiState.passwordManagerId,
+                    onManagedPasswordLogin = onManagedPasswordLogin,
+                )
+            }
+        }
     }
 }
 
@@ -243,8 +268,6 @@ private fun LoggedInScaffold(
     onToggleMacFilter: (KnownDeviceView) -> Unit,
     macFilterActionRunning: Boolean,
     monitoringSettings: (@Composable () -> Unit)?,
-    rememberPassword: Boolean,
-    onRememberPasswordChange: (Boolean) -> Unit,
     appearance: AppAppearance,
     onLanguageChange: (AppLanguage) -> Unit,
     onThemeChange: (AppTheme) -> Unit,
@@ -268,17 +291,20 @@ private fun LoggedInScaffold(
     }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
+        contentWindowInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout),
         bottomBar = {
             if (currentRoute != AppRoutes.DEVICE_DETAIL) {
                 PulseTabs(currentRoute, ::openTab)
             }
         },
     ) { paddingValues ->
-        Column(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
+        Column(modifier = Modifier.fillMaxSize().padding(paddingValues).consumeWindowInsets(paddingValues)
+            .padding(bottom = 6.dp)) {
             if (repository.connection == com.qusay.netiscontroller.domain.model.ConnectionStatus.OFFLINE) {
                 StatusBanner(
                     text = stringResource(R.string.offline_banner),
+                    modifier = Modifier.padding(horizontal = PulseHeroGutter, vertical = 4.dp),
                     actionLabel = stringResource(R.string.retry),
                     onAction = onRetry,
                 )
@@ -305,8 +331,6 @@ private fun LoggedInScaffold(
                 composable(PulseRoutes.QOS) { BandwidthScreen(false,currentDevices,::open) }
                 composable(PulseRoutes.CLIENTS) { BandwidthScreen(true,currentDevices,::open) }
                 composable(AppRoutes.DEVICES) {
-                    Column(Modifier.fillMaxSize()) {
-                    TextButton(onClick={ open(PulseRoutes.CLIENTS) }) { Text(stringResource(R.string.pulse_per_device)) }
                     DevicesTabContent(
                         devices = currentDevices,
                         routerState = currentRepository,
@@ -314,12 +338,11 @@ private fun LoggedInScaffold(
                         onRefresh = onRetry,
                         todayUsage = todayUsage,
                         lastSampleAt = lastSampleAt,
-                        onOpenWifi = { navController.navigate(AppRoutes.WIFI) { launchSingleTop = true } },
-                        onOpenUsage = { openTab(AppRoutes.USAGE) },
+                        onBack = { navController.popBackStack() },
+                        onOpenLimits = { open(PulseRoutes.CLIENTS) },
                         onToggleMacFilter = onToggleMacFilter,
                         macFilterActionRunning = macFilterActionRunning,
                     )
-                    }
                 }
                 composable(
                     route = AppRoutes.DEVICE_DETAIL,
@@ -333,15 +356,11 @@ private fun LoggedInScaffold(
                 composable(AppRoutes.SETTINGS) {
                     SettingsScreen(
                         onOpenRouterInfo = { navController.navigate(AppRoutes.ROUTER_INFO) },
-                        onOpenWifi = { navController.navigate(AppRoutes.WIFI) },
-                        onOpenNetwork = { navController.navigate(AppRoutes.NETWORK) },
                         onOpenTools = { navController.navigate(AppRoutes.ROUTER_TOOLS) { launchSingleTop = true } },
                         onLogout = onLogout,
                         exportMessage = exportMessage,
                         onExport = onExport,
                         monitoringSettings = monitoringSettings,
-                        rememberPassword = rememberPassword,
-                        onRememberPasswordChange = onRememberPasswordChange,
                         appearance = currentAppearance,
                         onLanguageChange = onLanguageChange,
                         onThemeChange = onThemeChange,

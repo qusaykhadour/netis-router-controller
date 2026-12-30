@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.MonitorHeart
@@ -26,6 +24,8 @@ import com.qusay.netiscontroller.R
 import com.qusay.netiscontroller.ui.components.InfoCard
 import com.qusay.netiscontroller.ui.components.InfoRow
 import com.qusay.netiscontroller.ui.components.ScreenHeader
+import com.qusay.netiscontroller.ui.screens.PulseScrollBottomPadding
+import com.qusay.netiscontroller.ui.screens.pulseVerticalScroll
 import com.qusay.netiscontroller.util.Formatters
 
 @Composable
@@ -51,7 +51,8 @@ fun RouterInfoContent(
     val time = state.time
     val unavailable = stringResource(R.string.unavailable)
     Column(
-        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        modifier = modifier.fillMaxSize().pulseVerticalScroll()
+            .padding(start = 16.dp, end = 16.dp, top = 22.dp, bottom = PulseScrollBottomPadding),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         InfoCard(title = stringResource(R.string.router_info), icon = Icons.Outlined.Router) {

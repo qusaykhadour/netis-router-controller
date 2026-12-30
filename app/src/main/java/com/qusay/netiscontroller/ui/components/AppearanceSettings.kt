@@ -1,29 +1,24 @@
 package com.qusay.netiscontroller.ui.components
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
@@ -76,13 +71,13 @@ internal fun AppearanceSettings(
 
 @Composable
 private fun AppearanceRow(title: Int, value: Int, icon: ImageVector, onClick: () -> Unit) {
-    ListItem(
-        modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        leadingContent = { Icon(icon, null, tint = MaterialTheme.colorScheme.secondary) },
-        headlineContent = { Text(stringResource(title)) },
-        supportingContent = { Text(stringResource(value)) },
-        trailingContent = { Icon(Icons.Default.KeyboardArrowDown, null) },
+    PulseSettingsRow(
+        title = stringResource(title),
+        detail = stringResource(value),
+        modifier = Modifier.clickable(interactionSource = remember { MutableInteractionSource() },
+            indication = PulsePressIndication, role = Role.Button, onClick = onClick),
+        leading = { Icon(icon, null, tint = MaterialTheme.colorScheme.secondary) },
+        trailing = { Icon(Icons.Default.KeyboardArrowDown, null) },
     )
 }
 
@@ -95,27 +90,21 @@ private fun <T> AppearanceDialog(
     onDismiss: () -> Unit,
     onSelect: (T) -> Unit,
 ) {
-    AlertDialog(
+    val localizedTitle = stringResource(title)
+    val localizedCancel = stringResource(R.string.cancel)
+    val localizedOptions = options.map { option -> option to stringResource(label(option)) }
+    PulseGlassDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(title)) },
+        title = { Text(localizedTitle) },
+        flushBody = true,
         text = {
             Column(Modifier.selectableGroup()) {
-                for (option in options) {
-                    val selected = selection == option
-                    ListItem(
-                        modifier = Modifier.fillMaxWidth().selectable(
-                            selected = selected,
-                            role = Role.RadioButton,
-                            onClick = { onSelect(option) },
-                        ),
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        leadingContent = { RadioButton(selected, onClick = null) },
-                        headlineContent = { Text(stringResource(label(option))) },
-                    )
+                for ((option, localizedLabel) in localizedOptions) {
+                    PulsePopupOption(localizedLabel, selection == option, { onSelect(option) })
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(localizedCancel) } },
     )
 }
 

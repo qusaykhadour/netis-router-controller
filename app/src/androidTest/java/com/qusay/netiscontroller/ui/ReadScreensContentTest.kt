@@ -55,12 +55,14 @@ class ReadScreensContentTest {
             index = 0, id = 1, ssid = "Elia110", enabled = true, hidden = false, encrypt = 4,
             wlanBand = 11, channel = 0, channelWidth = 1, wlanMacAddr = "30:07:5c:49:1b:c8",
             wscEnabled = true, wscConfigured = 1, wlanMode = 0, access = 0, rfPower = 100,
+            writeFlagsKnown = true,
         )
         val guests = (1..4).map { i ->
             WlanSlot(
-                index = i, id = i + 1, ssid = "netis-VIP", enabled = false, hidden = true, encrypt = 0,
+                index = i, id = i + 1, ssid = if (i == 2) "netis-VIP" else "Firmware slot $i", enabled = false, hidden = true, encrypt = 0,
                 wlanBand = 11, channel = 0, channelWidth = 0, wlanMacAddr = "30:07:5c:49:1b:c9",
                 wscEnabled = false, wscConfigured = 0, wlanMode = 0, access = 0, rfPower = 0,
+                writeFlagsKnown = true,
             )
         }
         val secondRadio = WlanSlot(
@@ -143,7 +145,7 @@ class ReadScreensContentTest {
     }
 
     @Test
-    fun wifiContentShowsMainNetworkGuestSlotsAndClientCount() {
+    fun wifiContentShowsMainNetworkWebGuestAndClientCount() {
         val state = RouterRepositoryState(connection = ConnectionStatus.CONNECTED, wlan = sampleWlan())
         composeRule.setContent {
             NetisRouterTheme { WifiContent(state = state, onRefresh = {}) }
@@ -157,9 +159,10 @@ class ReadScreensContentTest {
         assertTrue(texts(context.getString(R.string.wifi_clients_count, 4)).isNotEmpty())
         assertTrue(texts(context.getString(R.string.value_auto)).isNotEmpty())
 
-        assertEquals(4, texts("netis-VIP").size)
+        assertEquals(1, texts("netis-VIP").size)
+        assertEquals(0, texts("Firmware slot 1").size)
         val disabled = context.getString(R.string.value_disabled)
-        assertTrue(texts(disabled).size >= 4)
+        assertEquals(1, texts(disabled).size)
         assertEquals(0, texts("5 GHz").size)
         assertEquals(0, texts(context.getString(R.string.wifi_slot, 6)).size)
         assertTrue(texts(context.getString(R.string.wifi_read_only_note)).isNotEmpty())

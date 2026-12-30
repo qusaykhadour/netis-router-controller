@@ -35,7 +35,11 @@ internal class WifiOperationGateway(
         val ssid = Base64Codec.decodeUtf8(fields["ssid"])
         val enabled = when (fields["wlanEnabled"]) { "1" -> true; "0" -> false; else -> null }
         val password = Base64Codec.decodeUtf8(fields["wpaPsk"]).orEmpty()
-        val edit = if (ssid != null && enabled != null) WifiEdit(ssid, enabled, fields["channel"]?.toIntOrNull(), password) else null
+        val hidden = when (fields["broadSSID"]) { "1" -> true; "0" -> false; else -> null }
+        val edit = if (ssid != null && enabled != null && hidden != null) WifiEdit(
+            ssid, enabled, fields["channel"]?.toIntOrNull(), password, hidden,
+            fields["encrypt"]?.toIntOrNull(), fields["wlanBand"]?.toIntOrNull(), fields["channelWidth"]?.toIntOrNull(),
+        ) else null
         val planned = edit?.let(baseline::plan)
         if (edit == null || planned == null || planned.fields != fields) {
             return fail(OperationFailure.Rejected(), "INVALID_WIFI_REQUEST")
@@ -55,9 +59,9 @@ internal class WifiOperationGateway(
 
         val readback = readWlan()
         val actual = readback?.toWlanData()?.let { WifiSettings.from(it, baseline.slotIndex) }
-        val expected = baseline.copy(ssid = edit.ssid, enabled = edit.enabled, channel = edit.channel)
+        val expected = baseline.editedSettings(edit)
         // Compare only the expected PSK, in-place; do not decode, return, or cache the router's secret.
-        if (actual != expected || (baseline.secured && readback.pskAt(baseline.slotIndex) != fields["wpaPsk"])) {
+        if (actual != expected || (expected.secured && readback?.pskAt(baseline.slotIndex) != fields["wpaPsk"])) {
             return fail(OperationFailure.VerificationFailed, "WIFI_READBACK_UNCONFIRMED")
         }
         history.record(safeRecord, "SUCCESS")

@@ -3,6 +3,10 @@ package com.qusay.netiscontroller.data.operations
 import com.google.gson.JsonObject
 import com.qusay.netiscontroller.data.operations.Feature.*
 import com.qusay.netiscontroller.data.router.Base64Codec
+import com.qusay.netiscontroller.data.router.WlanData
+import com.qusay.netiscontroller.data.router.bool01
+import com.qusay.netiscontroller.data.router.toWlanData
+import com.qusay.netiscontroller.data.router.wlanObjectAt
 
 internal class PulseSnapshot(val values: Fields, val rows: List<Fields> = emptyList()) {
     override fun toString() = "PulseSnapshot(redacted)"
@@ -17,6 +21,30 @@ private fun MutableMap<String, String>.decode(key: String) {
 }
 private fun MutableMap<String, String>.splitField(key: String, delimiter: String, vararg names: String) {
     remove(key)?.split(delimiter)?.forEachIndexed { i, s -> if (i < names.size) put(names[i], s) }
+}
+
+/** The automatic and explicit Wi-Fi reads project the same slot and flag semantics. */
+internal fun wirelessFields(page: Feature, wlan: WlanData?): Fields = buildMap {
+    if (wlan == null) return@buildMap
+    val index = wlan.wl2gIdx?.takeIf { it in 0..1 } ?: return@buildMap
+    fun addFlag(key: String, value: Boolean?) { value?.let { put(key, if (it) "1" else "0") } }
+    when (page) {
+        GUEST -> wlan.webGuestSlot?.let { slot ->
+            slot.ssid?.let { put("ssid", it) }
+            slot.wlanMacAddr?.let { put("wlanMacAddr", it) }
+            slot.encrypt?.let { put("encrypt", it.toString()) }
+            addFlag("wlanEnabled", slot.enabledState)
+            addFlag("broadSSID", slot.hiddenState)
+        }
+        WPS -> addFlag("wscEnabled", wlan.mainSlot?.wscEnabled)
+        POWER -> wlan.mainSlot?.rfPower?.let { put("rfPower", it.toString()) }
+        ADVANCED -> {
+            putAll(wlan.mainSlot?.advanced.orEmpty())
+            addFlag("upnpEnabled", wlan.upnpEnabled)
+        }
+        else -> Unit
+    }
+    if (isNotEmpty()) put("radio", index.toString())
 }
 
 private fun rowValues(page: Feature, item: JsonObject): Fields {
@@ -48,24 +76,14 @@ internal fun snapshot(page: Feature, json: JsonObject): PulseSnapshot {
     }
     val rows = list?.let { json.objects(it).map { item -> rowValues(page, item) } }.orEmpty()
     val fields = when (page) {
-        POWER, WPS, ADVANCED, GUEST -> {
-            val index = json.value("wl2g_idx")?.toIntOrNull()?.takeIf { it in 0..1 } ?: return PulseSnapshot(emptyMap())
-            val radio = json.objects("wlan").getOrNull(index + if (page == GUEST) 2 else 0)
-                ?: return PulseSnapshot(emptyMap())
-            val fields = when (page) {
-                GUEST -> "ssid wlanEnabled wlanMacAddr broadSSID encrypt"
-                WPS -> "wscEnabled"
-                POWER -> "rfPower"
-                else -> "fragThreshold rtsThreshold regDomain preambleType aggregation blockRelay shortGI wmm protection"
+        POWER, WPS, ADVANCED, GUEST -> wirelessFields(page, json.toWlanData())
+        EXTENDER -> json.pick("dhcpEnabled").apply {
+            val index = json.value("wl2g_idx")?.toIntOrNull()?.takeIf { it in 0..1 }
+            if (index != null) {
+                put("radio", index.toString())
+                json.wlanObjectAt(index + 5)?.let { putAll(it.pick("ssid encrypt wpaPskType")) }
+                decode("ssid")
             }
-            radio.pick(fields).apply {
-                decode("ssid"); put("radio", index.toString())
-                if (page == ADVANCED) putAll(json.pick("upnpEnabled"))
-                if (page == POWER) get("rfPower")?.let { put("rfPower", it.removeSuffix("%")) }
-            }
-        }
-        EXTENDER -> json.pick("dhcpEnabled ssid encrypt wpaPskType").apply {
-            decode("ssid"); json.value("wl2g_idx")?.let { put("radio", it) }
         }
         PORT -> json.pick("portFwEnabled portFwNum")
         DMZ -> json.pick("dmzEnabled dmzHost")
@@ -83,7 +101,7 @@ internal fun snapshot(page: Feature, json: JsonObject): PulseSnapshot {
         VPN -> json.pick(vpnKeys.joinToString(" "))
         IPTV -> json.pick("iptvMode iptvPort iptvLanNumber vlanNetVid vlanIptvVid vlanVoipVid vlanNetPri vlanIptvPri vlanVoipPri iptvLan1Mode iptvLan2Mode iptvLan3Mode iptvLan4Mode")
         IP, MAC, DNS, IPV6 -> buildMap {
-            json.value("${prefix}FilterEnabled")?.let { put("enabled", it) }
+            json.bool01("${prefix}FilterEnabled")?.let { put("enabled", if (it) "1" else "0") }
             json.value("${prefix}FilterMode")?.let { put("mode", it) }
         }
         WATCHDOG -> json.pick("pingWdogEnable pingWdogIp pingWdogInterval pingWdogDelay pingWdogLost")
@@ -95,5 +113,22 @@ internal fun snapshot(page: Feature, json: JsonObject): PulseSnapshot {
         FIRMWARE -> json.pick("curr_ver new_ver autoUpdate autoUrgentUpdate")
         else -> emptyMap()
     }
-    return PulseSnapshot(fields, rows)
+    // Canonicalize documented binary fields; the DHCP mask and other enums are not flags.
+    val binaryKeys = when (page) {
+        PORT -> listOf("portFwEnabled")
+        DMZ -> listOf("dmzEnabled")
+        DDNS -> listOf("ddnsEnabled")
+        IGMP -> listOf("igmpProxyEnabled", "igmpSnoopEnabled")
+        VPN -> vpnKeys
+        WATCHDOG -> listOf("pingWdogEnable")
+        TIME -> listOf("ntpEnabled")
+        else -> emptyList()
+    }
+    val normalized = if (binaryKeys.isEmpty()) fields else fields.toMutableMap().apply {
+        for (flag in binaryKeys) {
+            remove(flag)
+            json.bool01(flag)?.let { put(flag, if (it) "1" else "0") }
+        }
+    }
+    return PulseSnapshot(normalized, rows)
 }

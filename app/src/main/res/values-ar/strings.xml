@@ -178,7 +178,7 @@
     <string name="value_seconds">%1$d ث</string>
     <string name="unsupported_note">غير متاح — غير مدعوم في هذا الإصدار</string>
     <string name="wifi_main_network">الشبكة الرئيسية</string>
-    <string name="wifi_hidden_network">شبكة مخفية</string>
+    <string name="wifi_hidden_network">إخفاء اسم الشبكة</string>
     <string name="wifi_guest_networks">شبكات الضيوف</string>
     <string name="wifi_clients_count">عملاء Wi-Fi: %1$d</string>
     <string name="wifi_actual_channel">القناة الفعلية</string>
@@ -188,7 +188,7 @@
     <string name="wifi_edit">تعديل إعدادات Wi-Fi</string>
     <string name="wifi_network_enabled">تفعيل شبكة Wi-Fi</string>
     <string name="wifi_ssid_error">أدخل اسم شبكة من 1 إلى 32 بايت بترميز UTF-8 من دون محارف تحكّم.</string>
-    <string name="wifi_edit_password">كلمة مرور Wi-Fi المراد تطبيقها</string>
+    <string name="wifi_edit_password">كلمة مرور الواي فاي</string>
     <string name="wifi_password_hint">أدخل كلمة المرور الحالية أو كلمة جديدة (8–63 محرف ASCII قابل للطباعة). يطلبها الراوتر مع أي تعديل.</string>
     <string name="wifi_channel_selection">القناة: %1$s</string>
     <string name="wifi_review">مراجعة التغييرات</string>
@@ -198,7 +198,7 @@
     <string name="wifi_password_masked">كلمة المرور المراد تطبيقها: ••••••••</string>
     <string name="wifi_apply">تطبيق التغييرات</string>
     <string name="wifi_write_unavailable">يمكنك معاينة التغييرات. التطبيق غير متاح حتى اكتمال التحقق من الراوتر ووجود اتصال به.</string>
-    <string name="wifi_guest_read_only">تعرض القائمة كل فتحات الضيوف. استخدم بطاقة Multiple SSID أدناه لمعاينة تعديل شبكة الضيوف التي تعرضها لوحة الويب.</string>
+    <string name="wifi_guest_read_only">هذه شبكة الضيوف المعروضة في صفحة تعدّد الشبكات بلوحة الراوتر.</string>
     <string name="wifi_saving">جارٍ تطبيق إعدادات Wi-Fi والتحقق منها…</string>
     <string name="wifi_saved_verified">تم تطبيق إعدادات Wi-Fi والتحقق منها.</string>
     <string name="wifi_router_busy">الراوتر مشغول. حدّث إعداداته قبل إعادة المحاولة.</string>
@@ -296,7 +296,7 @@
     <string name="tools_title">أدوات الراوتر</string>
     <string name="tools_diagnostics">تشخيص الشبكة</string>
     <string name="tools_intro">استخدم Ping لقياس زمن الاستجابة، أو Tracert لمعرفة المسار من الراوتر إلى الوجهة.</string>
-    <string name="tools_locked">معاينة فقط. هذه النسخة لا ترسل أوامر التشخيص أو إعادة التشغيل.</string>
+    <string name="tools_locked">أوامر التشخيص وإعادة التشغيل معطّلة في هذه النسخة.</string>
     <string name="tools_test">تشغيل الاختبار</string>
     <string name="tools_target">عنوان IPv4 أو اسم المضيف</string>
     <string name="tools_invalid_target">أدخل عنوان IPv4 أو اسم مضيف بطول لا يتجاوز 31 حرفاً.</string>

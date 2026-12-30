@@ -1,6 +1,7 @@
 package com.qusay.netiscontroller.ui.screens.usage
 
 import android.net.Uri
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -11,15 +12,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.DataUsage
 import androidx.compose.material.icons.outlined.DateRange
-import androidx.compose.material3.AlertDialog
+import com.qusay.netiscontroller.ui.components.PulseGlassDialog
 import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DatePickerDefaults
+import androidx.compose.material3.DisplayMode
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -35,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -46,9 +48,12 @@ import com.qusay.netiscontroller.R
 import com.qusay.netiscontroller.ui.components.InfoCard
 import com.qusay.netiscontroller.ui.components.InfoRow
 import com.qusay.netiscontroller.ui.components.StatusBanner
+import com.qusay.netiscontroller.ui.components.bringFocusedInputIntoView
+import com.qusay.netiscontroller.ui.screens.PulseScrollBottomPadding
 import com.qusay.netiscontroller.ui.screens.export.ExportAction
 import com.qusay.netiscontroller.ui.screens.export.ExportMessage
 import com.qusay.netiscontroller.ui.screens.export.ExportSection
+import com.qusay.netiscontroller.ui.screens.pulseVerticalScroll
 import com.qusay.netiscontroller.util.Formatters
 import java.time.Instant
 import java.time.ZoneOffset
@@ -116,8 +121,8 @@ fun UsageContent(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+            .pulseVerticalScroll()
+            .padding(start = 16.dp, end = 16.dp, top = 22.dp, bottom = PulseScrollBottomPadding),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
@@ -313,8 +318,9 @@ private fun BillingCycleDialog(
 ) {
     var input by rememberSaveable { mutableStateOf("") }
     var invalid by remember { mutableStateOf(false) }
-    AlertDialog(
+    PulseGlassDialog(
         onDismissRequest = onDismiss,
+        acceptsTextInput = true,
         title = { Text(stringResource(R.string.usage_billing_cycle_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -325,7 +331,9 @@ private fun BillingCycleDialog(
                         invalid = false
                     },
                     label = { Text(stringResource(R.string.usage_billing_cycle_day)) },
+                    modifier = Modifier.fillMaxWidth().bringFocusedInputIntoView(),
                     singleLine = true,
+                    shape = RoundedCornerShape(13.dp),
                 )
                 if (invalid) {
                     Text(
@@ -366,8 +374,13 @@ private fun CustomDateDialog(
     onDateSelected: (Long) -> Unit,
 ) {
     val datePickerState = rememberDatePickerState()
-    DatePickerDialog(
+    val typedDate = datePickerState.displayMode == DisplayMode.Input
+    PulseGlassDialog(
         onDismissRequest = onDismiss,
+        acceptsTextInput = true,
+        wide = true,
+        flushBody = true,
+        scrollBody = typedDate,
         confirmButton = {
             TextButton(
                 onClick = {
@@ -386,10 +399,13 @@ private fun CustomDateDialog(
                 Text(stringResource(R.string.cancel))
             }
         },
-    ) {
-        DatePicker(
-            state = datePickerState,
-            title = { Text(text = title, modifier = Modifier.padding(16.dp)) },
-        )
-    }
+        text = {
+            DatePicker(
+                state = datePickerState,
+                modifier = if (typedDate) Modifier.bringFocusedInputIntoView().focusGroup() else Modifier,
+                colors = DatePickerDefaults.colors(containerColor = Color.Transparent),
+                title = { Text(text = title, modifier = Modifier.padding(16.dp)) },
+            )
+        },
+    )
 }

@@ -11,6 +11,7 @@ import com.qusay.netiscontroller.data.router.ApiResult
 import com.qusay.netiscontroller.data.router.AuthState
 import com.qusay.netiscontroller.data.router.SessionManager
 import com.qusay.netiscontroller.data.router.StaticHostPolicy
+import com.qusay.netiscontroller.data.router.passwordManagerId
 import com.qusay.netiscontroller.data.repository.RouterRepository
 import com.qusay.netiscontroller.domain.model.RefreshResult
 import com.qusay.netiscontroller.domain.model.RouterRepositoryState
@@ -38,7 +39,10 @@ data class AppUiState(
     val detectedModel: String? = null,
     val detectedVersion: String? = null,
     val rememberPassword: Boolean = false,
+    val passwordManagerId: String? = null,
 )
+
+internal class RouterPasswordSave(val session: AuthState.LoggedIn, val id: String, val password: String)
 
 @HiltViewModel
 class AppViewModel @Inject constructor(
@@ -53,6 +57,8 @@ class AppViewModel @Inject constructor(
     private val detectedHost = MutableStateFlow<String?>(null)
     private val appearanceSaveErrors = Channel<Unit>(Channel.CONFLATED)
     val appearanceSaveFailures = appearanceSaveErrors.receiveAsFlow()
+    private val passwordSaveRequests = Channel<RouterPasswordSave>()
+    internal val passwordSaves = passwordSaveRequests.receiveAsFlow()
 
     val appearance: StateFlow<AppAppearance?> = prefs.settings.map { it.appearance }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -80,6 +86,7 @@ class AppViewModel @Inject constructor(
             detectedModel = identity?.model,
             detectedVersion = identity?.version,
             rememberPassword = local.rememberPassword,
+            passwordManagerId = discovered?.takeIf { it.candidate.host == host }?.passwordManagerId(),
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, AppUiState())
 
@@ -103,13 +110,15 @@ class AppViewModel @Inject constructor(
         }
     }
 
-    fun login(password: String, remember: Boolean) {
+    fun login(password: String, passwordManagerId: String? = null) {
         if (password.isBlank() || session.authState.value is AuthState.LoggedIn) return
         if (!isLoggingIn.compareAndSet(false, true)) return
         viewModelScope.launch {
             try {
                 loginFailure.value = null
-                val result = repo.login(password, remember)
+                val result = repo.login(password, remember = false, passwordManagerId = passwordManagerId) { target, verified ->
+                    passwordSaveRequests.trySend(RouterPasswordSave(verified, target.passwordManagerId(), password))
+                }
                 if (result is ApiResult.Failure) {
                     loginFailure.value = if (session.authState.value is AuthState.NeedsInitialPassword) {
                         LoginFailure.INITIAL_PASSWORD_REQUIRED
@@ -122,6 +131,8 @@ class AppViewModel @Inject constructor(
             }
         }
     }
+
+    internal fun canOfferPasswordSave(request: RouterPasswordSave): Boolean = session.authState.value === request.session
 
     fun connectToHost(host: String) {
         val normalized = StaticHostPolicy.normalizeHost(host)

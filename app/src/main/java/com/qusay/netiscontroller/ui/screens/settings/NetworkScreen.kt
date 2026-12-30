@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lan
 import androidx.compose.material.icons.outlined.Language
@@ -25,6 +23,8 @@ import com.qusay.netiscontroller.ui.components.InfoCard
 import com.qusay.netiscontroller.ui.components.InfoRow
 import com.qusay.netiscontroller.ui.components.ScreenHeader
 import com.qusay.netiscontroller.ui.screens.PulseRoutes
+import com.qusay.netiscontroller.ui.screens.PulseScrollBottomPadding
+import com.qusay.netiscontroller.ui.screens.pulseVerticalScroll
 import com.qusay.netiscontroller.ui.navigation.AppRoutes
 
 @Composable
@@ -49,7 +49,8 @@ fun NetworkContent(
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        modifier = modifier.fillMaxSize().pulseVerticalScroll()
+            .padding(start = 16.dp, end = 16.dp, top = 22.dp, bottom = PulseScrollBottomPadding),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         NetworkStatus(state)

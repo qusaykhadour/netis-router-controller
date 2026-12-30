@@ -178,7 +178,7 @@
     <string name="value_seconds">%1$d s</string>
     <string name="unsupported_note">Unavailable — not supported on this firmware</string>
     <string name="wifi_main_network">Main network</string>
-    <string name="wifi_hidden_network">Hidden network</string>
+    <string name="wifi_hidden_network">Hidden network name</string>
     <string name="wifi_guest_networks">Guest networks</string>
     <string name="wifi_clients_count">Wi-Fi clients: %1$d</string>
     <string name="wifi_actual_channel">Current channel</string>
@@ -188,7 +188,7 @@
     <string name="wifi_edit">Edit Wi-Fi settings</string>
     <string name="wifi_network_enabled">Wi-Fi enabled</string>
     <string name="wifi_ssid_error">Enter a network name of 1–32 UTF-8 bytes, without control characters.</string>
-    <string name="wifi_edit_password">Wi-Fi password to apply</string>
+    <string name="wifi_edit_password">Wi-Fi password</string>
     <string name="wifi_password_hint">Enter the current or a new password (8–63 printable ASCII characters). The router requires it with any change.</string>
     <string name="wifi_channel_selection">Channel: %1$s</string>
     <string name="wifi_review">Review changes</string>
@@ -198,7 +198,7 @@
     <string name="wifi_password_masked">Password to apply: ••••••••</string>
     <string name="wifi_apply">Apply changes</string>
     <string name="wifi_write_unavailable">You can preview changes. Applying changes is unavailable until router verification is complete and the router is connected.</string>
-    <string name="wifi_guest_read_only">This list shows all guest slots. Use the Multiple SSID card below to preview changes to the web panel’s guest network.</string>
+    <string name="wifi_guest_read_only">This is the guest network shown on the router’s Multiple SSID page.</string>
     <string name="wifi_saving">Applying and verifying Wi-Fi settings…</string>
     <string name="wifi_saved_verified">Wi-Fi settings applied and verified.</string>
     <string name="wifi_router_busy">The router is busy. Refresh its settings before trying again.</string>
@@ -296,7 +296,7 @@
     <string name="tools_title">Router tools</string>
     <string name="tools_diagnostics">Network diagnostics</string>
     <string name="tools_intro">Use Ping to measure response time or Tracert to see the route from your router.</string>
-    <string name="tools_locked">Preview only. This build does not send diagnostic or reboot commands.</string>
+    <string name="tools_locked">Diagnostic and reboot commands are disabled in this build.</string>
     <string name="tools_test">Run a test</string>
     <string name="tools_target">IPv4 address or hostname</string>
     <string name="tools_invalid_target">Enter an IPv4 address or hostname, up to 31 characters.</string>

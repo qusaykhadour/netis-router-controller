@@ -17,6 +17,7 @@ import kotlin.math.*
 
 internal val cssEase = CubicBezierEasing(.25f,.1f,.25f,1f)
 internal val cssOut = CubicBezierEasing(0f,0f,.58f,1f)
+internal val PulseRouterArtHeight = 275.dp
 private fun path(d: String): Path = PathParser().parsePathString(d).toPath()
 
 // Source paths and view boxes from the Pulse SVGs, not Material substitutes.
@@ -33,7 +34,8 @@ internal enum class Mark(val d: String) {
     Gear("M10 2.5H14L14.8 5.2L17 6.5L19.6 5.9L21.7 9.4L19.8 11.3V13L21.6 14.8L19.5 18.3L17 17.6L14.8 19L14 21.5H10L9.2 19L7 17.6L4.5 18.3L2.4 14.8L4.2 13V11L2.4 9.2L4.5 5.7L7 6.5L9.2 5.2ZM8.5 12a3.5 3.5 0 1 0 7 0 3.5 3.5 0 1 0-7 0"),
     Mode("M2.5 12a9.5 9.5 0 1 0 19 0 9.5 9.5 0 1 0-19 0M12 2.5V21.5M15 4V20M18 6V18"),
     Edit("M4 16 16 4Q17.5 2.5 19 4L20 5Q21.5 6.5 20 8L8 20 3 21ZM14 6 18 10"),
-    Left("M15 5 8 12 15 19"), Right("M9 5 16 12 9 19"), Down("M5 9 12 16 19 9"), Arrow("M21 12H3M11 4 3 12 11 20"),
+    Left("M15 5 8 12 15 19"), Right("M9 5 16 12 9 19"), Down("M5 9 12 16 19 9"),
+    ArrowLeft("M21 12H3M11 4 3 12 11 20"), ArrowRight("M3 12H21M13 4 21 12 13 20"),
     Clock("M2.5 12a9.5 9.5 0 1 0 19 0 9.5 9.5 0 1 0-19 0M12 6.5V12L15.5 14"),
     Restart("M20 10a8.4 8.4 0 1 1-2.1-4L20 8M20 3V8H15"),
     Speed("M3.4 17.5a10 10 0 1 1 17.2 0ZM11 14a1 1 0 1 0 2 0 1 1 0 0 0-2 0M13 13 17 8M5.5 12H6.5M8 8 8.6 8.6M12 6V7"),
@@ -41,6 +43,10 @@ internal enum class Mark(val d: String) {
     Ban("M2.5 12a9.5 9.5 0 1 0 19 0 9.5 9.5 0 1 0-19 0M5.3 5.3 18.7 18.7"),
     Router("M3 13Q3 11 5 11H19Q21 11 21 13V18Q21 20 19 20H5Q3 20 3 18ZM5 11V5M19 11V5M12 11V3M6 15.5H7M10 15.5H11M16 15.5H18"),
     Lan("M3 5H21V17H16V20H8V17H3ZM7 5V10M10.3 5V10M13.7 5V10M17 5V10"),
+    Port("M3 5H16V19H3ZM9 12H22M18 8 22 12 18 16"),
+    Shield("M12 2 21 6V11Q21 18 12 22 3 18 3 11V6ZM8 12 11 15 16 9"),
+    Multicast("M6 4a2 2 0 1 0 0 4 2 2 0 0 0 0-4M16 9h5v5h-5ZM16 17h5v5h-5ZM6 8v11h10M6 12h10"),
+    Tv("M3 7H21V20H3ZM8 3l4 4 4-4M8 23h8"),
     Logo("M3 15l6-10M9 21 19 5M19 21 26 10")
 }
 
@@ -62,24 +68,23 @@ internal fun angled(degrees: Float, w: Float, h: Float, vararg stops: Pair<Float
     return Brush.linearGradient(*stops, start = half - delta, end = half + delta)
 }
 
-@Composable internal fun Modifier.pulseBackground(login: Boolean = false): Modifier {
+internal val LocalPulseCanvas = staticCompositionLocalOf { false }
+
+@Composable internal fun Modifier.pulseBackground(force: Boolean = false): Modifier {
+    if (LocalPulseCanvas.current && !force) return this
     val c = MaterialTheme.colorScheme
     val dark = c.background == NightBackground
     return drawWithCache {
         val w = size.width; val h = size.height
         val base = if (dark) listOf(Color(0xff0b182a),Color(0xff060e19)) else listOf(c.background,c.background)
-        val center = if (login) Offset(w*.5f,h*.25f) else Offset(w*.8f,0f)
-        val radius = if (login) w*.8f else w*1.05f
-        val glow = if (login) Brush.radialGradient(
-            0f to if (dark) Color(0xff0e3b5d) else c.primaryContainer,
-            .52f to if (dark) Color(0xff0a233d) else c.surfaceVariant, 1f to Color.Transparent,
-            center = center, radius = radius,
-        ) else Brush.radialGradient(0f to if (dark) Color(0xff142d49) else c.primaryContainer,
+        val center = Offset(w*.68f,0f)
+        val radius = (w*1.05f).coerceAtLeast(1f)
+        val glow = Brush.radialGradient(0f to if (dark) Color(0xff142d49) else c.primaryContainer,
             .83f to Color.Transparent, center = center, radius = radius)
         val bg = Brush.verticalGradient(base)
         onDrawBehind {
-            if (login && dark) drawRect(Color(0xff080f1c)) else drawRect(bg)
-            scale(1f, h*(if (login) .4f else .55f)/radius, center) {
+            drawRect(bg)
+            scale(1f, h*.63f/radius, center) {
                 drawCircle(glow, radius, center)
             }
         }
@@ -89,12 +94,15 @@ internal fun angled(degrees: Float, w: Float, h: Float, vararg stops: Pair<Float
 @Composable internal fun Modifier.pulseIn(ms: Int = 540, delay: Int = 0, easing: Easing = CubicBezierEasing(.16f,.8f,.29f,1f)): Modifier {
     val progress = remember { Animatable(0f) }
     LaunchedEffect(Unit) { progress.animateTo(1f,tween(ms,delay,easing)) }
-    return graphicsLayer { alpha = progress.value.coerceIn(0f,1f); translationY = 19.dp.toPx()*(1-progress.value) }
+    return graphicsLayer {
+        compositingStrategy = CompositingStrategy.ModulateAlpha
+        alpha = progress.value.coerceIn(0f,1f)
+        translationY = 19.dp.toPx()*(1-progress.value)
+    }
 }
 
-@Composable internal fun RouterArt(autoLogin: Boolean) {
-    val intro = remember { Animatable(0f) }; val flash = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { intro.animateTo(1f, tween(650,easing=CubicBezierEasing(.16f,.8f,.28f,1.12f))) }
+@Composable internal fun RouterArt(autoLogin: Boolean, modifier: Modifier = Modifier) {
+    val flash = remember { Animatable(0f) }
     LaunchedEffect(autoLogin) {
         if (autoLogin) flash.animateTo(1f,tween(390,easing=cssEase))
         flash.animateTo(0f,tween(390,easing=cssEase))
@@ -107,9 +115,8 @@ internal fun angled(degrees: Float, w: Float, h: Float, vararg stops: Pair<Float
     val face = remember { path("M84 186Q82 182 91 178L127 155Q131 152 139 152H273Q281 152 285 155L321 178Q330 182 328 186L326 205Q325 213 313 214H99Q87 213 86 205Z") }
     val top = remember { path("M85 184Q84 182 91 178L127 155Q131 152 139 152H273Q281 152 285 155L321 178Q330 182 327 185Q325 189 314 189H98Q86 189 85 184Z") }
     val wifi = remember { path("M-12 0Q0 -11 12 0M-7 5Q0 -1 7 5M0 10h.2") }
-    Box(Modifier.fillMaxWidth().height(275.dp).graphicsLayer {
-        alpha = intro.value.coerceIn(0f,1f)
-        scaleX = .73f + .27f*intro.value + .04f*flash.value; scaleY = scaleX
+    Box(modifier.fillMaxWidth().height(PulseRouterArtHeight).graphicsLayer {
+        scaleX = 1f + .04f*flash.value; scaleY = scaleX
     }.drawWithCache {
         val pivot = Offset(206f,152f)
         val rod = Brush.horizontalGradient(0f to Color(0xff8edcff),.16f to Color(0xff43617f),.38f to Color(0xff2c465f),.85f to Color(0xff07131f),1f to Color(0xff69c4fc),startX=-5.8f,endX=5.8f)
@@ -117,7 +124,7 @@ internal fun angled(degrees: Float, w: Float, h: Float, vararg stops: Pair<Float
         val lid = Brush.linearGradient(0f to Color(0xff6188a8),.5f to Color(0xff344e6d),1f to Color(0xff1e344e),start=Offset(85f,152f),end=Offset(86.5f,191.3f))
         val ray = Brush.horizontalGradient(0f to Color.Transparent,.54f to Color(0xff75efff),1f to Color.Transparent,startX=94f,endX=318f)
         val dots = Stroke(2f,pathEffect=PathEffect.dashPathEffect(floatArrayOf(1f,10f)))
-        val unit = min(size.width/412f,275.dp.toPx()/275f)
+        val unit = min(size.width/412f, size.height/275f)
         onDrawBehind {
             translate(center.x-206*unit,center.y-152*unit) { scale(unit,pivot=Offset.Zero) {
                 repeat(5) { drawCircle(Color(0xff5bb8ef),53f+26*it,pivot,.26f-.05f*it,Stroke(.8f)) }

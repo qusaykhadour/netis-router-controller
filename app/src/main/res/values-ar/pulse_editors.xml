@@ -29,7 +29,7 @@
     <string name="pe_wds">يستخدم هذا الطراز مكرّر الإشارة وليس وضع WDS مستقلاً. أدخل الشبكة المصدر يدوياً.</string>
     <string name="pe_keytype">نوع PSK</string>
     <string name="pe_wifi_schedule">جدولة Wi-Fi</string>
-    <string name="pe_local_only">معاينة محلية فقط. الموثّق لهذا الإصدار هو جدولة إعادة التشغيل حصراً. لن يعمل أي مؤقّت للواي فاي.</string>
+    <string name="pe_local_only">لن يعمل مؤقّت للواي فاي. الموثّق لهذا الإصدار هو جدولة إعادة التشغيل حصراً.</string>
     <string name="pe_advanced">UPnP وإعدادات Wi-Fi المتقدمة</string>
     <string name="pe_two_steps">تحفظ لوحة الويب UPnP أولاً، ثم إعدادات الراديو بعملية منفصلة.</string>
     <string name="pe_frag">حدّ التجزئة (256–2346)</string>

@@ -92,10 +92,10 @@ class RouterToolsGatewayTest {
         assertEquals((90 downTo 0).toList(), ticks)
         assertEquals(91_000L, testScheduler.currentTime)
         assertEquals(listOf(
-            NetisPaths.SKK_GET to fields("routerInfo"),
+            NetisPaths.SKK_GET to fields("routerState"),
             NetisPaths.SKK_SET to mapOf("mode_name" to "skk_set", "reboot_set" to "1", "app" to "reboot", "wl_link" to "0"),
-            NetisPaths.SKK_GET to fields("routerInfo"),
-            NetisPaths.SKK_GET to fields("routerInfo"),
+            NetisPaths.SKK_GET to fields("routerState"),
+            NetisPaths.SKK_GET to fields("routerState"),
         ), wire.calls)
     }
 
@@ -103,7 +103,7 @@ class RouterToolsGatewayTest {
         val missing = Wire("{}")
         val noAck = Wire(uptime, "<html>Offline</html>")
         for (wire in listOf(missing, noAck)) assertEquals(unverified, enabled(wire).execute(OperationRequest.reboot()))
-        assertEquals(listOf(NetisPaths.SKK_GET), missing.calls.map { it.first })
+        assertEquals(listOf(NetisPaths.SKK_GET to fields("routerState")), missing.calls)
         assertEquals(listOf(NetisPaths.SKK_GET, NetisPaths.SKK_SET), noAck.calls.map { it.first })
     }
 

@@ -4,7 +4,10 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.qusay.netiscontroller.data.operations.networkFields
+import com.qusay.netiscontroller.data.operations.primaryWan
 import com.qusay.netiscontroller.data.operations.Feature
+import com.qusay.netiscontroller.data.operations.WifiSettings
+import com.qusay.netiscontroller.data.operations.isValidPassphrase
 import com.qusay.netiscontroller.data.operations.snapshot
 import com.qusay.netiscontroller.data.operations.modeFields
 import com.qusay.netiscontroller.data.operations.reservations
@@ -97,6 +100,11 @@ class NetisRouterApi @Inject constructor(
 
     override suspend fun readWlan(): ApiResult<WlanData> = readApp("wlan", JsonObject::toWlanData)
 
+    /** An editor-only read. The secret never enters WlanData, the repository, or logs. */
+    internal suspend fun readMainWifiPassword(expected: WifiSettings): ApiResult<String?> = readApp("wlan") { json ->
+        json.mainWifiPassword(expected)
+    }
+
     override suspend fun readWanLan(): ApiResult<WanLanData> = readApp("wan_lan") { json ->
         WanLanData(
             identity = json.identity(),
@@ -119,7 +127,7 @@ class NetisRouterApi @Inject constructor(
             nic0Addr = json.str("nic0Addr"),
             nic1Addr = json.str("nic1Addr"),
             lanAutoDns = json.int("lanAutoDns"),
-            connectionType = json.arrayOrEmpty("wan").firstOrNull()?.takeIf { it.isJsonObject }?.asJsonObject?.let {
+            connectionType = json.primaryWan()?.let {
                 when (it.int("type") to it.int("dhcp")) {
                     1 to 0 -> "DHCP"
                     1 to 1 -> "Static IP"
@@ -229,9 +237,9 @@ private fun JsonObject.int(key: String): Int? =
 private fun JsonObject.long(key: String): Long? =
     str(key)?.trim()?.toLongOrNull()
 
-private fun JsonObject.bool01(key: String): Boolean? = when (str(key)?.trim()) {
-    "1" -> true
-    "0" -> false
+internal fun JsonObject.bool01(key: String): Boolean? = when (str(key)?.trim()?.lowercase()) {
+    "1", "true" -> true
+    "0", "false" -> false
     else -> null
 }
 
@@ -258,7 +266,7 @@ private fun JsonObject.wlanSlots(): List<WlanSlotFlag> =
         val id = json.int("id") ?: return@mapNotNull null
         WlanSlotFlag(
             id = id,
-            enabled = json.bool01("wlanEnabled") ?: false,
+            enabled = json.bool01("wlanEnabled"),
             wlanMode = json.int("wlanMode"),
         )
     }
@@ -290,18 +298,32 @@ internal fun JsonObject.toWlanData() = WlanData(
     wl2gIdx = int("wl2g_idx"),
     slots = wlanReadSlots(),
     radio = wlanRadio(),
+    upnpEnabled = bool01("upnpEnabled"),
 )
+
+internal fun JsonObject.mainWifiPassword(expected: WifiSettings): String? {
+    if (expected.isGuest || !expected.secured || WifiSettings.from(toWlanData(), expected.slotIndex) != expected) return null
+    val slot = wlanObjectAt(expected.slotIndex) ?: return null
+    val encoded = slot.get("wpaPsk")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString
+    return Base64Codec.decodeUtf8(encoded)?.takeIf { it.isValidPassphrase() }
+}
+
+internal fun JsonObject.wlanObjectAt(index: Int) = arrayOrEmpty("wlan").getOrNull(index)
+    ?.takeIf { it.isJsonObject }?.asJsonObject
 
 private fun JsonObject.wlanReadSlots(): List<WlanSlot> =
     arrayOrEmpty("wlan").mapIndexedNotNull { index, element ->
         if (!element.isJsonObject) return@mapIndexedNotNull null
         val json = element.asJsonObject
+        val enabled = json.bool01("wlanEnabled")
+        // broadSSID describes hiding, despite the name. WPS uses wscEnabled, not wscConfigured.
+        val hidden = json.bool01("broadSSID")
         WlanSlot(
             index = index,
             id = json.int("id"),
             ssid = Base64Codec.decodeUtf8(json.str("ssid")?.takeIf { it.isNotEmpty() }),
-            enabled = json.bool01("wlanEnabled") ?: false,
-            hidden = json.bool01("broadSSID") ?: false,
+            enabled = enabled == true,
+            hidden = hidden == true,
             encrypt = json.int("encrypt"),
             wlanBand = json.int("wlanBand"),
             channel = json.int("channel"),
@@ -312,12 +334,23 @@ private fun JsonObject.wlanReadSlots(): List<WlanSlot> =
             wlanMode = json.int("wlanMode"),
             access = json.int("access"),
             rfPower = json.int("rfPower"),
-            writeFlagsKnown = json.bool01("wlanEnabled") != null && json.bool01("broadSSID") != null,
+            writeFlagsKnown = enabled != null && hidden != null,
+            enabledState = enabled,
+            hiddenState = hidden,
+            regDomain = json.int("regDomain"),
+            advanced = buildMap {
+                for (name in listOf("fragThreshold", "rtsThreshold", "regDomain", "preambleType")) {
+                    json.int(name)?.let { put(name, it.toString()) }
+                }
+                for (name in listOf("aggregation", "blockRelay", "shortGI", "wmm", "protection")) {
+                    json.bool01(name)?.let { put(name, if (it) "1" else "0") }
+                }
+            },
         )
     }
 
 private fun JsonObject.wlanRadio(): WlanRadioInfo? {
-    val info = arrayOrEmpty("wlanInfo").firstOrNull { it.isJsonObject }?.asJsonObject
+    val info = arrayOrEmpty("wlanInfo").firstOrNull()?.takeIf { it.isJsonObject }?.asJsonObject
         ?: return null
     val clients = info.arrayOrEmpty("apLinkList").mapNotNull { element ->
         if (!element.isJsonObject) return@mapNotNull null
@@ -332,7 +365,8 @@ private fun JsonObject.wlanRadio(): WlanRadioInfo? {
             rxPackets = json.long("rx_packets"),
         )
     }
-    return WlanRadioInfo(actualChannel = info.int("st_channel"), clients = clients)
+    return WlanRadioInfo(actualChannel = info.int("st_channel"), clients = clients,
+        clientsReported = info.get("apLinkList")?.isJsonArray == true)
 }
 
 private fun JsonObject.qosRules(): List<QosRule> =

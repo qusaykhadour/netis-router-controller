@@ -1,8 +1,15 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("com.google.dagger.hilt.android")
     id("com.google.devtools.ksp")
+}
+
+val releaseSigningPropertiesFile = rootProject.layout.projectDirectory.file("signing/keystore.properties")
+val releaseSigningProperties = providers.fileContents(releaseSigningPropertiesFile).asText.orNull?.let { contents ->
+    Properties().apply { contents.reader().use { load(it) } }
 }
 
 android {
@@ -22,8 +29,28 @@ android {
         }
     }
 
+    signingConfigs {
+        releaseSigningProperties?.let { properties ->
+            create("release") {
+                fun required(name: String): String = properties.getProperty(name)
+                    ?.takeIf { it.isNotBlank() }
+                    ?: error("Missing $name in signing/keystore.properties")
+
+                storeFile = rootProject.file("signing/netis-router-controller.jks").also { file ->
+                    check(file.isFile) { "Netis release keystore is missing from signing/" }
+                }
+                storeType = "JKS"
+                storePassword = required("storePassword")
+                keyAlias = required("keyAlias")
+                keyPassword = required("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            // Clean checkouts can build unsigned artifacts; never fall back to the debug key.
+            releaseSigningProperties?.let { signingConfig = signingConfigs.getByName("release") }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -87,6 +114,8 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.7.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.7.0")
     implementation("androidx.activity:activity-compose:1.8.2")
+    implementation("androidx.credentials:credentials:1.2.2")
+    implementation("androidx.credentials:credentials-play-services-auth:1.2.2")
 
     // Jetpack Compose
     implementation(platform("androidx.compose:compose-bom:2024.02.00"))

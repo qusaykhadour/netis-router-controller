@@ -1,6 +1,7 @@
 package com.qusay.netiscontroller.ui.screens
 
 import androidx.compose.foundation.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -9,6 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -23,6 +25,10 @@ import com.qusay.netiscontroller.data.router.ArpClient
 import com.qusay.netiscontroller.di.QosWrites
 import com.qusay.netiscontroller.domain.devices.*
 import com.qusay.netiscontroller.domain.model.ConnectionStatus
+import com.qusay.netiscontroller.ui.components.PulseGlassDialog
+import com.qusay.netiscontroller.ui.components.PulsePressIndication
+import com.qusay.netiscontroller.ui.components.bringFocusedInputIntoView
+import com.qusay.netiscontroller.ui.components.pulseGlassSurface
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -64,7 +70,9 @@ internal class BandwidthViewModel @Inject constructor(
     vm: BandwidthViewModel = hiltViewModel()) {
     LaunchedEffect(vm) { vm.refresh() }
     val c=MaterialTheme.colorScheme
-    Column(Modifier.fillMaxSize().pulseBackground().imePadding().verticalScroll(rememberScrollState()).padding(21.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxSize().pulseBackground().imePadding().pulseVerticalScroll()
+        .padding(start = 21.dp, end = 21.dp, top = 22.dp, bottom = PulseScrollBottomPadding),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
             Text(stringResource(if(perDevice) R.string.pulse_per_device else R.string.pulse_global),Modifier.weight(1f),color=c.onBackground,fontWeight=FontWeight.Bold,fontSize=22.sp)
             TextButton(onClick=vm::refresh,enabled=!vm.busy) { Text(stringResource(R.string.dashboard_refresh)) }
@@ -72,7 +80,6 @@ internal class BandwidthViewModel @Inject constructor(
         if(vm.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         vm.message?.let { Text(stringResource(it),color=if(it==R.string.pulse_error) c.error else c.primary) }
         val snapshot=vm.snapshot ?: return@Column
-        if(!vm.writable) Text(stringResource(R.string.pulse_gate),fontSize=14.sp,color=c.onSurfaceVariant)
         if(!perDevice) {
             BandwidthEditor(snapshot,null,vm.writable,vm::submit)
             PulseLine(Mark.Clients,stringResource(R.string.pulse_per_device)) { open(PulseRoutes.CLIENTS) }
@@ -91,8 +98,11 @@ internal class BandwidthViewModel @Inject constructor(
             if(rows.isEmpty()) Text(stringResource(R.string.pulse_empty),color=c.onSurfaceVariant)
             var expanded by remember(snapshot) { mutableStateOf<String?>(null) }
             for ((row,device) in rows) key(row.mac) {
-                Column(Modifier.fillMaxWidth().background(c.surface,RoundedCornerShape(21.dp)).padding(horizontal=14.dp)) {
-                    Row(Modifier.fillMaxWidth().heightIn(min=59.dp).clickable { expanded=if(expanded==row.mac) null else row.mac },verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.fillMaxWidth().pulseGlassSurface(21.dp)) {
+                    Row(Modifier.fillMaxWidth().heightIn(min=59.dp).clickable(
+                        interactionSource = remember { MutableInteractionSource() }, indication = PulsePressIndication,
+                        role = Role.Button) { expanded=if(expanded==row.mac) null else row.mac }
+                        .padding(horizontal = 14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                         Glyph(Mark.Clients)
                         Column(Modifier.weight(1f)) {
                             Text(device.displayName ?: device.routerHostname ?: row.ip,color=c.onSurface,fontWeight=FontWeight.SemiBold)
@@ -101,7 +111,7 @@ internal class BandwidthViewModel @Inject constructor(
                         if((row.qosUpLimit ?: 0)>0 || (row.qosDownLimit ?: 0)>0) Glyph(Mark.Speed,18)
                         Glyph(Mark.Down,16)
                     }
-                    if(expanded==row.mac) BandwidthEditor(snapshot,row,vm.writable,vm::submit)
+                    if(expanded==row.mac) Column(Modifier.padding(horizontal = 14.dp)) { BandwidthEditor(snapshot,row,vm.writable,vm::submit) }
                 }
             }
         }
@@ -137,7 +147,7 @@ internal class BandwidthViewModel @Inject constructor(
                 if(raw.length<=digits && raw.all { it.isDigit() }) update(raw.map { it.digitToInt() }.joinToString(""))
             },label={Text(stringResource(label,unit))},singleLine=true,enabled=canEdit && enabled,
                 isError=bandwidth(value,maximum,digits)==null,keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),
-                shape=RoundedCornerShape(16.dp),modifier=Modifier.fillMaxWidth())
+                 shape=RoundedCornerShape(16.dp),modifier=Modifier.fillMaxWidth().bringFocusedInputIntoView())
         }
         field(up,R.string.pulse_up) { up=it };field(down,R.string.pulse_down) { down=it }
         Text(if(client==null) stringResource(R.string.pulse_range,maximum) else stringResource(R.string.pulse_unlimited),color=c.onSurfaceVariant,fontSize=14.sp)
@@ -145,7 +155,7 @@ internal class BandwidthViewModel @Inject constructor(
         Button(onClick={remove=false;review=true},enabled=canEdit && valid && (proposed!=null || disabling),modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp)) { Text(stringResource(R.string.pulse_review)) }
         if(removePlan!=null) TextButton(onClick={remove=true;review=true}) { Text(stringResource(R.string.pulse_remove)) }
     }
-    if(review) AlertDialog(onDismissRequest={review=false},
+    if(review) PulseGlassDialog(onDismissRequest={review=false},
         title={Text(stringResource(if(remove) R.string.pulse_remove else R.string.pulse_review))},
         text={Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
             client?.let { Text(it.mac) }

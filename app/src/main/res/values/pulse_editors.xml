@@ -29,7 +29,7 @@
     <string name="pe_wds">This model uses Range Extender, not a separate WDS mode. Enter the upstream network manually.</string>
     <string name="pe_keytype">PSK type</string>
     <string name="pe_wifi_schedule">Wireless schedule</string>
-    <string name="pe_local_only">Local preview only. This firmware only documents restart schedules. No Wi-Fi timer will run.</string>
+    <string name="pe_local_only">No Wi-Fi timer will run. This firmware only documents restart schedules.</string>
     <string name="pe_advanced">UPnP and advanced Wi-Fi</string>
     <string name="pe_two_steps">The web panel saves UPnP first, then the radio settings separately.</string>
     <string name="pe_frag">Fragmentation (256–2346)</string>

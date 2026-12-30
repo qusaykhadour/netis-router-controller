@@ -84,16 +84,18 @@ class SystemPreviewTest {
         bad(POWER, mapOf("rfPower" to "52", "radio" to "0"))
     }
     @Test fun guestOffsetAndPasswordMask() {
-        val f = mapOf("radio" to "1", "ssid" to "Guests", "wlanMacAddr" to "02:00:00:00:00:01", "encrypt" to "6", "wpaPsk" to "input-test", "wlanEnabled" to "1")
+        val f = mapOf("radio" to "1", "ssid" to "Guests", "wlanMacAddr" to "02:00:00:00:00:01", "encrypt" to "6", "wpaPsk" to "input-test", "wlanEnabled" to "1", "broadSSID" to "0")
         val out = review(GUEST, f).steps.single()
         assertEquals("3", out["wl_idx"]); assertEquals("••••", out["wpaPsk"])
         assertFalse("wpaPsk" in review(GUEST, f + ("encrypt" to "0")).steps.single())
+        bad(GUEST, f - "broadSSID")
         bad(GUEST, f + ("ssid" to "a".repeat(32))); bad(GUEST, f + ("wpaPsk" to "short"))
     }
     @Test fun wpsHasNoAppOrIndexOrPin() {
         val pin = review(WPS, emptyMap(), "pin").steps.single()
         assertEquals(mapOf("mode_name" to "skk_set", "wl_link" to "0", "wps_set" to "mkpin"), pin)
         assertEquals("1", review(WPS, mapOf("wscEnabled" to "1")).steps.single()["wscEnabled"])
+        bad(WPS, emptyMap())
     }
     @Test fun extenderUsesModeRatherThanWdsAndMasksSecrets() {
         val f = mapOf("radio" to "0", "ssid" to "lab", "encrypt" to "6", "wpaPsk" to "input-test", "wpaPskType" to "2", "dhcpEnabled" to "0")

@@ -202,15 +202,18 @@ class LoginSessionManagerTest {
     }
 
     @Test
-    fun `login automatically uses the opted in password after restarting on the same router`() = runBlocking {
+    fun `restart requires manual login even on the same router with a saved password`() = runBlocking {
         val restarted = rememberThenRestart()
         enqueue(baseJson())
+        restarted.bootstrap()
+        assertEquals(AuthState.LoggedOut, restarted.authState.value)
+        assertEquals(3, server.requestCount)
         enqueue("[\"SUCCESS\"]")
         enqueue(stateJson("1"))
-        restarted.bootstrap()
-        assertTrue(restarted.authState.value is AuthState.LoggedIn)
+        assertTrue(restarted.login("test-password", remember = false) is ApiResult.Success)
         assertEquals(5, server.requestCount)
-        assertTrue(prefs.settings.first().rememberPassword)
+        assertNull(creds.saved)
+        assertEquals(false, prefs.settings.first().rememberPassword)
     }
 
     @Test
@@ -223,17 +226,15 @@ class LoginSessionManagerTest {
     }
 
     @Test
-    fun `rejected automatic login is not retried and no longer uses that password`() = runBlocking {
+    fun `repeated discovery cannot submit the remembered password`() = runBlocking {
         val restarted = rememberThenRestart()
         enqueue(baseJson())
-        enqueue("[\"21\"]")
         restarted.bootstrap()
-        assertEquals(AuthState.Failed(ApiFailure.LoginRejected), restarted.authState.value)
-        assertNull(creds.saved)
         prefs.setPreferredHost(null) // Our loopback fixture uses an ephemeral port, not port 80.
         enqueue(baseJson())
         restarted.bootstrap()
-        assertEquals(5, server.requestCount)
+        assertEquals(AuthState.LoggedOut, restarted.authState.value)
+        assertEquals(4, server.requestCount)
     }
 
     @Test
@@ -368,6 +369,58 @@ class LoginSessionManagerTest {
         assertEquals(ApiResult.Failure(ApiFailure.SessionExpired), result)
         assertEquals(before + 5, server.requestCount)
         assertTrue(session.authState.value is AuthState.SessionExpired)
+    }
+
+    @Test
+    fun `password manager login verifies router identity before sending the password`() = runBlocking {
+        pointAtServer()
+        enqueue(baseJson())
+        val base = (api.readBase() as ApiResult.Success).value
+        server.takeRequest()
+        val id = DiscoveredRouter(RouterCandidate("127.0.0.1", server.port), base).passwordManagerId()!!
+
+        enqueue(baseJson().replace(Regex("\"st_wanMacAddr\":\"[^\"]+\""), "\"st_wanMacAddr\":\"10:20:30:40:50:60\""))
+        val before = server.requestCount
+        val result = session.login("fake-saved-password", remember = false, passwordManagerId = id) { _, _ ->
+            error("A different router must not trigger a save")
+        }
+        assertEquals(ApiResult.Failure(ApiFailure.RejectedHost), result)
+        assertEquals(before + 1, server.requestCount)
+        assertEquals("/cgi-bin/skk_get.cgi", server.takeRequest().path)
+    }
+
+    @Test
+    fun `successful password manager login offers a save for the verified router only`() = runBlocking {
+        pointAtServer()
+        enqueue(baseJson())
+        val base = (api.readBase() as ApiResult.Success).value
+        server.takeRequest()
+        val id = DiscoveredRouter(RouterCandidate("127.0.0.1", server.port), base).passwordManagerId()!!
+
+        enqueue(baseJson())
+        enqueue("[\"SUCCESS\"]")
+        enqueue(stateJson("1"))
+        val confirmed = mutableListOf<String>()
+        val result = session.login("fake-saved-password", remember = false, passwordManagerId = id) { target, loggedIn ->
+            assertTrue(session.authState.value === loggedIn)
+            confirmed += target.passwordManagerId()
+        }
+        assertTrue(result is ApiResult.Success)
+        assertEquals(listOf(id), confirmed)
+        assertNull(creds.saved)
+        assertEquals("/cgi-bin/skk_get.cgi", server.takeRequest().path)
+        assertEquals("/cgi-bin/login.cgi", server.takeRequest().path)
+        assertEquals("/cgi-bin/skk_get.cgi", server.takeRequest().path)
+    }
+
+    @Test
+    fun `a rejected manual password does not offer a credential save`() = runBlocking {
+        pointAtServer()
+        enqueue("[\"FAIL\"]")
+        val result = session.login("fake-rejected-password", remember = false) { _, _ ->
+            error("Rejected passwords must not be offered for saving")
+        }
+        assertEquals(ApiResult.Failure(ApiFailure.LoginRejected), result)
     }
 
     @Test

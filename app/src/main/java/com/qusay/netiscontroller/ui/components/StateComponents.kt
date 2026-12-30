@@ -12,7 +12,6 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,22 +37,15 @@ fun StatusBanner(
     informational: Boolean = false,
 ) {
     val accent = if (informational) MaterialTheme.colorScheme.secondary else warningAccent
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.small,
-        color = accent.copy(alpha = 0.10f),
-        contentColor = accent,
+    Row(
+        modifier = modifier.fillMaxWidth().pulseGlassSurface(20.dp).padding(horizontal = 14.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(if (informational) Icons.Outlined.Info else Icons.Outlined.Warning, null, Modifier.size(20.dp))
-            Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-            if (actionLabel != null && onAction != null) {
-                TextButton(onClick = onAction) { Text(actionLabel, color = accent) }
-            }
+        Icon(if (informational) Icons.Outlined.Info else Icons.Outlined.Warning, null, Modifier.size(20.dp), tint = accent)
+        Text(text, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium)
+        if (actionLabel != null && onAction != null) {
+            TextButton(onClick = onAction) { Text(actionLabel, color = accent) }
         }
     }
 }

@@ -1,39 +1,52 @@
 package com.qusay.netiscontroller.ui.components
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.LocalContentColor
 import com.qusay.netiscontroller.ui.screens.pulseIn
-import com.qusay.netiscontroller.ui.theme.NightBackground
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-/** Keep featured status panels tinted; use the Pulse surface for ordinary content. */
 @Composable
 internal fun NetisPanel(
     modifier: Modifier = Modifier,
-    color: Color = MaterialTheme.colorScheme.surface,
-    featured: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(21.dp)
-    val tint = if (color == colors.surface && colors.background == NightBackground)
-        listOf(Color(0xe0152538), Color(0xd6111e2f)) else listOf(color, color.copy(alpha = .89f))
-    Surface(
-        modifier = modifier.pulseIn(380).clip(shape).background(Brush.linearGradient(tint)),
-        shape = shape,
-        color = Color.Transparent,
-        contentColor = androidx.compose.material3.contentColorFor(color),
-        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.82f)),
-        tonalElevation = 0.dp,
-        shadowElevation = if (featured) 1.dp else 0.dp,
-        content = content,
-    )
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+        Box(modifier.pulseIn(380).pulseGlassSurface(21.dp)) { content() }
+    }
+}
+
+@Composable
+internal fun PulseSettingsRow(
+    title: String,
+    modifier: Modifier = Modifier,
+    detail: String? = null,
+    leading: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    Row(
+        Modifier.fillMaxWidth().then(modifier).heightIn(min = if (detail == null) 56.dp else 72.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        leading?.invoke()
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            if (detail != null) Text(detail, style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        trailing?.invoke()
+    }
 }

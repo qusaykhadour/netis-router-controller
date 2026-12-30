@@ -10,25 +10,20 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.MonitorHeart
 import androidx.compose.material.icons.outlined.RestartAlt
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -54,9 +49,16 @@ import com.qusay.netiscontroller.data.operations.DiagnosticMode
 import com.qusay.netiscontroller.data.operations.LatencyBand
 import com.qusay.netiscontroller.data.operations.validDiagnosticTarget
 import com.qusay.netiscontroller.ui.components.InfoCard
-import com.qusay.netiscontroller.ui.components.NetisPanel
+import com.qusay.netiscontroller.ui.components.PulseGlassDialog
+import com.qusay.netiscontroller.ui.components.PulseHeroCard
+import com.qusay.netiscontroller.ui.components.PulseHeroGutter
+import com.qusay.netiscontroller.ui.components.ScreenHeader
 import com.qusay.netiscontroller.ui.components.StatusBanner
+import com.qusay.netiscontroller.ui.components.bringFocusedInputIntoView
+import com.qusay.netiscontroller.ui.components.pulseGlassSurface
+import com.qusay.netiscontroller.ui.screens.PulseScrollBottomPadding
 import com.qusay.netiscontroller.ui.screens.pulseBackground
+import com.qusay.netiscontroller.ui.screens.pulseVerticalScroll
 import com.qusay.netiscontroller.ui.theme.latencyCautionAccent
 import com.qusay.netiscontroller.ui.theme.successAccent
 
@@ -85,38 +87,38 @@ internal fun RouterToolsContent(
     val clipboard = LocalClipboardManager.current
 
     Column(
-        modifier = Modifier.fillMaxSize().pulseBackground().imePadding().verticalScroll(rememberScrollState()).padding(17.dp),
+        modifier = Modifier.fillMaxSize().pulseBackground().imePadding().pulseVerticalScroll()
+            .padding(start = PulseHeroGutter, end = PulseHeroGutter, top = 22.dp, bottom = PulseScrollBottomPadding),
         horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(9.dp),
     ) {
+        ScreenHeader(stringResource(R.string.tools_title), onBack)
+        PulseHeroCard {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Outlined.MonitorHeart, null, tint = colors.primary)
+                Text(stringResource(R.string.tools_diagnostics), color = colors.onSurface, style = MaterialTheme.typography.titleLarge)
+                Text(stringResource(R.string.tools_intro), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
         Column(Modifier.widthIn(max = 600.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
-                Text(stringResource(R.string.tools_title), style = MaterialTheme.typography.headlineSmall)
-            }
-            NetisPanel(Modifier.fillMaxWidth(), color = colors.primaryContainer, featured = true) {
-                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Outlined.MonitorHeart, null, tint = colors.onPrimaryContainer)
-                    Text(stringResource(R.string.tools_diagnostics), color = colors.onPrimaryContainer, style = MaterialTheme.typography.titleLarge)
-                    Text(stringResource(R.string.tools_intro), color = colors.onPrimaryContainer, style = MaterialTheme.typography.bodyMedium)
-                }
-            }
-            if (!state.canWrite) StatusBanner(stringResource(R.string.tools_locked), informational = true)
             InfoCard(stringResource(R.string.tools_test)) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        DiagnosticMode.entries.forEach { item ->
+                    // Keep the primary choice at the logical start, which is right in Arabic.
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.Start)) {
+                        listOf(DiagnosticMode.Ping, DiagnosticMode.Tracert).forEach { item ->
                             FilterChip(
                                 selected = item == mode,
                                 onClick = { mode = item },
                                 enabled = !state.busy && !state.diagnosticActive,
                                 label = { Text(item.name) },
+                                leadingIcon = if (item == mode) { { Icon(Icons.Default.Check, null) } } else null,
                                 modifier = Modifier.testTag(if (item == DiagnosticMode.Ping) "tools-ping" else "tools-tracert"),
                             )
                         }
                     }
                     OutlinedTextField(
                         input, { input = it.take(31) },
-                        modifier = Modifier.fillMaxWidth().testTag("tools-target"),
+                         modifier = Modifier.fillMaxWidth().testTag("tools-target").bringFocusedInputIntoView(),
                         label = { Text(stringResource(R.string.tools_target)) },
                         singleLine = true, isError = input.isNotBlank() && target == null,
                         shape = MaterialTheme.shapes.medium,
@@ -126,7 +128,7 @@ internal fun RouterToolsContent(
                             { Text(stringResource(R.string.tools_invalid_target)) }
                         } else null,
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.Start)) {
                         Button(
                             onClick = { target?.let { onStart(it, mode) } },
                             enabled = canStart && target != null,
@@ -198,14 +200,16 @@ internal fun RouterToolsContent(
                     ToolsMessage.RebootVerified -> R.string.tools_reboot_verified
                     ToolsMessage.Unverified -> R.string.tools_unverified
                     ToolsMessage.Busy -> R.string.tools_busy
-                    ToolsMessage.Disabled -> R.string.tools_locked
+                    ToolsMessage.Disabled -> null
                 }
-                StatusBanner(stringResource(label), informational = message in setOf(ToolsMessage.Complete, ToolsMessage.Stopped, ToolsMessage.RebootVerified))
+                if (label != null) {
+                    StatusBanner(stringResource(label), informational = message in setOf(ToolsMessage.Complete, ToolsMessage.Stopped, ToolsMessage.RebootVerified))
+                }
             }
         }
     }
     if (confirm) {
-        AlertDialog(
+        PulseGlassDialog(
             onDismissRequest = { confirm = false },
             icon = { Icon(Icons.Outlined.RestartAlt, null, tint = colors.error) },
             title = { Text(stringResource(R.string.tools_reboot_confirm_title)) },
@@ -240,16 +244,10 @@ private fun LatencyCard(line: DiagnosticLine) {
         LatencyBand.High -> MaterialTheme.colorScheme.error to R.string.tools_latency_high
         null -> return
     }
-    Surface(
-        modifier = Modifier.fillMaxWidth().padding(top = 12.dp).testTag("tools-latency"),
-        shape = MaterialTheme.shapes.medium,
-        color = color.copy(alpha = 0.08f),
-        border = BorderStroke(1.dp, color.copy(alpha = 0.35f)),
-    ) {
-        Column(Modifier.padding(14.dp)) {
-            Text(stringResource(R.string.tools_latency), style = MaterialTheme.typography.labelLarge)
-            Text(stringResource(R.string.tools_latency_ms, value), color = color, style = MaterialTheme.typography.headlineMedium)
-            Text(stringResource(label), color = color, style = MaterialTheme.typography.bodyMedium)
-        }
+    Column(Modifier.fillMaxWidth().padding(top = 12.dp).testTag("tools-latency")
+        .pulseGlassSurface(20.dp).padding(14.dp)) {
+        Text(stringResource(R.string.tools_latency), style = MaterialTheme.typography.labelLarge)
+        Text(stringResource(R.string.tools_latency_ms, value), color = color, style = MaterialTheme.typography.headlineMedium)
+        Text(stringResource(label), color = color, style = MaterialTheme.typography.bodyMedium)
     }
 }

@@ -19,7 +19,7 @@ data class BaseInfo(
 
 data class WlanSlotFlag(
     val id: Int,
-    val enabled: Boolean,
+    val enabled: Boolean?,
     val wlanMode: Int?,
 )
 
@@ -103,11 +103,17 @@ data class WlanSlot(
     val access: Int?,
     val rfPower: Int?,
     val writeFlagsKnown: Boolean = false,
+    // Compatibility flags remain for verified write snapshots; presentation uses tri-state reads.
+    val enabledState: Boolean? = enabled.takeIf { writeFlagsKnown },
+    val hiddenState: Boolean? = hidden.takeIf { writeFlagsKnown },
+    val regDomain: Int? = null,
+    val advanced: Map<String, String> = emptyMap(),
 )
 
 data class WlanRadioInfo(
     val actualChannel: Int?,
     val clients: List<com.qusay.netiscontroller.domain.devices.WifiClient>,
+    val clientsReported: Boolean = true,
 )
 
 data class WlanData(
@@ -116,7 +122,15 @@ data class WlanData(
     val wl2gIdx: Int?,
     val slots: List<WlanSlot>,
     val radio: WlanRadioInfo?,
-)
+    val upnpEnabled: Boolean? = null,
+) {
+    val mainSlot: WlanSlot? get() = slots.singleOrNull { it.index == wl2gIdx }
+    // Preserve the firmware's virtual slots, but the web page only uses wl2g_idx + 2.
+    val guestSlots: List<WlanSlot> get() = slots.filter { it.index in 1..4 && it.index != wl2gIdx }
+    val webGuestSlot: WlanSlot? get() = slots.singleOrNull { it.index == webGuestIndex(wl2gIdx) }
+}
+
+internal fun webGuestIndex(radioIndex: Int?): Int? = radioIndex?.takeIf { it in 0..1 }?.plus(2)
 
 data class WanLanData(
     val identity: RouterIdentity,

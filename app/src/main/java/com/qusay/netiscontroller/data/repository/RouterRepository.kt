@@ -16,6 +16,7 @@ import com.qusay.netiscontroller.data.router.SysLogData
 import com.qusay.netiscontroller.data.router.TimeData
 import com.qusay.netiscontroller.data.router.WanLanData
 import com.qusay.netiscontroller.data.router.WlanData
+import com.qusay.netiscontroller.data.security.RouterCredentialTarget
 import com.qusay.netiscontroller.di.ApplicationScope
 import com.qusay.netiscontroller.domain.blocking.ProtectedDevices
 import com.qusay.netiscontroller.domain.devices.DeviceMerger
@@ -378,8 +379,13 @@ class RouterRepository @Inject constructor(
     /** On-demand system log read. Never cached and never logged. */
     suspend fun refreshSysLog(): ApiResult<SysLogData> = session.authorized { api.readSysLog() }
 
-    suspend fun login(password: String, remember: Boolean): ApiResult<RouterIdentity> {
-        val result = session.login(password, remember)
+    suspend fun login(
+        password: String,
+        remember: Boolean,
+        passwordManagerId: String? = null,
+        onVerified: (RouterCredentialTarget, AuthState.LoggedIn) -> Unit = { _, _ -> },
+    ): ApiResult<RouterIdentity> {
+        val result = session.login(password, remember, passwordManagerId, onVerified)
         if (result is ApiResult.Success) {
             refreshTick()
         }

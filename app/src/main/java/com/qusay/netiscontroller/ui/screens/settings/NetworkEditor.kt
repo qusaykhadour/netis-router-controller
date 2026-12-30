@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.selection.toggleable
@@ -20,8 +21,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -39,9 +38,13 @@ import com.qusay.netiscontroller.R
 import com.qusay.netiscontroller.data.operations.*
 import com.qusay.netiscontroller.domain.model.ConnectionStatus
 import com.qusay.netiscontroller.domain.model.RouterRepositoryState
-import com.qusay.netiscontroller.ui.navigation.AppRoutes
+import com.qusay.netiscontroller.ui.components.PulseDropdownPopup
+import com.qusay.netiscontroller.ui.components.PulseGlassDialog
+import com.qusay.netiscontroller.ui.components.PulsePopupOption
+import com.qusay.netiscontroller.ui.components.PulsePressIndication
+import com.qusay.netiscontroller.ui.components.bringFocusedInputIntoView
+import com.qusay.netiscontroller.ui.components.pulseGlassPaint
 import com.qusay.netiscontroller.ui.screens.*
-import com.qusay.netiscontroller.ui.theme.NightBackground
 
 private enum class Panel(val icon: Mark, val label: Int) {
     WAN(Mark.Globe, R.string.pulse_wan), LAN(Mark.Lan, R.string.net_lan),
@@ -62,15 +65,15 @@ internal fun NetworkEditor(state: RouterRepositoryState, route: String, open: (S
         else -> null
     }) }
     val c = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxSize().pulseBackground().imePadding().verticalScroll(rememberScrollState())
-        .padding(horizontal = 17.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+    Column(Modifier.fillMaxSize().pulseBackground().imePadding().pulseVerticalScroll()
+        .padding(start = 17.dp, end = 17.dp, top = 22.dp, bottom = PulseScrollBottomPadding),
+        verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Row(Modifier.fillMaxWidth().pulseIn(), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(if (route == PulseRoutes.NETWORK) R.string.pulse_network else R.string.net_config),
                 Modifier.weight(1f), color = c.onBackground, fontSize = 26.sp, fontWeight = FontWeight.Bold)
             if (editor.busy) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
             else TextButton(onClick = vm::refresh, enabled = connected) { Text(stringResource(R.string.net_reload)) }
         }
-        if (!vm.canWrite) Hint(R.string.net_locked)
         if (snapshot == null && !editor.busy) Hint(R.string.net_missing, true)
         editor.result?.let {
             Hint(when (it) {
@@ -82,10 +85,8 @@ internal fun NetworkEditor(state: RouterRepositoryState, route: String, open: (S
                 NetworkResult.VERIFIED -> R.string.net_verified
             }, it != NetworkResult.VERIFIED)
         }
-        Glass(0) {
+        if (route == PulseRoutes.NETWORK) Glass(0, horizontalPadding = 0.dp) {
             PulseLine(Mark.Guest, stringResource(R.string.wifi_guest_networks)) { open(PulseRoutes.GUEST) }
-            HorizontalDivider(Modifier.padding(start = 48.dp))
-            PulseLine(Mark.Wifi, stringResource(R.string.pulse_wifi), "2.4 GHz") { open(AppRoutes.WIFI) }
         }
         Panel.values().forEach { panel ->
             val summary = when (panel) {
@@ -112,7 +113,6 @@ internal fun NetworkEditor(state: RouterRepositoryState, route: String, open: (S
                 }
             }
         }
-        Spacer(Modifier.height(16.dp))
     }
 }
 
@@ -120,11 +120,12 @@ internal fun NetworkEditor(state: RouterRepositoryState, route: String, open: (S
 internal fun PulseCard(order: Int, icon: Mark, label: Int, summary: String?, expanded: Boolean,
                        toggle: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val c = MaterialTheme.colorScheme
-    Glass(order) {
+    Glass(order, horizontalPadding = 0.dp) {
         val angle by animateFloatAsState(if (expanded) 180f else 0f, tween(240), label = "disclosure")
         val description = stringResource(if (expanded) R.string.net_expanded else R.string.net_collapsed)
         Row(Modifier.fillMaxWidth().heightIn(min = 62.dp).semantics { stateDescription = description }
-            .clickable(role = Role.Button, onClick = toggle), verticalAlignment = Alignment.CenterVertically,
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = PulsePressIndication,
+                role = Role.Button, onClick = toggle).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Box(Modifier.size(37.dp).background(c.primary.copy(alpha = .12f), RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center) { Glyph(icon) }
@@ -136,7 +137,7 @@ internal fun PulseCard(order: Int, icon: Mark, label: Int, summary: String?, exp
         }
         AnimatedVisibility(visible = expanded, enter = expandVertically(tween(270)) + fadeIn(tween(220)),
             exit = shrinkVertically(tween(210)) + fadeOut(tween(120))) {
-            Column(Modifier.fillMaxWidth().padding(bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 HorizontalDivider()
                 content()
             }
@@ -145,13 +146,10 @@ internal fun PulseCard(order: Int, icon: Mark, label: Int, summary: String?, exp
 }
 
 @Composable
-internal fun Glass(order: Int, content: @Composable ColumnScope.() -> Unit) {
-    val c = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(21.dp)
-    val tint = if (c.background == NightBackground) listOf(Color(0xe0152538), Color(0xd6111e2f))
-        else listOf(c.surface.copy(alpha = .98f), c.surface.copy(alpha = .83f))
-    Column(Modifier.fillMaxWidth().pulseIn(440, order.coerceAtMost(6) * 38).clip(shape).background(Brush.linearGradient(tint))
-        .border(1.dp, c.outlineVariant, shape).padding(horizontal = 14.dp), content = content)
+internal fun Glass(order: Int, horizontalPadding: androidx.compose.ui.unit.Dp = 14.dp, content: @Composable ColumnScope.() -> Unit) {
+    val cardShape = RoundedCornerShape(21.dp)
+    Column(Modifier.fillMaxWidth().pulseIn(440, order.coerceAtMost(6) * 38)
+        .clip(cardShape).pulseGlassPaint(cardShape).padding(horizontal = horizontalPadding), content = content)
 }
 
 @Composable internal fun Hint(label: Int, error: Boolean = false) {
@@ -165,7 +163,8 @@ internal fun Glass(order: Int, content: @Composable ColumnScope.() -> Unit) {
 
 @Composable internal fun Field(label: String, value: String, secret: Boolean = false, number: Boolean = false,
                               max: Int = 127, change: (String) -> Unit) {
-    OutlinedTextField(value, { if (it.length <= max) change(it) }, Modifier.fillMaxWidth(), singleLine = true,
+    OutlinedTextField(value, { if (it.length <= max) change(it) },
+        Modifier.fillMaxWidth().bringFocusedInputIntoView(), singleLine = true,
         label = { Text(label) }, shape = RoundedCornerShape(13.dp),
         textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.ContentOrLtr),
         keyboardOptions = KeyboardOptions(autoCorrect = false, keyboardType = when {
@@ -176,7 +175,9 @@ internal fun Glass(order: Int, content: @Composable ColumnScope.() -> Unit) {
 @Composable internal fun Toggle(label: Int, value: Boolean, change: (Boolean) -> Unit) = Toggle(stringResource(label), value, change)
 
 @Composable internal fun Toggle(label: String, value: Boolean, change: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(value, role = Role.Switch, onValueChange = change),
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(value,
+        interactionSource = remember { MutableInteractionSource() }, indication = PulsePressIndication,
+        role = Role.Switch, onValueChange = change),
         verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface)
         Switch(checked = value, onCheckedChange = null)
@@ -194,8 +195,8 @@ internal fun Glass(order: Int, content: @Composable ColumnScope.() -> Unit) {
             Text(values.getOrNull(selected) ?: "—", Modifier.weight(1f))
             Icon(Icons.Default.KeyboardArrowDown, contentDescription = label)
         }
-        DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
-            values.forEachIndexed { i, text -> DropdownMenuItem(text = { Text(text) }, onClick = { expanded = false; if (i != selected) change(i) }) }
+        PulseDropdownPopup(expanded, onDismissRequest = { expanded = false }) {
+            values.forEachIndexed { i, text -> PulsePopupOption(text, selected == i, { expanded = false; if (i != selected) change(i) }) }
         }
     }
 }
@@ -221,8 +222,8 @@ internal fun EditorActions.Review(summary: String, title: Int = R.string.net_rev
 
 @Composable internal fun ReviewDialog(title: Int, summary: String, warning: Int, enabled: Boolean,
                                       close: () -> Unit, submit: () -> Unit) {
-    AlertDialog(onDismissRequest = close, title = { Text(stringResource(title)) }, text = {
-        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    PulseGlassDialog(onDismissRequest = close, title = { Text(stringResource(title)) }, text = {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(summary); Hint(warning, true); if (!enabled) Hint(R.string.net_locked)
         }
     }, confirmButton = { Button(onClick = submit, enabled = enabled) { Text(stringResource(R.string.net_apply)) } },

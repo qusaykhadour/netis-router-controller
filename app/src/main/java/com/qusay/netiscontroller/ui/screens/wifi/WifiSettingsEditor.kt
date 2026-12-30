@@ -5,19 +5,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.Warning
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -28,6 +25,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,9 +46,24 @@ import com.qusay.netiscontroller.data.operations.WifiEdit
 import com.qusay.netiscontroller.data.operations.WifiSettings
 import com.qusay.netiscontroller.data.operations.isValidPassphrase
 import com.qusay.netiscontroller.data.operations.isValidSsid
+import com.qusay.netiscontroller.domain.wifi.WifiEnums
+import com.qusay.netiscontroller.domain.wifi.WifiMode
+import com.qusay.netiscontroller.domain.wifi.WifiSecurity
+import com.qusay.netiscontroller.domain.wifi.WifiWidth
+import com.qusay.netiscontroller.ui.components.PulseDropdownPopup
+import com.qusay.netiscontroller.ui.components.PulseGlassDialog
+import com.qusay.netiscontroller.ui.components.PulsePopupOption
+import com.qusay.netiscontroller.ui.components.bringFocusedInputIntoView
+import com.qusay.netiscontroller.ui.screens.settings.Choice
+import com.qusay.netiscontroller.ui.screens.settings.Toggle
+
+private val securityCodes = WifiSecurity.entries.map { it.wireValue }
+private val modeCodes = WifiMode.entries.map { it.wireValue }
+private val widthCodes = WifiWidth.entries.map { it.wireValue }
 
 @Composable
-internal fun WifiSettingsEditor(settings: WifiSettings, canApply: Boolean, onApply: (OperationRequest) -> Unit) {
+internal fun WifiSettingsEditor(settings: WifiSettings, canApply: Boolean,
+    loadPassword: (suspend (WifiSettings) -> String?)? = null, onApply: (OperationRequest) -> Unit) {
     var editing by remember(settings) { mutableStateOf(false) }
     FilledTonalButton(
         modifier = Modifier.fillMaxWidth().testTag("wifi-edit"),
@@ -65,38 +78,56 @@ internal fun WifiSettingsEditor(settings: WifiSettings, canApply: Boolean, onApp
             Text(stringResource(R.string.wifi_edit))
         }
     }
-    if (editing) WifiEditDialog(settings, canApply, onDismiss = { editing = false }) {
+    if (editing) WifiEditDialog(settings, canApply, loadPassword, onDismiss = { editing = false }) {
         editing = false
         onApply(it)
     }
 }
 
 @Composable
-private fun WifiEditDialog(settings: WifiSettings, canApply: Boolean, onDismiss: () -> Unit, onApply: (OperationRequest) -> Unit) {
-    // Session-only draft: the new password never goes into saved state or the ViewModel.
+private fun WifiEditDialog(settings: WifiSettings, canApply: Boolean, loadPassword: (suspend (WifiSettings) -> String?)?,
+    onDismiss: () -> Unit, onApply: (OperationRequest) -> Unit) {
+    // Compose memory only. Neither the current nor replacement password enters saved state.
     var ssid by remember { mutableStateOf(settings.ssid) }
     var enabled by remember { mutableStateOf(settings.enabled) }
     var channel by remember { mutableStateOf(settings.channel) }
+    var hidden by remember { mutableStateOf(settings.hidden) }
+    var security by remember { mutableStateOf(settings.encrypt) }
+    var mode by remember { mutableStateOf(settings.band) }
+    var width by remember { mutableStateOf(settings.width) }
     var password by remember { mutableStateOf("") }
+    var originalPassword by remember { mutableStateOf<String?>(null) }
+    var touchedPassword by remember { mutableStateOf(false) }
+    val readsPassword = settings.secured && !settings.isGuest && loadPassword != null
+    var loadingPassword by remember { mutableStateOf(readsPassword) }
     var passwordVisible by remember { mutableStateOf(false) }
     var reviewing by remember { mutableStateOf(false) }
-    val channelValid = settings.isGuest || channel?.let { it in 0..13 } == true
-    val canReview = ssid.isValidSsid() && channelValid && if (settings.secured) {
-        password.isValidPassphrase()
-    } else {
-        ssid != settings.ssid || enabled != settings.enabled || channel != settings.channel
+    LaunchedEffect(settings) {
+        if (settings.secured && !settings.isGuest && loadPassword != null) {
+            try {
+                val current = loadPassword(settings)?.takeIf { it.isValidPassphrase() }
+                originalPassword = current
+                if (!touchedPassword && !reviewing && current != null) password = current
+            } finally { loadingPassword = false }
+        }
     }
+    val secured = security != 0
+    val edit = WifiEdit(ssid, enabled, channel, if (secured) password else "", hidden, security,
+        mode.takeUnless { settings.isGuest }, width.takeUnless { settings.isGuest })
+    val passwordChanged = secured && password != originalPassword.orEmpty()
+    val canReview = settings.accepts(edit) && (settings.editedSettings(edit) != settings || passwordChanged)
 
     if (reviewing) {
-        WifiConfirmDialog(settings, ssid, enabled, channel, canApply, onCancel = { reviewing = false }) {
-            if (canApply) settings.plan(WifiEdit(ssid, enabled, channel, password))?.let(onApply)
+        WifiConfirmDialog(settings, edit, passwordChanged, canApply, onCancel = { reviewing = false }) {
+            if (canApply) settings.plan(edit)?.let(onApply)
         }
     } else {
-        AlertDialog(
+        PulseGlassDialog(
             onDismissRequest = onDismiss,
+            acceptsTextInput = true,
             title = { Text(stringResource(R.string.wifi_edit)) },
             text = {
-                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     val enabledLabel = stringResource(R.string.wifi_network_enabled)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -114,14 +145,28 @@ private fun WifiEditDialog(settings: WifiSettings, canApply: Boolean, onDismiss:
                         isError = !ssid.isValidSsid(),
                         supportingText = { if (!ssid.isValidSsid()) Text(stringResource(R.string.wifi_ssid_error)) },
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth().testTag("wifi-ssid"),
+                        shape = RoundedCornerShape(16.dp),
+                         modifier = Modifier.fillMaxWidth().testTag("wifi-ssid").bringFocusedInputIntoView(),
                     )
-                    if (!settings.isGuest) WifiChannelPicker(channel) { channel = it }
-                    if (settings.secured) OutlinedTextField(
-                        value = password,
-                        onValueChange = { password = it },
-                        label = { Text(stringResource(R.string.wifi_edit_password)) },
-                        supportingText = { Text(stringResource(R.string.wifi_password_hint)) },
+                    Toggle(R.string.wifi_hidden_network, hidden) { hidden = it }
+                    Choice(R.string.net_security, securityCodes.map { securityLabel(it).orEmpty() }, securityCodes.indexOf(security)) {
+                        security = securityCodes[it]
+                        passwordVisible = false
+                     }
+                     if (secured) OutlinedTextField(
+                         value = password,
+                         onValueChange = { touchedPassword = true; password = it },
+                         label = { Text(stringResource(R.string.wifi_edit_password)) },
+                         supportingText = {
+                             val hint = when {
+                                 touchedPassword -> R.string.wifi_password_hint
+                                 loadingPassword -> R.string.wifi_loading_password
+                                 originalPassword != null -> R.string.wifi_password_prefilled
+                                 readsPassword -> R.string.wifi_password_read_failed
+                                 else -> R.string.wifi_password_hint
+                             }
+                             Text(stringResource(hint))
+                         },
                         trailingIcon = {
                             val label = if (passwordVisible) R.string.login_hide_password else R.string.login_show_password
                             IconButton(onClick = { passwordVisible = !passwordVisible },
@@ -133,31 +178,41 @@ private fun WifiEditDialog(settings: WifiSettings, canApply: Boolean, onDismiss:
                         visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         singleLine = true,
+                        shape = RoundedCornerShape(16.dp),
                         isError = password.isNotEmpty() && !password.isValidPassphrase(),
-                        modifier = Modifier.fillMaxWidth().testTag("wifi-password"),
-                    )
+                         modifier = Modifier.fillMaxWidth().testTag("wifi-password").bringFocusedInputIntoView(),
+                     )
+                     if (!settings.isGuest) {
+                         val modes = modeCodes.filter { code ->
+                             code == mode || (code != WifiMode.B.wireValue && WifiEnums.isModeWidthPair(code, width))
+                         }
+                         val widths = widthCodes.filter { it == width || WifiEnums.isModeWidthPair(mode, it) }
+                         Choice(R.string.wifi_mode_label, modes.map { modeLabel(it).orEmpty() }, modes.indexOfFirst { it == mode }) { mode = modes[it] }
+                         Choice(R.string.channel_width, widths.map { widthLabel(it).orEmpty() }, widths.indexOfFirst { it == width }) { width = widths[it] }
+                         WifiChannelPicker(channel, settings.channelOptions) { channel = it }
+                    }
                 }
             },
             confirmButton = {
                 Button(enabled = canReview, onClick = { passwordVisible = false; reviewing = true },
                     modifier = Modifier.testTag("wifi-review")) { Text(stringResource(R.string.wifi_review)) }
             },
-            dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } },
+            dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }
 
 @Composable
-private fun WifiChannelPicker(channel: Int?, onSelect: (Int) -> Unit) {
+private fun WifiChannelPicker(channel: Int?, options: List<Int>, onSelect: (Int) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth().testTag("wifi-channel")) {
+        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("wifi-channel")) {
             Text(stringResource(R.string.wifi_channel_selection, editChannelLabel(channel)))
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            (0..13).forEach { option ->
-                DropdownMenuItem(text = { Text(editChannelLabel(option)) },
-                    onClick = { expanded = false; onSelect(option) }, modifier = Modifier.testTag("wifi-channel-$option"))
+        PulseDropdownPopup(expanded = expanded, onDismissRequest = { expanded = false }) {
+            options.forEach { option ->
+                PulsePopupOption(editChannelLabel(option), channel == option,
+                    { expanded = false; onSelect(option) }, Modifier.testTag("wifi-channel-$option"))
             }
         }
     }
@@ -166,25 +221,31 @@ private fun WifiChannelPicker(channel: Int?, onSelect: (Int) -> Unit) {
 @Composable
 private fun WifiConfirmDialog(
     settings: WifiSettings,
-    ssid: String,
-    enabled: Boolean,
-    channel: Int?,
+    edit: WifiEdit,
+    passwordChanged: Boolean,
     canApply: Boolean,
     onCancel: () -> Unit,
     onApply: () -> Unit,
 ) {
-    AlertDialog(
+    val after = settings.editedSettings(edit)
+    val unknown = stringResource(R.string.unavailable)
+    PulseGlassDialog(
         onDismissRequest = onCancel,
         icon = { Icon(Icons.Outlined.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
         title = { Text(stringResource(R.string.wifi_confirm_title)) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.wifi_disconnect_warning), modifier = Modifier.testTag("wifi-disconnect-warning"),
                     style = MaterialTheme.typography.titleSmall)
-                if (ssid != settings.ssid) WifiChange(R.string.ssid, settings.ssid, ssid)
-                if (enabled != settings.enabled) WifiChange(R.string.wifi_network_enabled, enabledLabel(settings.enabled), enabledLabel(enabled))
-                if (channel != settings.channel) WifiChange(R.string.channel, editChannelLabel(settings.channel), editChannelLabel(channel))
-                if (settings.secured) Text(stringResource(R.string.wifi_password_masked))
+                if (after.ssid != settings.ssid) WifiChange(R.string.ssid, settings.ssid, after.ssid)
+                if (after.enabled != settings.enabled) WifiChange(R.string.wifi_network_enabled, enabledLabel(settings.enabled), enabledLabel(after.enabled))
+                if (after.hidden != settings.hidden) WifiChange(R.string.wifi_hidden_network,
+                    visibilityLabel(settings.hidden) ?: unknown, visibilityLabel(after.hidden) ?: unknown)
+                if (after.encrypt != settings.encrypt) WifiChange(R.string.net_security, securityLabel(settings.encrypt) ?: unknown, securityLabel(after.encrypt) ?: unknown)
+                if (after.band != settings.band) WifiChange(R.string.wifi_mode_label, modeLabel(settings.band) ?: unknown, modeLabel(after.band) ?: unknown)
+                if (after.width != settings.width) WifiChange(R.string.channel_width, widthLabel(settings.width) ?: unknown, widthLabel(after.width) ?: unknown)
+                if (after.channel != settings.channel) WifiChange(R.string.channel, editChannelLabel(settings.channel), editChannelLabel(after.channel))
+                if (passwordChanged) Text(stringResource(R.string.wifi_password_masked))
                 if (!canApply) Text(stringResource(R.string.wifi_write_unavailable), modifier = Modifier.testTag("wifi-write-unavailable"))
             }
         },
@@ -195,7 +256,7 @@ private fun WifiConfirmDialog(
         },
         dismissButton = {
             TextButton(onClick = onCancel, modifier = Modifier.testTag("wifi-confirm-cancel")) {
-                Text(stringResource(android.R.string.cancel))
+                Text(stringResource(R.string.cancel))
             }
         },
     )
