@@ -12,16 +12,15 @@
 | المنصة والتوافق · Platform and compatibility | Android 8.0+ · Netis WF2409E |
 | المصدر الرسمي · Official source | [qusaykhadour/netis-router-controller](https://github.com/qusaykhadour/netis-router-controller) |
 | الموقع · Website | [Netis Router Controller](https://qusaykhadour.github.io/netis-router-controller/) |
-| الإصدار الموقّع · Signed release | [v2.0.3](https://github.com/qusaykhadour/netis-router-controller/releases/tag/v2.0.3) · `versionCode 5` |
-| سجل البناء وفحص التوقيع · Build and signature verification | [GitHub Actions #52716334219](https://github.com/qusaykhadour/netis-router-controller/actions/runs/52716334219) |
-| ملف التثبيت · Installation file | [NetisRouterController-v2.0.3-release.apk](https://github.com/qusaykhadour/netis-router-controller/releases/download/v2.0.3/NetisRouterController-v2.0.3-release.apk) |
-| حجم الملف · File size | 14.33 MiB (15,023,787 bytes) |
+| الإصدار الموقّع · Signed release | [v2.1.0](https://github.com/qusaykhadour/netis-router-controller/releases/tag/v2.1.0) · `versionCode 6` |
+| ميزات الإصدار · Release features | قياس فعلي لسرعة الإنترنت (GO Speed Test) وفحص وإشعارات تلقائية للتحديثات (GitHub Releases) · Real GO Speed Test and automatic GitHub Releases checks and alerts |
+| سجل البناء وفحص التوقيع · Build and signature verification | [GitHub Actions](https://github.com/qusaykhadour/netis-router-controller/actions/workflows/build-apk.yml?query=branch%3Av2.1.0) |
+| ملف التثبيت · Installation file | [NetisRouterController-v2.1.0-release.apk](https://github.com/qusaykhadour/netis-router-controller/releases/download/v2.1.0/NetisRouterController-v2.1.0-release.apk) |
+| حجم الملف · File size | يُضاف بعد التحقق من الملف المنشور · Pending verification of the published file |
 
 **SHA-256 · بصمة ملف الإصدار المنشور**
 
-```text
-61897f04cb9c86ea5dfd0026971d02b0b5420149691f705e52d3097478e3a6d2
-```
+تُضاف بعد التحقق من الملف المنشور · Pending verification of the published file.
 
 <div dir="rtl" lang="ar">
 

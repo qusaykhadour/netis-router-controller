@@ -1,6 +1,6 @@
 'use strict';
 
-// All data is local to this page. No router, biometric or credential APIs.
+// All data is local to this page. No router, speed-test, GitHub or device APIs.
 const $ = selector => document.querySelector(selector);
 const root = document.documentElement;
 const screenEl = $('#screen');
@@ -10,7 +10,9 @@ let arabic = navigator.language.toLowerCase().startsWith('ar');
 let light = false;
 let paused = motion.matches;
 const t = (en, ar) => arabic ? ar : en;
-const appVersion = 'v2.0.3';
+const appVersion = 'v2.1.0';
+const demoUpdateVersion = 'v2.2.0'; // Fictional; never used as a release link.
+const demoMeasurements = ['18', '94.2', '22.7'];
 const developerProfiles = [
   ['facebook', 'https://www.facebook.com/QUSAY.KHADOUR', 'Facebook', 'فيسبوك'],
   ['github', 'https://github.com/qusaykhadour', 'GitHub', 'جيت هب']
@@ -60,7 +62,7 @@ const clients = [['Pixel 9', 'devices'], ['Studio laptop', 'lan'], ['Living room
 const names = ['Pulse Home', 'Studio', 'Home 2.4G'];
 const channels = ['Auto', '1', '6', '11'];
 const tabNames = ['home', 'network', 'apps', 'system'];
-const shortcuts = ['login', 'home', 'wifi', 'devices', 'tools', 'info'];
+const shortcuts = ['login', 'home', 'wifi', 'devices', 'tools', 'info', 'system'];
 const labels = {
   login: ['Sign in', 'الدخول'], home: ['Home', 'الرئيسية'], wifi: ['Wi-Fi', 'الواي فاي'],
   devices: ['Devices', 'الأجهزة'], tools: ['Tools', 'الأدوات'], info: ['Router', 'الراوتر'],
@@ -72,10 +74,12 @@ const onOff = on => on ? t('On','مفعّل') : t('Off','معطّل');
 const samples = [1.4,2.8,1.8,2.3,4.9,3.1,2.6,3.8,2.3,1.5,2.4,5.66,3.4,3.9,2.1,2.8,4.82];
 function initialState() {
   return {page:'home', filled:false, saved:{ssid:0, channel:2, hidden:false, guest:false}, draft:null,
-    selected:0, blocked:new Set(), qos:false, limit:0, trace:false, result:false, rebooted:false, speeds:[...samples]};
+    selected:0, blocked:new Set(), qos:false, limit:0, trace:false, result:false, rebooted:false, speeds:[...samples],
+    speedPhase:null, speedResult:false, updateAvailable:false, updateAlerts:false};
 }
 let state = initialState();
 let noticeTimer;
+let speedTimer;
 function notify(text = '') {
   clearTimeout(noticeTimer);
   $('#notice').textContent = text;
@@ -154,13 +158,42 @@ function login() {
     <button type="button" class="ph-btn" data-act="signin"${state.filled ? '' : ' disabled'}>${t('Sign in to demo','تسجيل الدخول التجريبي')}</button>
     <div class="login-socials">${developerProfiles.map(profile => developerLink(profile)).join('')}</div></div>`;
 }
-function home() {
-  return `<div class="ph-head">${tile('router')}<div><h2>${t('My network','شبكتي')}</h2><small dir="ltr">Netis WF2409E</small></div>
-    <button data-go="system" class="round" aria-label="${t('Settings','الإعدادات')}">${icon('gear')}</button></div>
-    <div class="ph-card speed"><div class="speed-head">${t('Current network speed','سرعة الشبكة الآن')}<span class="online"><i class="led"></i>${t('Connected','متصل')}</span></div>
+function traffic() {
+  return `<div class="ph-card speed"><div class="speed-head">${t('Router traffic (sample)','ترافيك الراوتر (تجريبي)')}</div>
     <div dir="ltr" class="rate"><span id="rate">${state.speeds.at(-1).toFixed(2)}</span>MB/s</div>
     <small>${t('Estimated total upload and download','تقدير إجمالي للرفع والتنزيل')}</small>
-    <div id="graph">${graph()}</div><div class="ph-meta" dir="ltr"><span>${t('1 min ago','قبل دقيقة')}</span><span>${t('30 s','٣٠ ث')}</span><span>${t('Now','الآن')}</span></div></div>
+    <div id="graph">${graph()}</div><div class="ph-meta" dir="ltr"><span>${t('1 min ago','قبل دقيقة')}</span><span>${t('30 s','٣٠ ث')}</span><span>${t('Now','الآن')}</span></div></div>`;
+}
+function speedTest() {
+  const phase = state.speedPhase;
+  const captions = [t('Simulating ping…','محاكاة زمن الاستجابة…'), t('Simulating download…','محاكاة التنزيل…'), t('Simulating upload…','محاكاة الرفع…')];
+  const metrics = [[t('Ping','زمن الاستجابة'),t('ms','مللي ثانية')], [t('Download','التنزيل'),t('Mbps','ميغابت/ث')], [t('Upload','الرفع'),t('Mbps','ميغابت/ث')]];
+  return `<section class="ph-card speed" aria-labelledby="speed-test-title">
+    <h3 id="speed-test-title">${t('Internet speed test','اختبار سرعة الإنترنت')}</h3>
+    <small>${t('Demo only · Android measures via Cloudflare','محاكاة فقط · القياس الفعلي بتطبيق أندرويد عبر Cloudflare')}</small>
+    <button type="button" class="ph-btn speed-go" data-act="speed-toggle">${phase === null ? t('GO','ابدأ القياس') : t('Cancel','إلغاء')}</button>
+    <div class="speed-metrics">${metrics.map(([label,unit],i) => `<div><small>${label}</small><bdi>${(phase === null ? state.speedResult : i < phase) ? `${demoMeasurements[i]} ${unit}` : '—'}</bdi></div>`).join('')}</div>
+    <p class="demo-feedback" role="status">${phase === null ? (state.speedResult ? t('Sample result only','نتيجة تجريبية فقط') : '') : captions[phase]}</p></section>`;
+}
+function stopSpeedTest() {
+  clearTimeout(speedTimer);
+  state.speedPhase = null;
+}
+function advanceSpeedTest() {
+  if (state.speedPhase === 2) {
+    stopSpeedTest();
+    state.speedResult = true;
+  } else {
+    state.speedPhase++;
+    speedTimer = setTimeout(advanceSpeedTest, 550);
+  }
+  render(true);
+}
+function home() {
+  const settingsLabel = state.updateAvailable ? t('Settings · Sample update available','الإعدادات · تحديث تجريبي متاح') : t('Settings','الإعدادات');
+  return `<div class="ph-head">${tile('router')}<div><h2>${t('My network','شبكتي')}</h2><small dir="ltr">Netis WF2409E</small></div>
+    <button data-go="system" class="round${state.updateAvailable ? ' update-badge' : ''}" aria-label="${settingsLabel}">${icon('gear')}</button></div>
+    ${speedTest()}
     <div class="uptime">${icon('clock')}${t('Uptime','مدة التشغيل')}<bdi>${uptime()}</bdi></div>` +
     card(row('devices','devices',t('Connected clients','الأجهزة المتصلة'),String(count())) + row('wifi','wifi',wifiTitle(),'2.4 GHz') +
       row('lan','lan',t('LAN','الشبكة المحلية'),'192.168.1.1') + row('wan','globe',t('Internet','الإنترنت'),'DHCP'),false) +
@@ -211,7 +244,13 @@ function info() {
 }
 function aboutApp() {
   return card(`<div class="about-meta"><h3>${t('About app','حول التطبيق')}</h3><small><bdi dir="ltr">${appVersion}</bdi></small></div>` +
-    developerProfiles.map(profile => developerLink(profile, true)).join(''), false);
+    developerProfiles.map(profile => developerLink(profile, true)).join('') +
+    `<div class="pad demo-updates"><h3>${t('GitHub Releases updates','تحديثات GitHub Releases')}</h3>
+      <p>${t('Sample only. Android checks automatically and can notify you when permission is granted.','محاكاة فقط. تطبيق أندرويد بيفحص تلقائياً وبينبّهك إذا سمحت بالإشعارات.')}</p>
+      <button type="button" class="ph-btn alt" data-act="update-check">${t('Check for updates','البحث عن تحديثات')}</button>
+      <p class="demo-feedback" role="status">${state.updateAvailable ? `${t('Sample update available:','تحديث تجريبي متاح:')} <bdi dir="ltr">${demoUpdateVersion}</bdi><br>${t('Sample release notes: small fixes and improvements.','ملاحظات الإصدار التجريبية: إصلاحات وتحسينات صغيرة.')}` : ''}</p>
+      ${toggle('update-alerts',t('Simulate notification permission','محاكاة إذن الإشعارات'),state.updateAlerts)}
+      ${state.updateAvailable && state.updateAlerts ? button('update-preview',t('Preview update notification','معاينة إشعار التحديث'),true) : ''}</div>`, false);
 }
 function otherPages() {
   switch (state.page) {
@@ -219,7 +258,7 @@ function otherPages() {
     case 'lan': return header('lan','LAN','network') + card(pair('IP','192.168.1.1') + pair(t('Subnet mask','قناع الشبكة'),'255.255.255.0') + pair('DHCP','192.168.1.10 – 192.168.1.99'));
     case 'wan': return header('globe','WAN','network') + card(pair(t('Connection','الاتصال'),'DHCP') + pair('IP','192.0.2.5') + pair(t('Gateway','البوابة'),'192.0.2.1') + pair('DNS','192.0.2.2'));
     case 'apps': return header('apps',t('Applications','التطبيقات')) + card(row('limits','speed',speedTitle(),'QoS') + row('devices','ban',t('Access control','التحكم بالوصول')) + row('usage','clock',t('Usage','الاستهلاك')),false);
-    case 'usage': return header('clock',t('Estimated usage','الاستهلاك التقديري'),'apps') + card(pair(t('Today','اليوم'),'1.42 GiB') + pair(t('Past week','آخر أسبوع'),'8.15 GiB') + `<p>${t('Estimates cover sampled periods only.','يغطي التقدير الفترات التي تتوفر فيها عينات فقط.')}</p>`);
+    case 'usage': return header('clock',t('Estimated usage','الاستهلاك التقديري'),'apps') + traffic() + card(pair(t('Today','اليوم'),'1.42 GiB') + pair(t('Past week','آخر أسبوع'),'8.15 GiB') + `<p>${t('Estimates cover sampled periods only.','يغطي التقدير الفترات التي تتوفر فيها عينات فقط.')}</p>`);
     case 'limits': return header('speed',speedTitle(),'apps') + card(toggle('qos',t('Quality of service','جودة الخدمة'),state.qos) + (state.qos ? select('limit',t('Download limit','حد التنزيل'),['1 MB/s','2 MB/s','4 MB/s'],state.limit) : '') + `<p>${t('Demo settings only. No actual traffic is limited.','إعدادات تجريبية لا تؤثر في سرعة شبكتك.')}</p>`);
     case 'system': return header('system',label('system')) + card(row('tools','tools',toolsTitle()) + row('info','router',infoTitle()),false) + card(toggle('lang',t('Arabic interface','واجهة عربية'),arabic) + toggle('light',t('Light mode','الوضع الفاتح'),light)) + aboutApp() + card(row('login','login',t('Sign out','تسجيل الخروج')),false);
     case 'reboot': return header('reset',t('Restart router?','إعادة تشغيل الراوتر؟'),'tools') + card(`<p>${t('This resets the simulated uptime. A real restart would temporarily disconnect Wi-Fi.','ستُصفّر مدة تشغيل المحاكي فقط. إعادة تشغيل الراوتر الحقيقي تقطع الاتصال مؤقتاً.')}</p>` + confirmButtons('confirm-reboot',t('Restart','إعادة التشغيل')));
@@ -245,6 +284,7 @@ function render(keepPosition = false) {
 }
 function go(page) {
   notify();
+  if (page !== 'home') stopSpeedTest();
   if (page==='wifi' && state.page!=='review') state.draft = {...state.saved};
   if (page==='login') state.filled = false;
   if (page==='tools') state.result = false;
@@ -273,7 +313,14 @@ document.addEventListener('click', event => {
     case 'lang': arabic = !arabic; break;
     case 'light': case 'theme': light = !light; break;
     case 'motion': paused = !paused; appearance(); return;
-    case 'reset': state = initialState(); go('home'); notify(t('Demo reset','تمت إعادة ضبط المحاكي')); return;
+    case 'reset': stopSpeedTest(); state = initialState(); go('home'); notify(t('Demo reset','تمت إعادة ضبط المحاكي')); return;
+    case 'speed-toggle':
+      if (state.speedPhase !== null) { stopSpeedTest(); }
+      else { state.speedPhase = 0; speedTimer = setTimeout(advanceSpeedTest, 550); }
+      break;
+    case 'update-check': state.updateAvailable = true; break;
+    case 'update-alerts': state.updateAlerts = !state.updateAlerts; break;
+    case 'update-preview': notify(t('Sample notification: New app version available','إشعار تجريبي: إصدار جديد من التطبيق متاح')); return;
     case 'fingerprint': state.filled = true; notify(t('Demo unlocked. Tap Sign in.','تمت التعبئة التجريبية. اضغط تسجيل الدخول.')); break;
     case 'signin': if (state.filled) go('home'); return;
     case 'hidden': case 'guest': state.draft[act] = !state.draft[act]; break;
@@ -297,7 +344,7 @@ document.addEventListener('click', event => {
 motion.addEventListener('change', () => { paused = motion.matches; appearance(); });
 // Update only the graph and numeric reading; never replace a focused control on a tick.
 setInterval(() => {
-  if (state.page!=='home' || paused || document.hidden) return;
+  if (state.page!=='usage' || paused || document.hidden) return;
   const next = 1.1 + Math.random()*4.6;
   state.speeds.shift();
   state.speeds.push(next);

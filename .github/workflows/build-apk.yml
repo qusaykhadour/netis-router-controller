@@ -50,8 +50,14 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Test credentials and IME relocation
-        run: ./gradlew testReleaseUnitTest --tests 'com.qusay.netiscontroller.data.security.BiometricPasswordEnvelopeTest' --tests 'com.qusay.netiscontroller.data.router.SessionManagerTest' --tests 'com.qusay.netiscontroller.ui.components.ImeRelocationTest' --no-daemon --no-configuration-cache
+      - name: Test credentials, IME relocation, speed measurements and updates
+        run: >-
+          ./gradlew testReleaseUnitTest
+          --tests 'com.qusay.netiscontroller.data.security.BiometricPasswordEnvelopeTest'
+          --tests 'com.qusay.netiscontroller.data.router.SessionManagerTest'
+          --tests 'com.qusay.netiscontroller.ui.components.ImeRelocationTest'
+          --tests 'com.qusay.netiscontroller.data.internet.InternetMeasurementsTest'
+          --no-daemon --no-configuration-cache
 
       - name: Decode release keystore
         shell: bash

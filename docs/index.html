@@ -6,20 +6,20 @@
   <meta name="theme-color" content="#060e19">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; form-action 'none'; object-src 'none'; base-uri 'none'">
   <title>Netis Router Controller — WF2409E for Android</title>
-  <meta name="description" content="Try Netis Router Controller in Arabic or English. Explore connected devices, Wi-Fi and traffic in the simulator, then download the signed Android APK for the WF2409E.">
+  <meta name="description" content="Netis Router Controller v2.1.0 for Android: real GO Speed Test and GitHub Releases update alerts. Try both in the Arabic or English demo.">
   <link rel="canonical" href="https://qusaykhadour.github.io/netis-router-controller/">
   <meta property="og:title" content="Netis Router Controller">
-  <meta property="og:description" content="Manage your Netis WF2409E from Android. Try the interactive demo in English or Arabic.">
+  <meta property="og:description" content="Measure internet speed with GO and get GitHub Releases update alerts. Explore Netis Router Controller v2.1.0 in Arabic or English.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://qusaykhadour.github.io/netis-router-controller/">
-  <meta property="og:image" content="https://qusaykhadour.github.io/netis-router-controller/assets/banner.png">
+  <meta property="og:image" content="https://qusaykhadour.github.io/netis-router-controller/assets/banner.png?v=2.1.0">
   <meta property="og:image:width" content="1280">
   <meta property="og:image:height" content="640">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="assets/app-icon.png">
-  <link rel="stylesheet" href="site.css?v=2.0.3">
-  <script src="app.js?v=2.0.3" defer></script>
+  <link rel="stylesheet" href="site.css?v=2.1.0">
+  <script src="app.js?v=2.1.0" defer></script>
 </head>
 <body id="top">
   <a class="skip" href="#demo" data-ar="انتقل إلى المحاكي">Skip to simulator</a>
@@ -45,12 +45,12 @@
       <div class="lead">
         <div class="eyebrow"><i class="led"></i><span data-ar="مصمّم لراوتر Netis WF2409E">Built for Netis WF2409E</span></div>
         <h1 id="title"><span data-ar="تحكّم بشبكتك">Netis Router</span> <strong data-ar="من هاتفك">Controller</strong></h1>
-        <p data-ar="اعرف مين متصل بشبكتك، تابع السرعة لحظة بلحظة، واضبط الواي فاي من هاتف أندرويد مباشرةً.">See who’s connected, watch your network speed and change Wi-Fi settings right from your Android phone.</p>
+        <p data-ar="قِس سرعة الإنترنت فعلياً بزر GO، واضبط الواي فاي من أندرويد، وخلّي التطبيق ينبّهك للتحديثات الجديدة على GitHub Releases.">Measure your internet speed with GO, manage Wi-Fi from Android and get notified of new versions on GitHub Releases.</p>
         <div class="actions">
-          <a class="cta primary" href="https://github.com/qusaykhadour/netis-router-controller/releases/download/v2.0.3/NetisRouterController-v2.0.3-release.apk"><span data-icon="download"></span><span data-ar="تحميل APK">Download APK</span></a>
+          <a class="cta primary" href="https://github.com/qusaykhadour/netis-router-controller/releases/download/v2.1.0/NetisRouterController-v2.1.0-release.apk"><span data-icon="download"></span><span data-ar="تحميل APK">Download APK</span></a>
           <a class="cta secondary" id="try" href="#demo" data-go="login"><span data-icon="play"></span><span data-ar="جرّب التطبيق">Try live demo</span></a>
         </div>
-        <div class="release"><span data-icon="shield"></span><a href="https://github.com/qusaykhadour/netis-router-controller/releases/tag/v2.0.3" data-ar="نسخة موقّعة v2.0.3">Signed v2.0.3</a><i></i><bdi dir="ltr">Android 8.0+</bdi></div>
+        <div class="release"><span data-icon="shield"></span><a href="https://github.com/qusaykhadour/netis-router-controller/releases/tag/v2.1.0" data-ar="نسخة موقّعة v2.1.0">Signed v2.1.0</a><i></i><bdi dir="ltr">Android 8.0+</bdi></div>
         <div id="tour" class="tour">
           <h2 class="small-title" data-ar="استكشف الشاشات">Explore screens</h2>
           <div id="shortcuts"></div>
@@ -65,7 +65,7 @@
           <nav class="tabbar" aria-label="Simulator"></nav>
           <div class="handle"></div>
           <div id="notice" role="status"></div>
-          <noscript><img src="assets/preview-light-en.svg" width="320" alt="My network"><p>Enable JavaScript to try the demo.</p></noscript>
+          <noscript><img src="assets/preview-light-en.svg?v=2.1.0" width="320" alt="My network — sample Internet speed test"><p>Enable JavaScript to try the demo.</p></noscript>
         </div>
         <div class="caption"><i class="led"></i><span data-ar="محاكاة ببيانات تجريبية">Live demo · Sample data</span><button data-act="motion" aria-label="Pause"></button><button data-act="reset" aria-label="Reset"></button></div>
       </section>
@@ -78,8 +78,11 @@
           <img src="assets/router.svg" alt="Netis WF2409E" width="412" height="280" loading="lazy">
         </div>
         <div class="folds">
-          <details open><summary><span data-icon="speed"></span><span data-ar="السرعة والاستهلاك">Speed &amp; usage</span></summary>
-            <p data-ar="يعرض المخطط آخر دقيقة من إجمالي الرفع والتنزيل. يحسب التطبيق الاستهلاك من العينات المتاحة فقط، ويترك فترات الغياب فارغة. راجع دورة الفوترة وصدّر تقارير CSV أو PDF.">Watch the past minute of combined upload and download traffic. Usage estimates count sampled periods only, leaving gaps when there are no readings. Review billing cycles and export CSV or PDF reports.</p>
+          <details open><summary><span data-icon="speed"></span><span data-ar="اختبار سرعة الإنترنت والاستهلاك">GO Speed Test &amp; usage</span></summary>
+            <p data-ar="اضغط «ابدأ القياس» في التطبيق لقياس زمن الاستجابة والتنزيل والرفع فعلياً عبر Cloudflare. بيبقى آخر قياس مكتمل محفوظ على الهاتف. تقارير الاستهلاك منفصلة وبتعتمد على عينات الراوتر المتاحة.">Tap GO in the Android app to measure actual latency, download and upload through Cloudflare. Your last completed result stays on your phone. Usage reports are separate and use available router samples.</p>
+          </details>
+          <details><summary><span data-icon="download"></span><span data-ar="فحص التحديثات والإشعارات">Update checks &amp; notifications</span></summary>
+            <p data-ar="التطبيق بيتحقق تلقائياً من الإصدارات المستقرة على GitHub Releases، وبينبّهك لما يكون إذن الإشعارات مفعّلاً. افتح «حول التطبيق» للفحص اليدوي وقراءة ملاحظات الإصدار. ما في تثبيت تلقائي.">The app checks GitHub Releases automatically for stable versions and alerts you when notifications are allowed. Open About app to check manually or read release notes. Updates are not installed automatically.</p>
           </details>
           <details><summary><span data-icon="wifi"></span><span data-ar="الواي فاي وشبكات الضيوف">Wi-Fi &amp; guest networks</span></summary>
             <p data-ar="غيّر اسم شبكة 2.4 GHz وكلمة مرورها، واضبط القناة وإخفاء الاسم وشبكات الضيوف. راجع خيارات القدرة وWPS والموسّع المتاحة في إصدار الراوتر. قد تحتاج إلى إعادة الاتصال بعد الحفظ.">Change your 2.4 GHz network name, password and channel, hide the SSID or set up guest access. Check transmit power, WPS and extender options where supported. A change may disconnect your phone.</p>
@@ -103,15 +106,15 @@
       <div><div class="kicker" data-ar="أسئلة شائعة">FAQ</div><h2 data-ar="قبل التثبيت">Before you install</h2></div>
       <div class="folds">
         <details><summary data-ar="هل يدعم التطبيق الراوتر عندي؟">Is my router compatible?</summary><p data-ar="صُمّم التطبيق لأجهزة Netis WF2409E بنطاق 2.4 GHz والبرنامج الثابت WF2409E-V4.0.1.4296. قد تختلف الخيارات مع الإصدارات الأخرى. يتطلب أندرويد 8.0 أو أحدث.">Designed for Netis WF2409E (2.4 GHz) with firmware WF2409E-V4.0.1.4296, on Android 8.0 or newer. Other firmware versions may expose different controls.</p></details>
-        <details><summary data-ar="هل يغيّر المحاكي إعدادات شبكتي؟">Does the demo touch my network?</summary><p data-ar="لا. الأرقام والأجهزة والبصمة أمثلة توضيحية. لا يطلب الموقع كلمة مرور أو بصمة حقيقية، ولا يرسل أوامر إلى الراوتر. تضبط إعادة التعيين القيم التجريبية فقط.">No. The devices, traffic and fingerprint are simulated. This page never asks for a real password or fingerprint, and sends no commands to a router. Reset only clears the demo.</p></details>
+        <details><summary data-ar="هل يغيّر المحاكي إعدادات شبكتي؟">Does the demo touch my network?</summary><p data-ar="لا. نتائج السرعة والتحديث والإشعار تجريبية. المحاكي ما بيتصل بـCloudflare أو GitHub أو براوترك، وما بيطلب كلمة مرور أو بصمة أو إذن إشعارات حقيقي.">No. Speed readings, update checks and alerts are simulated. The demo does not contact Cloudflare, GitHub or your router, and never asks for a real password, fingerprint or notification permission.</p></details>
         <details><summary data-ar="كيف أثبّت النسخة الموقّعة؟">How do I install the signed APK?</summary><p data-ar="نزّل ملف APK من الإصدار الرسمي وافتحه على هاتفك. إذا طلب أندرويد إذناً بالتثبيت من هذا المصدر، امنحه للمتصفح المستخدم فقط ثم ألغِه بعد التثبيت. تتوفر بصمة SHA-256 في إشعار الملكية أدناه.">Download the APK from the official release and open it on Android. If prompted, allow installation for that source only, then turn the permission off again. The copyright notice below includes the file’s SHA-256 digest.</p></details>
         <details><summary data-ar="ما الفرق بين كلمة مرور الإدارة والواي فاي؟">Which password do I use?</summary><p data-ar="داخل تطبيق أندرويد استخدم كلمة مرور إدارة الراوتر، وقد تختلف عن كلمة سر الواي فاي. واجهة الراوتر تستخدم HTTP دون تشفير النقل، فاقتصر على شبكة محلية موثوقة ولا تكشف لوحة الإدارة للإنترنت.">In the Android app, use your router’s admin password, which may differ from the Wi-Fi password. The router uses unencrypted HTTP. Use a trusted local network and never expose its admin interface to the internet.</p></details>
       </div>
     </section>
     <div class="wrap download">
       <img src="assets/logo.svg" alt="" width="65" height="65">
-      <div><h2>Netis Router Controller</h2><p dir="ltr">Android 8.0+ &nbsp; · &nbsp; v2.0.3</p></div>
-      <a class="cta primary" href="https://github.com/qusaykhadour/netis-router-controller/releases/download/v2.0.3/NetisRouterController-v2.0.3-release.apk"><span data-icon="download"></span><span data-ar="تحميل APK">Download APK</span></a>
+      <div><h2>Netis Router Controller</h2><p dir="ltr">Android 8.0+ &nbsp; · &nbsp; v2.1.0</p></div>
+      <a class="cta primary" href="https://github.com/qusaykhadour/netis-router-controller/releases/download/v2.1.0/NetisRouterController-v2.1.0-release.apk"><span data-icon="download"></span><span data-ar="تحميل APK">Download APK</span></a>
     </div>
   </main>
   <footer class="wrap">

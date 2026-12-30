@@ -1,12 +1,12 @@
 <p align="center">
-  <a href="https://qusaykhadour.github.io/netis-router-controller/"><img src="docs/assets/banner.png" width="100%" alt="Netis Router Controller — Netis WF2409E · Android 8.0+ · العربية / English"></a>
+  <a href="https://qusaykhadour.github.io/netis-router-controller/"><img src="docs/assets/banner.png" width="100%" alt="Netis Router Controller v2.1.0 — GO Speed Test · GitHub Releases update alerts · العربية / English"></a>
 </p>
 <p align="center">
   <a href="https://www.facebook.com/QUSAY.KHADOUR"><img alt="Facebook — QUSAY KHADOUR" src="https://img.shields.io/badge/Facebook-QUSAY%20KHADOUR-0866FF?style=for-the-badge&amp;logo=facebook&amp;logoColor=white"></a>
   <a href="https://github.com/qusaykhadour"><img alt="GitHub — QUSAY KHADOUR" src="https://img.shields.io/badge/GitHub-QUSAY%20KHADOUR-24292F?style=for-the-badge&amp;logo=github&amp;logoColor=white"></a>
 </p>
 <p align="center">
-  <a href="https://github.com/qusaykhadour/netis-router-controller/releases/tag/v2.0.3"><img alt="Release: v2.0.3" src="https://img.shields.io/badge/Release-v2.0.3-1588bc?style=flat-square"></a>
+  <a href="https://github.com/qusaykhadour/netis-router-controller/releases/tag/v2.1.0"><img alt="Release: v2.1.0" src="https://img.shields.io/badge/Release-v2.1.0-1588bc?style=flat-square"></a>
   <a href="https://github.com/qusaykhadour/netis-router-controller/actions/workflows/build-apk.yml"><img alt="Build status on main" src="https://img.shields.io/github/actions/workflow/status/qusaykhadour/netis-router-controller/build-apk.yml?branch=main&amp;label=Build&amp;style=flat-square"></a>
   <img alt="Android 8.0+" src="https://img.shields.io/badge/Android-8.0%2B-087e65?style=flat-square&amp;logo=android&amp;logoColor=white">
   <img alt="Kotlin and Jetpack Compose" src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-3165b4?style=flat-square&amp;logo=kotlin&amp;logoColor=white">
@@ -20,14 +20,14 @@
 <p align="center">
   <b><a href="https://qusaykhadour.github.io/netis-router-controller/#demo">جرّب المحاكي · Try the live demo</a></b>
   &nbsp; · &nbsp;
-  <b><a href="https://github.com/qusaykhadour/netis-router-controller/releases/download/v2.0.3/NetisRouterController-v2.0.3-release.apk">تحميل النسخة الموقّعة · Download signed APK v2.0.3</a></b>
+  <b><a href="https://github.com/qusaykhadour/netis-router-controller/releases/download/v2.1.0/NetisRouterController-v2.1.0-release.apk">تحميل النسخة الموقّعة · Download signed APK v2.1.0</a></b>
 </p>
 
 ## جولة في التطبيق · App tour
 
-<p dir="rtl">في المحاكي، افتح «الدخول» والمس أيقونة البصمة في حقل كلمة المرور، ثم اضغط «تسجيل الدخول التجريبي». جرّب إخفاء الشبكة أو تفعيل شبكة الضيوف وراجع التغييرات. كل الأرقام والأجهزة تجريبية؛ لا يطلب الموقع كلمة مرور أو بصمة فعلية ولا يتصل براوترك.</p>
+<p dir="rtl">في المحاكي، اضغط «ابدأ القياس» في الرئيسية، أو جرّب فحص التحديث والإشعار من «النظام ← حول التطبيق». يمكنك أيضاً تجربة الدخول بالبصمة وإعدادات الواي فاي. كل النتائج تجريبية؛ المحاكي ما بيقيس اتصالك، وما بيستعلم من GitHub أو يتصل براوترك.</p>
 
-In the simulator, open **Sign in**, tap the fingerprint icon inside the password field, then choose **Sign in to demo**. Open **Wi-Fi** to hide the network or enable guest access, then review the changes. The simulator uses sample data only. It never reads a password or biometric, and never contacts your router.
+In the simulator, tap **GO** on Home, or try checking for an update and previewing an alert under **System → About app**. You can also try simulated fingerprint sign-in and Wi-Fi settings. Results are samples only: the demo never measures your connection, queries GitHub or contacts your router.
 
 | الدخول · Sign in | شبكتي · Dashboard | الواي فاي · Wi-Fi |
 | :---: | :---: | :---: |
@@ -41,7 +41,8 @@ In the simulator, open **Sign in**, tap the fingerprint icon inside the password
 
 | القسم · Area | بالعربية | English |
 | --- | --- | --- |
-| **الرئيسية · Home** | راقب إجمالي الرفع والتنزيل خلال آخر دقيقة ومدة تشغيل الراوتر. | See combined upload and download speed over the last minute and router uptime. |
+| **اختبار السرعة · GO Speed Test** | قِس زمن الاستجابة وسرعة التنزيل والرفع من الرئيسية عبر Cloudflare. يحتفظ التطبيق بآخر نتيجة مكتملة، وقد ينقل الاختبار حتى 65 MiB من بيانات القياس. | Measure internet latency, download and upload from Home using Cloudflare. The app keeps the last completed result; a test can transfer up to 65 MiB of measurement data. |
+| **تحديثات التطبيق · App updates** | فحص تلقائي عند فتح التطبيق ودورياً بالخلفية عبر GitHub Releases، مع إشعار إذا كان مسموحاً. يمكنك الفحص يدوياً وقراءة ملاحظات الإصدار وفتح صفحته من «حول التطبيق». ما في تثبيت تلقائي. | Automatically check GitHub Releases on open and periodically in the background, with alerts when notifications are allowed. Check manually, read release notes and open the release from About app. Nothing installs automatically. |
 | **الأجهزة · Devices** | ابحث عن الأجهزة السلكية واللاسلكية، وراجع العناوين والإشارة وآخر ظهور، وعدّل الأسماء محلياً. | Find wired and wireless clients, check addresses, signal and last seen time, and assign local names. |
 | **التحكم · Access** | راجع قائمة حظر MAC وحدود السرعة لكل جهاز عبر QoS. | Manage MAC blocking and per-device QoS limits. |
 | **الواي فاي · Wi-Fi** | اضبط اسم الشبكة وكلمة المرور والإخفاء والقناة وشبكات الضيوف على نطاق 2.4 GHz. | Change the SSID, password, visibility and channel, or configure guest networks on 2.4 GHz. |
@@ -61,23 +62,19 @@ In the simulator, open **Sign in**, tap the fingerprint icon inside the password
 
 <div dir="rtl" lang="ar">
 
-1. نزّل [النسخة الموقّعة v2.0.3](https://github.com/qusaykhadour/netis-router-controller/releases/tag/v2.0.3) وافتح ملف التثبيت على هاتفك. إذا لزم إذن التثبيت من هذا المصدر، ألغِه بعد الانتهاء.
+1. نزّل [النسخة الموقّعة v2.1.0](https://github.com/qusaykhadour/netis-router-controller/releases/tag/v2.1.0) وافتح ملف التثبيت على هاتفك. إذا لزم إذن التثبيت من هذا المصدر، ألغِه بعد الانتهاء.
 2. اتصل بشبكة الراوتر الموثوقة وتحقّق من عنوان البوابة والطراز. أدخل كلمة مرور **الإدارة**، فقد تختلف عن كلمة مرور الواي فاي.
 3. راجع التغييرات قبل تأكيدها. تغيير اسم الشبكة أو كلمة المرور قد يفصل هاتفك، وقد تختلف الخيارات مع إصدار البرنامج الثابت.
 
 </div>
 
-1. Open the [signed v2.0.3 release](https://github.com/qusaykhadour/netis-router-controller/releases/tag/v2.0.3) and install the APK. If Android requires a source-specific installation permission, revoke it afterwards.
+1. Open the [signed v2.1.0 release](https://github.com/qusaykhadour/netis-router-controller/releases/tag/v2.1.0) and install the APK. If Android requires a source-specific installation permission, revoke it afterwards.
 2. Join the router’s trusted local network and check the detected gateway and model. Use the **admin password**, which may differ from the Wi-Fi password.
 3. Review changes before confirming. Changing the network name or password may disconnect your phone. Available settings depend on the firmware.
 
-**SHA-256** · `NetisRouterController-v2.0.3-release.apk` · 14.33 MiB (15,023,787 bytes)
+**SHA-256** · `NetisRouterController-v2.1.0-release.apk` · يُضاف بعد التحقق من الملف المنشور / Pending verification of the published file.
 
-```text
-61897f04cb9c86ea5dfd0026971d02b0b5420149691f705e52d3097478e3a6d2
-```
-
-[سجل الإصدار · Changelog](CHANGELOG.md) · [فحص التوقيع والبناء · Build & signature checks](https://github.com/qusaykhadour/netis-router-controller/actions/runs/52716334219)
+[سجل الإصدار · Changelog](CHANGELOG.md) · [فحص التوقيع والبناء · Build & signature checks](https://github.com/qusaykhadour/netis-router-controller/actions/workflows/build-apk.yml?query=branch%3Av2.1.0)
 
 ## الخصوصية والتقنيات · Privacy & engineering
 
@@ -88,6 +85,7 @@ On a device with a supported strong biometric, enter the admin password and sign
 - **Kotlin + Jetpack Compose** — Pulse Glass, native Arabic and English resources, mirrored navigation.
 - **Room + DataStore + WorkManager** — local history, preferences and optional background monitoring.
 - **OkHttp + Hilt** — local gateway access, authenticated changes and read-back verification where supported.
+- **Cloudflare + GitHub Releases** — public HTTPS requests use a separate client; router credentials are never included.
 
 [مرجع الراوتر · Firmware reference](docs/router-api.md) · [سجل الاختبارات السابقة · Historical test report](docs/TEST_REPORT.md) · [الأرشيف · Archive](docs/archive/)
 

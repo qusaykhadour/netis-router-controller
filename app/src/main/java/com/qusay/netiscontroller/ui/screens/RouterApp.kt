@@ -69,6 +69,7 @@ import com.qusay.netiscontroller.domain.model.RouterRepositoryState
 import com.qusay.netiscontroller.domain.net.PollingPolicy
 import com.qusay.netiscontroller.domain.usage.DateRange
 import com.qusay.netiscontroller.domain.usage.UsageSummary
+import com.qusay.netiscontroller.platform.scheduleAppUpdateChecks
 import com.qusay.netiscontroller.ui.AppUiState
 import com.qusay.netiscontroller.ui.AppViewModel
 import com.qusay.netiscontroller.ui.components.ImeViewport
@@ -84,6 +85,8 @@ import com.qusay.netiscontroller.ui.screens.export.ExportAction
 import com.qusay.netiscontroller.ui.screens.export.ExportMessage
 import com.qusay.netiscontroller.ui.screens.export.ExportViewModel
 import com.qusay.netiscontroller.ui.screens.settings.NetworkScreen
+import com.qusay.netiscontroller.ui.screens.settings.AppUpdateSettings
+import com.qusay.netiscontroller.ui.screens.settings.AppUpdateViewModel
 import com.qusay.netiscontroller.ui.screens.settings.LocalPulseReader
 import com.qusay.netiscontroller.ui.screens.settings.PulseReader
 import com.qusay.netiscontroller.ui.screens.settings.MonitoringSettings
@@ -120,9 +123,17 @@ fun RouterApp(viewModel: AppViewModel = hiltViewModel()) {
     val exportMessage by exportViewModel.message.collectAsStateWithLifecycle()
     val monitoringViewModel: MonitoringSettingsViewModel = hiltViewModel()
     val monitoring by monitoringViewModel.settings.collectAsStateWithLifecycle(initialValue = null)
+    val updates: AppUpdateViewModel = hiltViewModel()
+    val availableUpdate by updates.release.collectAsStateWithLifecycle()
+    val speedTest: SpeedTestViewModel = hiltViewModel()
     NotificationPermissionEffect(enabled = loggedIn && monitoring?.let {
         it.newDeviceNotifications || (it.backgroundMonitoring && it.dailyUsageLimitMiB != null)
     } == true)
+
+    LaunchedEffect(updates, lifecycleOwner, context.applicationContext) {
+        scheduleAppUpdateChecks(context.applicationContext)
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { updates.checkOnOpen() }
+    }
 
     LaunchedEffect(loggedIn) {
         if (!loggedIn) return@LaunchedEffect
@@ -201,6 +212,9 @@ fun RouterApp(viewModel: AppViewModel = hiltViewModel()) {
                 appearance = appearance,
                 onLanguageChange = viewModel::setAppLanguage,
                 onThemeChange = viewModel::setAppTheme,
+                speedTest = { SpeedTestRoute(speedTest) },
+                appUpdates = { AppUpdateSettings(updates) },
+                hasAppUpdate = availableUpdate != null,
             )
             val topInsets = WindowInsets.statusBars.union(WindowInsets.displayCutout)
                 .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
@@ -234,6 +248,9 @@ fun RouterAppContent(
     onLanguageChange: (AppLanguage) -> Unit = {},
     onThemeChange: (AppTheme) -> Unit = {},
     onManagedPasswordLogin: ((String, String, Boolean) -> Unit)? = null,
+    speedTest: (@Composable () -> Unit)? = null,
+    appUpdates: (@Composable () -> Unit)? = null,
+    hasAppUpdate: Boolean = false,
 ) {
     val signedIn = uiState.auth is AuthState.LoggedIn
     var splashShown by rememberSaveable { mutableStateOf(false) }
@@ -262,6 +279,9 @@ fun RouterAppContent(
                             appearance = appearance,
                             onLanguageChange = onLanguageChange,
                             onThemeChange = onThemeChange,
+                            speedTest = speedTest,
+                            appUpdates = appUpdates,
+                            hasAppUpdate = hasAppUpdate,
                         )
                     }
                 }
@@ -308,11 +328,17 @@ private fun LoggedInScaffold(
     appearance: AppAppearance,
     onLanguageChange: (AppLanguage) -> Unit,
     onThemeChange: (AppTheme) -> Unit,
+    speedTest: (@Composable () -> Unit)?,
+    appUpdates: (@Composable () -> Unit)?,
+    hasAppUpdate: Boolean,
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     // NavHost remembers destination lambdas; read the latest selection when Settings recomposes.
     val currentAppearance by rememberUpdatedState(appearance)
+    val currentSpeedTest by rememberUpdatedState(speedTest)
+    val currentAppUpdates by rememberUpdatedState(appUpdates)
+    val currentUpdateBadge by rememberUpdatedState(hasAppUpdate)
     val currentRoute = backStackEntry?.destination?.route ?: PulseRoutes.HOME
     val currentRepository by rememberUpdatedState(repository)
     val currentDevices by rememberUpdatedState(devices)
@@ -356,7 +382,7 @@ private fun LoggedInScaffold(
                 },
                 exitTransition = { ExitTransition.None },
             ) {
-                composable(PulseRoutes.HOME) { HomeScreen(currentRepository,currentDevices,::open) }
+                composable(PulseRoutes.HOME) { HomeScreen(currentRepository, currentDevices, ::open, currentSpeedTest, currentUpdateBadge) }
                 listOf(PulseRoutes.NETWORK, PulseRoutes.LAN, PulseRoutes.WAN).forEach { route ->
                     composable(route) {
                         NetworkScreen(onBack = { navController.popBackStack() }, initialRoute = route, open = ::open)
@@ -409,6 +435,7 @@ private fun LoggedInScaffold(
                         appearance = currentAppearance,
                         onLanguageChange = onLanguageChange,
                         onThemeChange = onThemeChange,
+                        appUpdates = currentAppUpdates,
                     )
                 }
                 composable(AppRoutes.ROUTER_INFO) {

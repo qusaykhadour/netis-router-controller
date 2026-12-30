@@ -6,6 +6,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -13,7 +14,6 @@ import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.graphics.drawscope.*
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -28,7 +28,6 @@ import com.qusay.netiscontroller.data.router.WanConnectionType
 import com.qusay.netiscontroller.domain.devices.DeviceStatus
 import com.qusay.netiscontroller.domain.devices.KnownDeviceView
 import com.qusay.netiscontroller.domain.model.*
-import com.qusay.netiscontroller.ui.components.PulseHeroCard
 import com.qusay.netiscontroller.ui.components.PulseHeroGutter
 import com.qusay.netiscontroller.ui.components.PulsePressIndication
 import com.qusay.netiscontroller.ui.components.uptimeLabel
@@ -37,7 +36,6 @@ import com.qusay.netiscontroller.ui.screens.settings.ApplicationCards
 import com.qusay.netiscontroller.ui.screens.settings.Glass
 import com.qusay.netiscontroller.ui.screens.settings.WirelessCards
 import com.qusay.netiscontroller.ui.theme.*
-import kotlin.math.max
 
 internal object PulseRoutes {
     const val HOME = "home"
@@ -90,87 +88,6 @@ private val late = CubicBezierEasing(.17f,.68f,.23f,1.04f)
     }
 }
 
-@Composable private fun SpeedGraph(stamp: Long?, bytes: Long?, dark: Boolean) {
-    // Keep only samples from the current view and the most recent minute. Never fill missing data with zeros.
-    var samples by remember { mutableStateOf(emptyList<Pair<Long, Long>>()) }
-    val shift = remember { Animatable(1f) }
-    val draw = remember { Animatable(0f) }
-    LaunchedEffect(stamp,bytes) {
-        if(stamp==null || bytes==null || bytes<0) { samples=emptyList(); draw.snapTo(0f); return@LaunchedEffect }
-        val prev = samples.filter { stamp-it.first in 1L..60_000L }
-        samples = (prev + (stamp to bytes)).takeLast(61)
-        if(prev.size==1) draw.animateTo(1f,tween(900,easing=cssOut))
-        else if(prev.size>1) { shift.snapTo(0f); shift.animateTo(1f,tween(800,easing=CubicBezierEasing(.22f,.7f,.2f,1f))) }
-    }
-    val c=MaterialTheme.colorScheme
-    Canvas(Modifier.fillMaxWidth().height(98.dp)) {
-        scale(size.width/330f,size.height/98f,Offset.Zero) {
-            val grid=if(dark) Color(0x33a0dbff) else c.outlineVariant
-            val dash=PathEffect.dashPathEffect(floatArrayOf(2f,4f))
-            repeat(4) { val y=10f+26*it; drawLine(grid,Offset(1f,y),Offset(329f,y),.8f,pathEffect=dash) }
-            repeat(7) { val x=3f+54*it; drawLine(grid,Offset(x,10f),Offset(x,88f),.8f,pathEffect=dash) }
-            val series=samples
-            if(series.isNotEmpty()) {
-                val peak=max(6_291_456L,series.maxOf { it.second }).toFloat()
-                val newest=series.last().first
-                val path=Path(); var x=0f; var y=0f; var start=0f
-                series.forEachIndexed { i, point ->
-                    val nx=327f-(newest-point.first)*324f/60_000f
-                    val previous=series.getOrNull(i-1)?.second ?: point.second
-                    val value=previous+(point.second-previous)*shift.value
-                    val ny=88f-78f*value/peak
-                    if(i==0) { start=nx;path.moveTo(nx,ny) } else {
-                        val dx=nx-x; path.cubicTo(nx-dx*6/10.8f,y,nx-dx*5/10.8f,ny,nx,ny)
-                    }
-                    x=nx; y=ny
-                }
-                val area=Path().apply { addPath(path);lineTo(x,89f);lineTo(start,89f);close() }
-                val stroke=if(dark) Brush.horizontalGradient(0f to Color(0xff4790ff),.6f to Color(0xff45cfff),1f to Color(0xff7bf6ff),endX=330f)
-                    else Brush.horizontalGradient(listOf(c.primary,c.secondary),endX=330f)
-                drawPath(area,Brush.verticalGradient(listOf(if(dark) Color(0x6e39bbff) else c.primaryContainer,Color(0x04158fff)),startY=10f,endY=89f))
-                drawPath(path,stroke,style=Stroke(if(dark) 2.6f else 3.4f,cap=StrokeCap.Round,pathEffect=PathEffect.dashPathEffect(floatArrayOf(650f,650f),650f*(1f-draw.value))))
-                drawLine(c.primary.copy(alpha=.5f),Offset(x,y),Offset(x,89f),1f,pathEffect=PathEffect.dashPathEffect(floatArrayOf(3f,3f)))
-                drawCircle(if(dark) Color(0x3359eaff) else c.primary.copy(alpha=.2f),10f,Offset(x,y))
-                drawCircle(if(dark) Color(0xffcbffff) else c.surface,4f,Offset(x,y))
-                drawCircle(if(dark) Color(0xff3adfff) else c.primary,4f,Offset(x,y),style=Stroke(2f))
-            }
-        }
-    }
-}
-
-@Composable private fun PulseSpeed(state: RouterRepositoryState) {
-    val c=MaterialTheme.colorScheme; val dark=c.background==NightBackground
-    val online=state.connection==ConnectionStatus.CONNECTED
-    val bytes=state.dashboard?.connSpeedBytesPerSec?.takeIf { online && it>=0 }
-    val connected=if(online) state.dashboard?.connected else false
-    val status=if(connected==true) successAccent else c.onSurfaceVariant
-    val breath by rememberInfiniteTransition(label="Status").animateFloat(1f,.43f,infiniteRepeatable(tween(1100,easing=cssEase),RepeatMode.Reverse),label="Live")
-    PulseHeroCard {
-        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
-            Text(stringResource(R.string.pulse_speed),Modifier.weight(1f),fontSize=16.sp,fontWeight=FontWeight.SemiBold,color=if(dark) Color(0xffcae1f6) else c.onSurface)
-            Row(Modifier.background(status.copy(alpha=.08f),RoundedCornerShape(40.dp)).padding(horizontal=13.dp,vertical=4.dp),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
-                Box(Modifier.size(7.dp).graphicsLayer { alpha=if(connected==true) breath else 1f }.background(status,RoundedCornerShape(50)))
-                Text(when(connected){true->stringResource(R.string.connected);false->stringResource(R.string.offline);null->"—"},color=status,fontSize=15.sp,lineHeight=21.sp)
-            }
-        }
-        val rise=remember { Animatable(1f) }
-        LaunchedEffect(bytes) { rise.snapTo(0f);rise.animateTo(1f,tween(340,easing=cssOut)) }
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-            Row(Modifier.fillMaxWidth().padding(top=8.dp,bottom=4.dp),horizontalArrangement=Arrangement.spacedBy(9.dp,Alignment.End)) {
-                Text(bytes?.let { stringResource(R.string.value_decimal_2, it / 1048576.0) } ?: "—",Modifier.alignByBaseline().graphicsLayer { alpha=.55f+.45f*rise.value;translationY=4.dp.toPx()*(1-rise.value) },color=c.onSurface,fontSize=49.sp,lineHeight=49.sp,letterSpacing=(-2).sp,fontWeight=FontWeight.Medium)
-                Text(stringResource(R.string.unit_megabytes_per_second),Modifier.alignByBaseline(),color=c.primary,fontSize=17.sp,fontWeight=FontWeight.Medium)
-            }
-        }
-        Text(stringResource(R.string.pulse_estimate),color=c.onSurfaceVariant,fontSize=14.5.sp,lineHeight=21.sp)
-        SpeedGraph(state.dashboardUpdatedAt,bytes,dark)
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-                for(id in listOf(R.string.pulse_minute,R.string.pulse_half,R.string.pulse_now)) Text(stringResource(id),fontSize=12.sp,lineHeight=17.sp,color=c.onSurfaceVariant)
-            }
-        }
-    }
-}
-
 @Composable internal fun PulseLine(mark: Mark,label: String,value: String="",click: ()->Unit) {
     val c=MaterialTheme.colorScheme
     Row(Modifier.fillMaxWidth().heightIn(min=59.dp).clickable(
@@ -183,10 +100,16 @@ private val late = CubicBezierEasing(.17f,.68f,.23f,1.04f)
     }
 }
 
-@Composable internal fun HomeScreen(state: RouterRepositoryState,devices: List<KnownDeviceView>,open: (String)->Unit) {
+@Composable internal fun HomeScreen(
+    state: RouterRepositoryState,
+    devices: List<KnownDeviceView>,
+    open: (String) -> Unit,
+    speedTest: (@Composable () -> Unit)? = null,
+    hasAppUpdate: Boolean = false,
+) {
     val c=MaterialTheme.colorScheme; val dark=c.background==NightBackground
     val d=state.dashboard; val count=devices.count { it.status==DeviceStatus.ONLINE }
-    val settings=stringResource(R.string.settings)
+    val settings=stringResource(if (hasAppUpdate) R.string.app_update_settings_badge else R.string.settings)
     val shape=RoundedCornerShape(21.dp)
     Column(Modifier.fillMaxSize().pulseBackground().pulseVerticalScroll()
         .padding(start = PulseHeroGutter, end = PulseHeroGutter, top = 22.dp, bottom = PulseScrollBottomPadding)) {
@@ -196,9 +119,16 @@ private val late = CubicBezierEasing(.17f,.68f,.23f,1.04f)
                 Text(stringResource(R.string.pulse_title),fontSize=28.sp,lineHeight=35.sp,color=c.onBackground,fontWeight=FontWeight.Bold)
                 Text(d?.model?.let { stringResource(R.string.router_brand_model, it) } ?: stringResource(R.string.router_brand),Modifier.padding(top=3.dp),fontSize=14.sp,color=c.onSurfaceVariant)
             }
-            IconButton(onClick={open(AppRoutes.SETTINGS)},modifier=Modifier.semantics { contentDescription=settings }.background(c.surface,RoundedCornerShape(50)).border(1.dp,c.outlineVariant,RoundedCornerShape(50))) { Glyph(Mark.Gear,23,c.onSurface) }
+            Box {
+                IconButton(onClick={open(AppRoutes.SETTINGS)},modifier=Modifier.semantics { contentDescription=settings }.background(c.surface,RoundedCornerShape(50)).border(1.dp,c.outlineVariant,RoundedCornerShape(50))) { Glyph(Mark.Gear,23,c.onSurface) }
+                if (hasAppUpdate) Box(Modifier.align(Alignment.TopEnd).padding(4.dp).size(9.dp)
+                    .background(c.primary, CircleShape).border(1.dp, c.surface, CircleShape))
+            }
         }
-        Spacer(Modifier.height(8.dp));PulseSpeed(state)
+        if (speedTest != null) {
+            Spacer(Modifier.height(8.dp))
+            speedTest()
+        }
         Row(Modifier.fillMaxWidth().heightIn(min=48.dp).padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
             Glyph(Mark.Clock,18,c.onSurfaceVariant);Text(stringResource(R.string.pulse_uptime),Modifier.weight(1f),color=c.onSurfaceVariant,fontSize=15.sp)
             Text(uptimeLabel(d?.uptimeSeconds, compact = true) ?: "—",color=c.onSurface,fontSize=14.sp)

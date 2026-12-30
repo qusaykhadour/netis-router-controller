@@ -122,6 +122,15 @@ h1 strong {display:block;font-weight:inherit;color:var(--blue);background:linear
 .ph-card+.ph-card,.ph-card+.ph-btn {margin-top:12px}
 .pad {padding:15px}
 .speed {padding:14px 15px 11px;background:var(--hero);border-color:color-mix(in srgb,var(--blue) 15%,var(--edge))}
+#screen .speed h3 {margin:0 0 4px}
+.speed .speed-go {margin:12px auto;width:84px;height:84px;border-radius:50%;outline:2px solid var(--edge);outline-offset:3px}
+.speed-metrics {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;text-align:center}
+.speed-metrics bdi {display:block;color:var(--blue);font-weight:650}
+#screen .demo-feedback {margin:8px 0 0}
+#screen .demo-feedback:empty {margin:0}
+.demo-updates {border-top:1px solid var(--edge)}
+.update-badge {position:relative}
+.update-badge::after {content:'';position:absolute;inset-block-start:4px;inset-inline-end:4px;width:8px;height:8px;background:var(--blue);border-radius:50%;border:1px solid var(--panel)}
 .speed-head {justify-content:space-between;font-size:14px;font-weight:600}
 .online {font-size:13px;flex:none;color:var(--good);display:flex;align-items:center;gap:7px;border-radius:20px;padding:4px 11px;background:color-mix(in srgb,var(--good) 9%,transparent)}
 .online .led {height:6px;width:6px;box-shadow:0 0 9px color-mix(in srgb,var(--good) 40%,transparent)}

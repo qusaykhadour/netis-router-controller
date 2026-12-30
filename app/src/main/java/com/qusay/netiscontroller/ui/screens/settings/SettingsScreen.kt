@@ -57,6 +57,7 @@ fun SettingsScreen(
     onLanguageChange: (AppLanguage) -> Unit = {},
     onThemeChange: (AppTheme) -> Unit = {},
     onOpenReboot: (() -> Unit)? = null,
+    appUpdates: (@Composable () -> Unit)? = null,
 ) {
     Column(
         modifier = modifier.fillMaxSize().pulseBackground().pulseVerticalScroll()
@@ -79,7 +80,7 @@ fun SettingsScreen(
         AppearanceSettings(appearance, onLanguageChange, onThemeChange)
         monitoringSettings?.invoke()
         ExportSection(onExport = onExport, message = exportMessage)
-        AboutAppCard()
+        AboutAppCard(appUpdates)
         Button(
             onClick = { onLogout(false) },
             modifier = Modifier.fillMaxWidth(),
@@ -90,7 +91,7 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun AboutAppCard() {
+private fun AboutAppCard(appUpdates: (@Composable () -> Unit)?) {
     NetisPanel {
         Column(Modifier.fillMaxWidth()) {
             Text(
@@ -106,6 +107,7 @@ private fun AboutAppCard() {
                 style = MaterialTheme.typography.bodyMedium,
             )
             DeveloperSocialRows()
+            appUpdates?.invoke()
         }
     }
 }
