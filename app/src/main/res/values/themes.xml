@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.NetisRouterController.Base" parent="android:Theme.Material.NoActionBar">
+    <!-- AndroidX's fingerprint dialog on older devices uses AppCompat AlertDialog. -->
+    <style name="Theme.NetisRouterController.Base" parent="Theme.AppCompat.NoActionBar">
         <item name="android:statusBarColor">#FF0C1519</item>
         <item name="android:navigationBarColor">#FF0C1519</item>
         <item name="android:windowBackground">#FF0C1519</item>

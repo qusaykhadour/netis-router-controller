@@ -12,16 +12,14 @@
 | المنصة والتوافق · Platform and compatibility | Android 8.0+ · Netis WF2409E |
 | المصدر الرسمي · Official source | [qusaykhadour/netis-router-controller](https://github.com/qusaykhadour/netis-router-controller) |
 | الموقع · Website | [Netis Router Controller](https://qusaykhadour.github.io/netis-router-controller/) |
-| الإصدار الموقّع · Signed release | [v2.0.2](https://github.com/qusaykhadour/netis-router-controller/releases/tag/v2.0.2) · `versionCode 4` |
-| سجل البناء وفحص التوقيع · Build and signature verification | [GitHub Actions #52711269023](https://github.com/qusaykhadour/netis-router-controller/actions/runs/52711269023) |
-| ملف التثبيت · Installation file | [NetisRouterController-v2.0.2-release.apk](https://github.com/qusaykhadour/netis-router-controller/releases/download/v2.0.2/NetisRouterController-v2.0.2-release.apk) |
-| حجم الملف · File size | 13.54 MiB (14,200,719 bytes) |
+| الإصدار الموقّع · Signed release | [v2.0.3](https://github.com/qusaykhadour/netis-router-controller/releases/tag/v2.0.3) · `versionCode 5` |
+| سجل البناء وفحص التوقيع · Build and signature verification | [GitHub Actions](https://github.com/qusaykhadour/netis-router-controller/actions/workflows/build-apk.yml) |
+| ملف التثبيت · Installation file | [NetisRouterController-v2.0.3-release.apk](https://github.com/qusaykhadour/netis-router-controller/releases/download/v2.0.3/NetisRouterController-v2.0.3-release.apk) |
+| حجم الملف · File size | بانتظار الملف الموقّع · Awaiting the signed APK |
 
 **SHA-256 · بصمة ملف الإصدار المنشور**
 
-```text
-3455efa12dcf83985b958b75a6f8737e3ed5bdcbe8de79ebb199daa3008c5da4
-```
+تُنشر البصمة بعد صدور الملف الموقّع. / Checksum will be recorded after publication.
 
 <div dir="rtl" lang="ar">
 

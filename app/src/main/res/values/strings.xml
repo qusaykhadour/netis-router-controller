@@ -98,6 +98,11 @@
     <string name="login_remember">Remember password for automatic login</string>
     <string name="login_show_password">Show password</string>
     <string name="login_hide_password">Hide password</string>
+    <string name="login_biometric_fill">Fill password with biometrics</string>
+    <string name="login_biometric_fill_description">Unlock the password saved for this router.</string>
+    <string name="login_biometric_save">Save password with biometrics</string>
+    <string name="login_biometric_save_description">Use your biometric to save this router password securely on this device.</string>
+    <string name="login_biometric_type_instead">Type password</string>
     <string name="login_change_router">Change router address</string>
     <string name="dialog_router_address">Router address</string>
     <string name="dialog_confirm">Confirm</string>

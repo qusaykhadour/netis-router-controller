@@ -1,5 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 412 830" width="1236" height="2490" role="img" aria-label="Sign in" font-family="Segoe UI, Tahoma, DejaVu Sans, sans-serif">
-<title>Sign in</title>
+<title>Sign in · v2.0.3</title>
+<desc>The empty password field shows a fingerprint icon when an encrypted password has been saved.</desc>
 <defs>
 <linearGradient id="ice" x2="1" y2="1">
 <stop offset="0%" stop-color="#a6f9ff" stop-opacity="1"/>
@@ -155,13 +156,13 @@
 <text x="206" y="541" font-weight="500" font-size="16" text-anchor="middle" fill="#f3f9ff">Admin password</text>
 <rect x="49" y="558" width="314" height="58" rx="17" fill="#0d1828" stroke="#2a435d" stroke-width="1"/>
 <g transform="translate(66.5 575.5) scale(0.9583333333333334)">
-<path d="M5 12Q5 10 7 10H17Q19 10 19 12V19Q19 21 17 21H7Q5 21 5 19ZM8 10V7a4 4 0 0 1 8 0V10M12 14V17" stroke="#66d8ff" fill="none" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M5 11a7 7 0 0 1 14 0v2M3 7a10 10 0 0 1 18 0M4 16l1-3M6 20q2-3 2-9a4 4 0 0 1 8 0q0 6 3 8M12 10q0 7-2 11M14 17l1 4M20 15l1 1" stroke="#66d8ff" fill="none" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" />
 </g>
-<text x="106" y="595" font-weight="500" font-size="22" text-anchor="start" fill="#f3f9ff">••••••••</text>
+<text x="106" y="593" font-weight="500" font-size="16" text-anchor="start" fill="#a1b4ca">Admin password</text>
 <g transform="translate(324 576) scale(0.9166666666666666)">
 <path d="M1.7 12Q12-3.3 22.3 12 12 27.3 1.7 12ZM9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0" stroke="#a1b4ca" fill="none" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" />
 </g>
-<rect x="49" y="639" width="314" height="54" rx="16" fill="#66d8ff" stroke="none" stroke-width="1"/>
-<text x="206" y="673" font-weight="700" font-size="18" text-anchor="middle" fill="#031c31">Sign in</text>
+<rect x="49" y="639" width="314" height="54" rx="16" fill="#66d8ff" opacity=".45"/>
+<text x="206" y="673" font-weight="700" font-size="18" text-anchor="middle" fill="#071b2c">Sign in</text>
 <text x="206" y="741" font-weight="600" font-size="17" text-anchor="middle" fill="#66d8ff">Forgot your password?</text>
 </svg>

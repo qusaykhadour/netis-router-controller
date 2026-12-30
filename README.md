@@ -6,7 +6,7 @@
   <a href="https://github.com/qusaykhadour"><img alt="GitHub — QUSAY KHADOUR" src="https://img.shields.io/badge/GitHub-QUSAY%20KHADOUR-24292F?style=for-the-badge&amp;logo=github&amp;logoColor=white"></a>
 </p>
 <p align="center">
-  <a href="https://github.com/qusaykhadour/netis-router-controller/releases/tag/v2.0.2"><img alt="Release: v2.0.2" src="https://img.shields.io/badge/Release-v2.0.2-1588bc?style=flat-square"></a>
+  <a href="https://github.com/qusaykhadour/netis-router-controller/releases/tag/v2.0.3"><img alt="Release: v2.0.3" src="https://img.shields.io/badge/Release-v2.0.3-1588bc?style=flat-square"></a>
   <a href="https://github.com/qusaykhadour/netis-router-controller/actions/workflows/build-apk.yml"><img alt="Build status on main" src="https://img.shields.io/github/actions/workflow/status/qusaykhadour/netis-router-controller/build-apk.yml?branch=main&amp;label=Build&amp;style=flat-square"></a>
   <img alt="Android 8.0+" src="https://img.shields.io/badge/Android-8.0%2B-087e65?style=flat-square&amp;logo=android&amp;logoColor=white">
   <img alt="Kotlin and Jetpack Compose" src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-3165b4?style=flat-square&amp;logo=kotlin&amp;logoColor=white">
@@ -20,14 +20,14 @@
 <p align="center">
   <b><a href="https://qusaykhadour.github.io/netis-router-controller/#demo">جرّب المحاكي · Try the live demo</a></b>
   &nbsp; · &nbsp;
-  <b><a href="https://github.com/qusaykhadour/netis-router-controller/releases/download/v2.0.2/NetisRouterController-v2.0.2-release.apk">تحميل النسخة الموقّعة · Download signed APK v2.0.2</a></b>
+  <b><a href="https://github.com/qusaykhadour/netis-router-controller/releases/download/v2.0.3/NetisRouterController-v2.0.3-release.apk">تحميل النسخة الموقّعة · Download signed APK v2.0.3</a></b>
 </p>
 
 ## جولة في التطبيق · App tour
 
-<p dir="rtl">في المحاكي، افتح «الدخول» وجرّب البصمة، ثم اضغط «تسجيل الدخول التجريبي». جرّب إخفاء الشبكة أو تفعيل شبكة الضيوف وراجع التغييرات. كل الأرقام والأجهزة تجريبية؛ لا يطلب الموقع كلمة مرور أو بصمة فعلية ولا يتصل براوترك.</p>
+<p dir="rtl">في المحاكي، افتح «الدخول» والمس أيقونة البصمة في حقل كلمة المرور، ثم اضغط «تسجيل الدخول التجريبي». جرّب إخفاء الشبكة أو تفعيل شبكة الضيوف وراجع التغييرات. كل الأرقام والأجهزة تجريبية؛ لا يطلب الموقع كلمة مرور أو بصمة فعلية ولا يتصل براوترك.</p>
 
-In the simulator, choose **Sign in → Simulate fingerprint → Sign in to demo**. Open **Wi-Fi** to hide the network or enable guest access, then review the changes. The simulator uses sample data only. It never reads a password or biometric, and never contacts your router.
+In the simulator, open **Sign in**, tap the fingerprint icon inside the password field, then choose **Sign in to demo**. Open **Wi-Fi** to hide the network or enable guest access, then review the changes. The simulator uses sample data only. It never reads a password or biometric, and never contacts your router.
 
 | الدخول · Sign in | شبكتي · Dashboard | الواي فاي · Wi-Fi |
 | :---: | :---: | :---: |
@@ -61,29 +61,25 @@ In the simulator, choose **Sign in → Simulate fingerprint → Sign in to demo*
 
 <div dir="rtl" lang="ar">
 
-1. نزّل [النسخة الموقّعة v2.0.2](https://github.com/qusaykhadour/netis-router-controller/releases/tag/v2.0.2) وافتح ملف التثبيت على هاتفك. إذا لزم إذن التثبيت من هذا المصدر، ألغِه بعد الانتهاء.
+1. نزّل [النسخة الموقّعة v2.0.3](https://github.com/qusaykhadour/netis-router-controller/releases/tag/v2.0.3) وافتح ملف التثبيت على هاتفك. إذا لزم إذن التثبيت من هذا المصدر، ألغِه بعد الانتهاء.
 2. اتصل بشبكة الراوتر الموثوقة وتحقّق من عنوان البوابة والطراز. أدخل كلمة مرور **الإدارة**، فقد تختلف عن كلمة مرور الواي فاي.
 3. راجع التغييرات قبل تأكيدها. تغيير اسم الشبكة أو كلمة المرور قد يفصل هاتفك، وقد تختلف الخيارات مع إصدار البرنامج الثابت.
 
 </div>
 
-1. Open the [signed v2.0.2 release](https://github.com/qusaykhadour/netis-router-controller/releases/tag/v2.0.2) and install the APK. If Android requires a source-specific installation permission, revoke it afterwards.
+1. Open the [signed v2.0.3 release](https://github.com/qusaykhadour/netis-router-controller/releases/tag/v2.0.3) and install the APK. If Android requires a source-specific installation permission, revoke it afterwards.
 2. Join the router’s trusted local network and check the detected gateway and model. Use the **admin password**, which may differ from the Wi-Fi password.
 3. Review changes before confirming. Changing the network name or password may disconnect your phone. Available settings depend on the firmware.
 
-**SHA-256** · `NetisRouterController-v2.0.2-release.apk` · 13.54 MiB (14,200,719 bytes)
+**SHA-256** · `NetisRouterController-v2.0.3-release.apk` · تُنشر البصمة والحجم بعد صدور الملف الموقّع. / Checksum and size will be recorded after the signed build is published.
 
-```text
-3455efa12dcf83985b958b75a6f8737e3ed5bdcbe8de79ebb199daa3008c5da4
-```
-
-[سجل الإصدار · Changelog](CHANGELOG.md) · [فحص التوقيع والبناء · Build & signature checks](https://github.com/qusaykhadour/netis-router-controller/actions/runs/52711269023)
+[سجل الإصدار · Changelog](CHANGELOG.md) · [فحص التوقيع والبناء · Build & signature checks](https://github.com/qusaykhadour/netis-router-controller/actions/workflows/build-apk.yml)
 
 ## الخصوصية والتقنيات · Privacy & engineering
 
-<p dir="rtl">يستخدم التطبيق <b>Android Credential Manager</b> لتعبئة كلمة المرور بموافقتك، ويظلّ تسجيل الدخول يدوياً. يحمي <b>Android Keystore</b> مفتاح تشفير البيانات المحفوظة محلياً. لا يمتد هذا التشفير إلى الاتصال بالراوتر: واجهة الجهاز تستخدم HTTP، فاقتصر على شبكة موثوقة ولا تكشف لوحة الإدارة للإنترنت.</p>
+<p dir="rtl">على جهاز يدعم توثيقاً بيومترياً قوياً، أدخل كلمة مرور الإدارة وسجّل الدخول مرة، ثم وافق بالبصمة على حفظها. يشفّرها التطبيق بـ<b>AES-256-GCM</b> بمفتاح عتادي في <b>Android Keystore</b> خاصّ بهذا الراوتر. في كل شاشة دخول جديدة يبدأ الحقل فارغاً؛ المسه أو اضغط البصمة داخله، وبعد التعبئة اضغط تسجيل الدخول بنفسك. إلغاء البصمة يفتح الكتابة اليدوية، ويبقى <b>Credential Manager</b> خياراً إضافياً بلا زر مستقل. راوتر Netis يستخدم HTTP؛ استخدم شبكة موثوقة ولا تكشف لوحة الإدارة على الإنترنت.</p>
 
-Android Credential Manager can fill the password with your approval. You still tap **Sign in**. Android Keystore protects the AES-GCM key used for stored credentials. **The router uses plain HTTP**: storage encryption does not protect traffic in transit. Use a trusted network and keep the admin interface off the public internet.
+On a device with a supported strong biometric, enter the admin password and sign in, then approve saving it. The per-router AES-256-GCM key is hardware-backed in Android Keystore and requires a biometric per use. Each new sign-in starts with an empty field; tap it or its fingerprint icon, then tap **Sign in** yourself. Cancel the prompt to type instead. Credential Manager remains an optional fallback without a separate button. **The router uses plain HTTP**: storage encryption does not protect traffic in transit. Use a trusted network and keep its admin interface off the public internet.
 
 - **Kotlin + Jetpack Compose** — Pulse Glass, native Arabic and English resources, mirrored navigation.
 - **Room + DataStore + WorkManager** — local history, preferences and optional background monitoring.

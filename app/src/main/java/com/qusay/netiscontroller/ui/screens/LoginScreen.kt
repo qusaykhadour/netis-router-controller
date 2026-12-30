@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import com.qusay.netiscontroller.ui.theme.NightBackground
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -61,11 +62,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.fragment.app.FragmentActivity
 import com.qusay.netiscontroller.data.prefs.AppAppearance
 import com.qusay.netiscontroller.data.prefs.AppLanguage
 import com.qusay.netiscontroller.data.prefs.AppTheme
 import com.qusay.netiscontroller.data.router.AuthState
 import com.qusay.netiscontroller.data.router.StaticHostPolicy
+import com.qusay.netiscontroller.data.security.BiometricCredentialStore
 import com.qusay.netiscontroller.R
 import com.qusay.netiscontroller.ui.components.DeveloperSocialButtons
 import com.qusay.netiscontroller.ui.components.InfoCard
@@ -97,6 +100,7 @@ internal class LoginDraftStore : ViewModel() {
         val id = UUID.randomUUID().toString()
         val password = mutableStateOf("")
         val filledAccount = mutableStateOf<String?>(null)
+        val fromBiometricVault = mutableStateOf(false)
     }
 
     private var savedDraft: Draft? = null
@@ -135,7 +139,7 @@ fun LoginScreen(
     onSplashShown: () -> Unit = {},
     onExitFinished: () -> Unit = {},
     passwordManagerId: String? = null,
-    onManagedPasswordLogin: ((String, String) -> Unit)? = null,
+    onManagedPasswordLogin: ((String, String, Boolean) -> Unit)? = null,
 ) {
     val signedIn = auth is AuthState.LoggedIn
     val hasPasswordForm = !signedIn && auth !is AuthState.NeedsInitialPassword
@@ -145,7 +149,10 @@ fun LoginScreen(
     }
     var password by draft.password
     var filledAccount by draft.filledAccount
-    var lookingUpPassword by remember(passwordManagerId) { mutableStateOf(false) }
+    var fromBiometricVault by draft.fromBiometricVault
+    var lookingUpPassword by remember(draft) { mutableStateOf(false) }
+    var triedFirstTap by remember(draft, passwordManagerId) { mutableStateOf(false) }
+    var manualEntryRequest by remember(draft) { mutableIntStateOf(0) }
     var passwordFocused by remember(detectedHost) { mutableStateOf(false) }
     var passwordVisible by remember(draft) { mutableStateOf(false) }
     var showHostDialog by remember { mutableStateOf(false) }
@@ -182,7 +189,19 @@ fun LoginScreen(
             center.animateTo(0f, tween(700, easing = LoginMoveEase))
         }
     }
-    val activity = LocalContext.current.credentialActivity()
+    val context = LocalContext.current
+    val activity = context.credentialActivity()
+    val biometricActivity = activity as? FragmentActivity
+    val vault = remember(context.applicationContext) { BiometricCredentialStore(context) }
+    var hasVaultPassword by remember(vault, draft, passwordManagerId, biometricActivity) {
+        mutableStateOf(passwordManagerId != null && biometricActivity != null &&
+            vault.hasPassword(passwordManagerId) && biometricActivity.canUseBiometricVault())
+    }
+    val unlockText = VaultPromptText(
+        stringResource(R.string.login_biometric_fill),
+        stringResource(R.string.login_biometric_fill_description),
+        stringResource(R.string.login_biometric_type_instead),
+    )
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -190,36 +209,44 @@ fun LoginScreen(
         onManagedPasswordLogin != null && hasPasswordForm }
     val currentPickerId by rememberUpdatedState(pickerId)
     val currentDraft by rememberUpdatedState(draft)
-    val openPasswordPicker: ((() -> Unit) -> Boolean)? = if (activity != null && pickerId != null) {
-        { manualEntry ->
-            if (password.isNotEmpty()) false else {
-                if (!lookingUpPassword) {
-                    lookingUpPassword = true
-                    scope.launch {
-                        try {
-                            val credential = getRouterPasswordCredential(activity, pickerId)
-                            if (currentDraft === draft && currentPickerId == pickerId && password.isEmpty()) {
-                                if (credential == null) manualEntry() else {
-                                    passwordVisible = false
-                                    filledAccount = credential.id
-                                    password = credential.password
-                                    focus.clearFocus()
-                                    keyboard?.hide()
-                                }
+    val openPasswordPicker: ((Boolean) -> Boolean)? = if (activity != null && pickerId != null) {
+        { useVault ->
+            if (!lookingUpPassword) {
+                triedFirstTap = true
+                lookingUpPassword = true
+                focus.clearFocus()
+                keyboard?.hide()
+                scope.launch {
+                    try {
+                        val value = if (useVault && biometricActivity != null) {
+                            readBiometricRouterPassword(biometricActivity, vault, pickerId, unlockText)
+                        } else getRouterPasswordCredential(activity, pickerId)?.password
+                        if (currentDraft === draft && currentPickerId == pickerId) {
+                            if (useVault) hasVaultPassword = vault.hasPassword(pickerId)
+                            if (value == null) {
+                                manualEntryRequest++
+                            } else {
+                                passwordVisible = false
+                                filledAccount = pickerId
+                                fromBiometricVault = useVault
+                                password = value
+                                focus.clearFocus()
+                                keyboard?.hide()
                             }
-                        } finally {
-                            lookingUpPassword = false
                         }
+                    } finally {
+                        lookingUpPassword = false
                     }
                 }
-                true
             }
+            true
         }
     } else null
     LaunchedEffect(passwordManagerId) {
         if (filledAccount != null && filledAccount != passwordManagerId) {
             password = ""
             filledAccount = null
+            fromBiometricVault = false
         }
     }
 
@@ -229,12 +256,12 @@ fun LoginScreen(
             passwordVisible = false
             focus.clearFocus()
             keyboard?.hide()
-            if (account == null) onLogin(password, false) else onManagedPasswordLogin?.invoke(password, account)
+            if (account == null) onLogin(password, false) else onManagedPasswordLogin?.invoke(password, account, fromBiometricVault)
         }
     }
     val dockLogin = formVisible && passwordFocused && WindowInsets.isImeVisible &&
         auth !is AuthState.NeedsInitialPassword
-    val loginAction: @Composable () -> Unit = { LoginActionButton(isLoggingIn, password.isNotBlank(), submit) }
+    val loginAction: @Composable () -> Unit = { LoginActionButton(isLoggingIn, password.isNotBlank() && !lookingUpPassword, submit) }
     LoginScene(
         formVisible = formVisible,
         leaving = signedIn,
@@ -308,16 +335,34 @@ fun LoginScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Glyph(Mark.Lock, 21, colors.onSurfaceVariant)
+                        if (hasVaultPassword) {
+                            val biometricLabel = stringResource(R.string.login_biometric_fill)
+                            Icon(
+                                Icons.Rounded.Fingerprint, biometricLabel, tint = colors.onSurfaceVariant,
+                                modifier = Modifier.size(21.dp).clickable(
+                                    enabled = openPasswordPicker != null && !lookingUpPassword,
+                                    role = Role.Button,
+                                ) { openPasswordPicker?.invoke(true) },
+                            )
+                        } else Glyph(Mark.Lock, 21, colors.onSurfaceVariant)
                         key(detectedHost) {
                             RouterPasswordField(password, {
-                                password = it
-                                if (it.isEmpty()) filledAccount = null
+                                if (it != password) {
+                                    password = it
+                                    fromBiometricVault = false
+                                    if (it.isEmpty()) filledAccount = null
+                                }
                             }, passwordLabel, !isLoggingIn, passwordVisible, Modifier.weight(1f),
-                                onFocusChanged = { passwordFocused = it }, onCredentialTap = openPasswordPicker)
+                                onFocusChanged = { passwordFocused = it },
+                                onCredentialTap = if (openPasswordPicker != null && !triedFirstTap) {
+                                    { openPasswordPicker(hasVaultPassword) }
+                                } else null,
+                                promptActive = lookingUpPassword,
+                                manualEntryRequest = manualEntryRequest,
+                            )
                         }
                         val hint = stringResource(if (passwordVisible) R.string.login_hide_password else R.string.login_show_password)
-                        IconButton(onClick = { passwordVisible = !passwordVisible }, enabled = !isLoggingIn, modifier = Modifier.semantics { contentDescription = hint }) {
+                        IconButton(onClick = { passwordVisible = !passwordVisible }, enabled = !isLoggingIn && !lookingUpPassword, modifier = Modifier.semantics { contentDescription = hint }) {
                             if (passwordVisible) Icon(Icons.Default.VisibilityOff, null) else Glyph(Mark.Eye,22,colors.onSurfaceVariant)
                         }
                     }
@@ -398,6 +443,7 @@ fun LoginScreen(
                     if (normalized != null && StaticHostPolicy.isAllowedHost(normalized)) {
                         password = ""
                         filledAccount = null
+                        fromBiometricVault = false
                         passwordVisible = false
                         showHostDialog = false
                         onConnectHost(normalized)

@@ -23,7 +23,8 @@ import androidx.core.widget.doAfterTextChanged
 
 /** Do not let Android choose the field when the window regains focus from a menu. */
 private class TapToFocusPassword(context: Context) : EditText(context) {
-    var onCredentialTap: ((() -> Unit) -> Boolean)? = null
+    var onCredentialTap: (() -> Boolean)? = null
+    private var manualEntryRequest = 0
     private var pickerGesture = false
     private var showKeyboardOnWindowFocus = false
 
@@ -42,7 +43,7 @@ private class TapToFocusPassword(context: Context) : EditText(context) {
                 MotionEvent.ACTION_UP -> {
                     pickerGesture = false
                     if (event.x >= 0f && event.x < width && event.y >= 0f && event.y < height) {
-                        if (onCredentialTap?.invoke(::focusForTyping) != true) focusForTyping()
+                        if (onCredentialTap?.invoke() != true) focusForTyping()
                     }
                 }
                 MotionEvent.ACTION_CANCEL -> pickerGesture = false
@@ -54,7 +55,7 @@ private class TapToFocusPassword(context: Context) : EditText(context) {
 
     override fun performAccessibilityAction(action: Int, arguments: Bundle?): Boolean {
         if (action == AccessibilityNodeInfo.ACTION_CLICK && canPickCredential() &&
-            onCredentialTap?.invoke(::focusForTyping) == true) return true
+            onCredentialTap?.invoke() == true) return true
         if (isEnabled && (action == AccessibilityNodeInfo.ACTION_FOCUS || action == AccessibilityNodeInfo.ACTION_CLICK)) {
             isFocusableInTouchMode = true
         }
@@ -62,6 +63,12 @@ private class TapToFocusPassword(context: Context) : EditText(context) {
     }
 
     private fun canPickCredential(): Boolean = isEnabled && !hasFocus() && length() == 0 && onCredentialTap != null
+
+    fun startManualEntryWhenRequested(request: Int) {
+        if (request == manualEntryRequest) return
+        manualEntryRequest = request
+        if (request != 0) focusForTyping()
+    }
 
     private fun focusForTyping() {
         if (!isAttachedToWindow || !isEnabled) return
@@ -106,7 +113,9 @@ internal fun RouterPasswordField(
     visible: Boolean,
     modifier: Modifier = Modifier,
     onFocusChanged: (Boolean) -> Unit = {},
-    onCredentialTap: ((() -> Unit) -> Boolean)? = null,
+    onCredentialTap: (() -> Boolean)? = null,
+    promptActive: Boolean = false,
+    manualEntryRequest: Int = 0,
 ) {
     val change by rememberUpdatedState(onPasswordChange)
     val focusChanged by rememberUpdatedState(onFocusChanged)
@@ -132,7 +141,8 @@ internal fun RouterPasswordField(
         },
         update = { field ->
             field.onCredentialTap = onCredentialTap
-            field.isEnabled = enabled
+            field.isEnabled = enabled && !promptActive
+            if (promptActive && field.hasFocus()) field.clearFocus()
             field.hint = label
             field.setTextColor(color)
             field.setHintTextColor(hintColor)
@@ -146,6 +156,7 @@ internal fun RouterPasswordField(
                 field.setText(password)
                 field.setSelection(field.length())
             }
+            if (!promptActive) field.startManualEntryWhenRequested(manualEntryRequest)
         },
     )
 }

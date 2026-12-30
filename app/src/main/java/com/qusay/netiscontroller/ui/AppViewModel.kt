@@ -110,14 +110,14 @@ class AppViewModel @Inject constructor(
         }
     }
 
-    fun login(password: String, passwordManagerId: String? = null) {
+    fun login(password: String, passwordManagerId: String? = null, fromBiometricVault: Boolean = false) {
         if (password.isBlank() || session.authState.value is AuthState.LoggedIn) return
         if (!isLoggingIn.compareAndSet(false, true)) return
         viewModelScope.launch {
             try {
                 loginFailure.value = null
                 val result = repo.login(password, remember = false, passwordManagerId = passwordManagerId) { target, verified ->
-                    passwordSaveRequests.trySend(RouterPasswordSave(verified, target.passwordManagerId(), password))
+                    if (!fromBiometricVault) passwordSaveRequests.trySend(RouterPasswordSave(verified, target.passwordManagerId(), password))
                 }
                 if (result is ApiResult.Failure) {
                     loginFailure.value = if (session.authState.value is AuthState.NeedsInitialPassword) {

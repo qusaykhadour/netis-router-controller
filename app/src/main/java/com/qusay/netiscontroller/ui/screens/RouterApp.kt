@@ -32,6 +32,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -56,10 +57,12 @@ import androidx.navigation.compose.rememberNavController
 import com.qusay.netiscontroller.R
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
+import androidx.fragment.app.FragmentActivity
 import com.qusay.netiscontroller.data.prefs.AppAppearance
 import com.qusay.netiscontroller.data.prefs.AppLanguage
 import com.qusay.netiscontroller.data.prefs.AppTheme
 import com.qusay.netiscontroller.data.router.AuthState
+import com.qusay.netiscontroller.data.security.BiometricCredentialStore
 import com.qusay.netiscontroller.domain.devices.KnownDeviceView
 import com.qusay.netiscontroller.domain.model.RefreshResult
 import com.qusay.netiscontroller.domain.model.RouterRepositoryState
@@ -92,8 +95,11 @@ import com.qusay.netiscontroller.ui.screens.usage.EmptyUsageScreen
 import com.qusay.netiscontroller.ui.screens.usage.UsageScreen
 import com.qusay.netiscontroller.ui.screens.wifi.WifiScreen
 import com.qusay.netiscontroller.ui.theme.RouterPresentation
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun RouterApp(viewModel: AppViewModel = hiltViewModel()) {
@@ -101,15 +107,10 @@ fun RouterApp(viewModel: AppViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
     val loggedIn = uiState.auth is AuthState.LoggedIn
-    val activity = LocalContext.current.credentialActivity()
-    LaunchedEffect(viewModel, activity) {
-        if (activity == null) return@LaunchedEffect
-        viewModel.passwordSaves.collect { request ->
-            if (!activity.isFinishing && viewModel.canOfferPasswordSave(request)) {
-                offerRouterPasswordSave(activity, request.id, request.password)
-            }
-        }
-    }
+    val context = LocalContext.current
+    val activity = context.credentialActivity() as? FragmentActivity
+    val vault = remember(context.applicationContext) { BiometricCredentialStore(context) }
+    val scope = rememberCoroutineScope()
     val devicesViewModel: DevicesTabViewModel = hiltViewModel()
     val devices by devicesViewModel.devices.collectAsStateWithLifecycle()
     val todayUsage by devicesViewModel.todayUsage.collectAsStateWithLifecycle()
@@ -141,6 +142,21 @@ fun RouterApp(viewModel: AppViewModel = hiltViewModel()) {
     val reader: PulseReader = hiltViewModel()
     CompositionLocalProvider(LocalPulseReader provides reader) {
     RouterPresentation(appearance) {
+        val savePrompt by rememberUpdatedState(VaultPromptText(
+            stringResource(R.string.login_biometric_save),
+            stringResource(R.string.login_biometric_save_description),
+            stringResource(R.string.cancel),
+        ))
+        LaunchedEffect(viewModel, activity, vault) {
+            if (activity == null) return@LaunchedEffect
+            viewModel.passwordSaves.collect { request ->
+                if (viewModel.canOfferPasswordSave(request)) {
+                    saveVerifiedRouterPassword(activity, vault, request.id, request.password, savePrompt) {
+                        viewModel.canOfferPasswordSave(request)
+                    }
+                }
+            }
+        }
         val exportLocale = LocalConfiguration.current.locales[0]
         val snackbar = remember { SnackbarHostState() }
         val errorMessage by rememberUpdatedState(stringResource(R.string.appearance_save_failed))
@@ -158,7 +174,12 @@ fun RouterApp(viewModel: AppViewModel = hiltViewModel()) {
                 onManagedPasswordLogin = viewModel::login,
                 onConnectHost = viewModel::connectToHost,
                 onRetry = viewModel::retry,
-                onLogout = viewModel::logout,
+                onLogout = { clearSavedPassword ->
+                    if (!clearSavedPassword) viewModel.logout(false) else scope.launch {
+                        withContext(Dispatchers.IO) { vault.forgetAll() }
+                        viewModel.logout(true)
+                    }
+                },
                 onPoll = viewModel::pollOnce,
                 devices = if (loggedIn) devices else emptyList(),
                 todayUsage = if (loggedIn) todayUsage else null,
@@ -212,7 +233,7 @@ fun RouterAppContent(
     appearance: AppAppearance = AppAppearance(),
     onLanguageChange: (AppLanguage) -> Unit = {},
     onThemeChange: (AppTheme) -> Unit = {},
-    onManagedPasswordLogin: ((String, String) -> Unit)? = null,
+    onManagedPasswordLogin: ((String, String, Boolean) -> Unit)? = null,
 ) {
     val signedIn = uiState.auth is AuthState.LoggedIn
     var splashShown by rememberSaveable { mutableStateOf(false) }

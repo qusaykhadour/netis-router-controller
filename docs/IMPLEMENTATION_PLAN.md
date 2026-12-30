@@ -1550,7 +1550,7 @@ sealed interface RestoreResult { data class Success(val devicesUpdated: Int, val
 ### المهمة 5.5 — بناء APK النهائي + CI + اختبار الترقية
 
 **Files:**
-- Modify: `.github/workflows/build-apk.yml` (تأكد أن CI يبني `assembleDebug` + `testDebugUnitTest` + `assembleRelease`؛ يرفع APK كـ artifact/release؛ إصدار جديد `v2.0.0` أو حسب ما يراه المستخدم)
+- Modify: `.github/workflows/build-apk.yml` (خطة البناء الأصلية: اختبار وتجميع ورفع APK؛ لمسار الإصدار الحالي راجع [تسليم v2.0.3](archive/HANDOFF.md).)
 - Modify: `app/build.gradle.kts` (الإصدار النهائي `versionName`/`versionCode`؛ توقيع release: إن لم يوجد keystore للإصدار استخدم debug signing مؤقت مع توضيح للمستخدم — لا تخترع مفاتيح)
 - Modify: `CHANGELOG.md` إن وُجد
 
@@ -1579,4 +1579,3 @@ sealed interface RestoreResult { data class Success(val devicesUpdated: Int, val
 6. بعد كل مرحلة أبلغ المستخدم بالعربية بملخص: ما نُفّذ، ما اختُبر حياً (بالأرقام)، ما بقي غير مختبر، وما التالي.
 
 *انتهت الخطة.*
-

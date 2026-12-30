@@ -171,6 +171,9 @@ h1 strong {display:block;font-weight:inherit;color:var(--blue);background:linear
 .login-top button:first-of-type {margin-inline-start:auto;color:var(--blue)}
 .login .art {height:clamp(150px,23svh,224px);margin:0 auto;object-fit:contain}
 .login .ph-btn {margin:12px 0}
+.login .ph-btn:disabled {opacity:.5;cursor:default}
+.demo-password {display:flex;align-items:center;gap:12px;width:100%;min-height:52px;margin-top:10px;padding-inline:14px;border:1px solid var(--edge);border-radius:16px;background:var(--panel);text-align:start;color:var(--muted)}
+.demo-password .icon {flex:none;color:var(--blue)}
 .login bdi {display:block;font-size:14px;color:var(--muted);margin:6px auto 19px}
 .login-socials {display:flex;justify-content:center;gap:10px}
 .login-socials .round {width:44px;min-height:44px;color:var(--blue)}

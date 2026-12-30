@@ -10,7 +10,7 @@ let arabic = navigator.language.toLowerCase().startsWith('ar');
 let light = false;
 let paused = motion.matches;
 const t = (en, ar) => arabic ? ar : en;
-const appVersion = 'v2.0.2';
+const appVersion = 'v2.0.3';
 const developerProfiles = [
   ['facebook', 'https://www.facebook.com/QUSAY.KHADOUR', 'Facebook', 'فيسبوك'],
   ['github', 'https://github.com/qusaykhadour', 'GitHub', 'جيت هب']
@@ -148,8 +148,10 @@ function login() {
     <img class="art" src="assets/router.svg" width="412" height="280" alt="Netis WF2409E">
     <h2>${t('Welcome back','أهلاً بعودتك')}</h2><bdi dir="ltr">Netis WF2409E · 192.168.1.1</bdi>
     <small>${t('Demo only. No password or biometric data needed.','تجربة فقط. لا حاجة لكلمة مرور أو بصمة حقيقية.')}</small>
-    ${button('fingerprint', icon('fingerprint') + (state.filled ? t('•••••••• · Filled','•••••••• · تمت التعبئة') : t('Simulate fingerprint','جرّب البصمة')), true)}
-    ${button('signin', t('Sign in to demo','تسجيل الدخول التجريبي'))}
+    <button type="button" class="demo-password" data-act="fingerprint" aria-label="${t('Simulate fingerprint autofill','محاكاة تعبئة كلمة المرور بالبصمة')}">
+      ${icon('fingerprint')}<span>${state.filled ? '••••••••' : t('Admin password','كلمة مرور الإدارة')}</span>
+    </button>
+    <button type="button" class="ph-btn" data-act="signin"${state.filled ? '' : ' disabled'}>${t('Sign in to demo','تسجيل الدخول التجريبي')}</button>
     <div class="login-socials">${developerProfiles.map(profile => developerLink(profile)).join('')}</div></div>`;
 }
 function home() {
@@ -273,7 +275,7 @@ document.addEventListener('click', event => {
     case 'motion': paused = !paused; appearance(); return;
     case 'reset': state = initialState(); go('home'); notify(t('Demo reset','تمت إعادة ضبط المحاكي')); return;
     case 'fingerprint': state.filled = true; notify(t('Demo unlocked. Tap Sign in.','تمت التعبئة التجريبية. اضغط تسجيل الدخول.')); break;
-    case 'signin': go('home'); return;
+    case 'signin': if (state.filled) go('home'); return;
     case 'hidden': case 'guest': state.draft[act] = !state.draft[act]; break;
     case 'review': go('review'); return;
     case 'save': state.saved = {...state.draft}; go('wifi'); notify(t('Applied to demo only','طُبّقت على المحاكي فقط')); return;

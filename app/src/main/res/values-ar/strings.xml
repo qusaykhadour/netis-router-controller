@@ -98,6 +98,11 @@
     <string name="login_remember">تذكّر كلمة المرور للدخول التلقائي</string>
     <string name="login_show_password">إظهار كلمة المرور</string>
     <string name="login_hide_password">إخفاء كلمة المرور</string>
+    <string name="login_biometric_fill">تعبئة كلمة المرور بالبصمة</string>
+    <string name="login_biometric_fill_description">افتح كلمة المرور المحفوظة لهذا الراوتر.</string>
+    <string name="login_biometric_save">حفظ كلمة المرور بالبصمة</string>
+    <string name="login_biometric_save_description">أكّد بالبصمة لحفظ كلمة مرور هذا الراوتر بأمان على هذا الجهاز.</string>
+    <string name="login_biometric_type_instead">كتابة كلمة المرور</string>
     <string name="login_change_router">تغيير عنوان الراوتر</string>
     <string name="dialog_router_address">عنوان الراوتر</string>
     <string name="dialog_confirm">تأكيد</string>
