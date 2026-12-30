@@ -1,5 +1,3 @@
-import java.util.Properties
-
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -7,10 +5,8 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
-val releaseSigningPropertiesFile = rootProject.layout.projectDirectory.file("signing/keystore.properties")
-val releaseSigningProperties = providers.fileContents(releaseSigningPropertiesFile).asText.orNull?.let { contents ->
-    Properties().apply { contents.reader().use { load(it) } }
-}
+val releaseKeystorePath = providers.environmentVariable("KEYSTORE_FILE").orNull
+    ?.takeIf { it.isNotBlank() }
 
 android {
     namespace = "com.qusay.netiscontroller"
@@ -20,8 +16,8 @@ android {
         applicationId = "com.qusay.netiscontroller"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "2.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -30,27 +26,27 @@ android {
     }
 
     signingConfigs {
-        releaseSigningProperties?.let { properties ->
+        releaseKeystorePath?.let { keystorePath ->
             create("release") {
-                fun required(name: String): String = properties.getProperty(name)
+                fun requiredEnv(name: String): String = providers.environmentVariable(name).orNull
                     ?.takeIf { it.isNotBlank() }
-                    ?: error("Missing $name in signing/keystore.properties")
+                    ?: error("Missing release signing environment variable: $name")
 
-                storeFile = rootProject.file("signing/netis-router-controller.jks").also { file ->
-                    check(file.isFile) { "Netis release keystore is missing from signing/" }
+                storeFile = rootProject.file(keystorePath).also { file ->
+                    check(file.isFile) { "KEYSTORE_FILE does not point to a keystore file" }
                 }
                 storeType = "JKS"
-                storePassword = required("storePassword")
-                keyAlias = required("keyAlias")
-                keyPassword = required("keyPassword")
+                storePassword = requiredEnv("KEYSTORE_PASSWORD")
+                keyAlias = requiredEnv("KEY_ALIAS")
+                keyPassword = requiredEnv("KEY_PASSWORD")
             }
         }
     }
 
     buildTypes {
         release {
-            // Clean checkouts can build unsigned artifacts; never fall back to the debug key.
-            releaseSigningProperties?.let { signingConfig = signingConfigs.getByName("release") }
+            // CI rejects unsigned artifacts; never fall back to the debug key.
+            if (releaseKeystorePath != null) signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
