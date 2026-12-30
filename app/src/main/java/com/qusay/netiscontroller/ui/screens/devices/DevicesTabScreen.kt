@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -117,7 +116,7 @@ fun DevicesTabContent(
     }
     val listState = rememberLazyListState()
     LazyColumn(
-        modifier = modifier.fillMaxSize().imePadding().pulseLazyScrollFade(listState),
+        modifier = modifier.fillMaxSize().pulseLazyScrollFade(listState),
         state = listState,
         contentPadding = PaddingValues(top = 22.dp, bottom = PulseScrollBottomPadding),
     ) {

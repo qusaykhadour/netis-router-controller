@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.MonitorHeart
@@ -58,7 +57,7 @@ fun SettingsScreen(
     onOpenReboot: (() -> Unit)? = null,
 ) {
     Column(
-        modifier = modifier.fillMaxSize().pulseBackground().imePadding().pulseVerticalScroll()
+        modifier = modifier.fillMaxSize().pulseBackground().pulseVerticalScroll()
             .padding(start = 17.dp, end = 17.dp, top = 22.dp, bottom = PulseScrollBottomPadding),
         verticalArrangement = Arrangement.spacedBy(9.dp),
     ) {

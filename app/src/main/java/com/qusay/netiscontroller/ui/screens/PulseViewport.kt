@@ -7,6 +7,10 @@ import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -74,6 +78,7 @@ internal fun Modifier.pulseLazyScrollFade(state: LazyListState): Modifier = puls
     },
 )
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Modifier.pulseScrollFade(
     distanceFromTop: () -> Float,
@@ -81,6 +86,8 @@ private fun Modifier.pulseScrollFade(
     blur: Boolean = true,
 ): Modifier {
     val tint = MaterialTheme.colorScheme.background
+    val ime = WindowInsets.ime
+    val target = WindowInsets.imeAnimationTarget
     return graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithCache {
         val edge = minOf(40.dp.toPx(), size.height / 6f)
         val bottom = size.height - edge
@@ -93,14 +100,19 @@ private fun Modifier.pulseScrollFade(
         val topFade = Brush.verticalGradient(falloff, 0f, edge)
         val bottomFade = Brush.verticalGradient(falloff.asReversed(), bottom, size.height)
         val capture = if (blur && Build.VERSION.SDK_INT >= 31 && edge > 0f && size.width > 0f) {
-            PulseBlur(size.width.roundToInt(), size.height.roundToInt(), edge, 7.dp.toPx())
+            val width = size.width.roundToInt()
+            val height = size.height.roundToInt()
+            val radius = 7.dp.toPx()
+            lazy(LazyThreadSafetyMode.NONE) { PulseBlur(width, height, edge, radius) }
         } else null
         onDrawWithContent {
             val top = if (edge > 0f) (distanceFromTop() / edge).coerceIn(0f, 1f) else 0f
             val end = if (edge > 0f) (distanceFromBottom() / edge).coerceIn(0f, 1f) else 0f
+            // Keep the fade, but avoid rebuilding and recording blur layers during IME resize.
             if (Build.VERSION.SDK_INT >= 31 && capture != null && (top > 0f || end > 0f) &&
+                ime.getBottom(this) == target.getBottom(this) &&
                 drawContext.canvas.nativeCanvas.isHardwareAccelerated) {
-                capture.draw(this, top, end)
+                capture.value.draw(this, top, end)
             } else {
                 drawContent()
             }

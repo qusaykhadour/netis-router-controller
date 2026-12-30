@@ -70,7 +70,7 @@ internal class BandwidthViewModel @Inject constructor(
     vm: BandwidthViewModel = hiltViewModel()) {
     LaunchedEffect(vm) { vm.refresh() }
     val c=MaterialTheme.colorScheme
-    Column(Modifier.fillMaxSize().pulseBackground().imePadding().pulseVerticalScroll()
+    Column(Modifier.fillMaxSize().pulseBackground().pulseVerticalScroll()
         .padding(start = 21.dp, end = 21.dp, top = 22.dp, bottom = PulseScrollBottomPadding),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {

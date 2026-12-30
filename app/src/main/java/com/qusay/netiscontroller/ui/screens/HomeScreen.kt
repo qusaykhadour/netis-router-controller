@@ -260,7 +260,7 @@ private val late = CubicBezierEasing(.17f,.68f,.23f,1.04f)
         PulseRoutes.GUEST->R.string.wifi_guest_networks
         else->R.string.pulse_blacklist
     }
-    Column(Modifier.fillMaxSize().pulseBackground().imePadding().pulseVerticalScroll()
+    Column(Modifier.fillMaxSize().pulseBackground().pulseVerticalScroll()
         .padding(start = 17.dp, end = 17.dp, top = 22.dp, bottom = PulseScrollBottomPadding),
         verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Text(stringResource(title),fontSize=26.sp,fontWeight=FontWeight.Bold,color=c.onBackground,modifier=Modifier.pulseIn().padding(vertical=10.dp))

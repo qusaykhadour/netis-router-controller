@@ -74,7 +74,7 @@ internal val LocalPulseCanvas = staticCompositionLocalOf { false }
     if (LocalPulseCanvas.current && !force) return this
     val c = MaterialTheme.colorScheme
     val dark = c.background == NightBackground
-    return drawWithCache {
+    return graphicsLayer().drawWithCache {
         val w = size.width; val h = size.height
         val base = if (dark) listOf(Color(0xff0b182a),Color(0xff060e19)) else listOf(c.background,c.background)
         val center = Offset(w*.68f,0f)

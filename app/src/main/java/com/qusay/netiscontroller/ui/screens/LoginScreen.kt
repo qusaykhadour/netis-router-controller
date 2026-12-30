@@ -20,7 +20,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -41,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -51,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -451,27 +452,25 @@ private fun LoginScene(
     footer: (@Composable () -> Unit)?,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val windowHeight = maxHeight
-        val density = LocalDensity.current
+    var viewportHeight by remember { mutableIntStateOf(0) }
+    Box(Modifier.fillMaxSize().onSizeChanged { viewportHeight = it.height }) {
         val direction = LocalLayoutDirection.current
-        val safe = WindowInsets.safeDrawing
-        val safeTop = safe.getTop(density)
-        val centerShiftX = (safe.getRight(density, direction) - safe.getLeft(density, direction)) / 2f
+        val safe = WindowInsets.systemBars.union(WindowInsets.displayCutout)
         if (leaving || !LocalPulseCanvas.current) {
             Spacer(Modifier.matchParentSize().graphicsLayer { alpha = 1f - reveal() }.pulseBackground(force = true))
         }
-        Column(Modifier.fillMaxSize().imePadding().safeDrawingPadding()) {
+        Column(Modifier.fillMaxSize().windowInsetsPadding(safe)) {
             val viewport = Modifier.weight(1f).fillMaxWidth()
             Box(when {
                 footer != null -> viewport.clipToBounds()
                 formVisible -> viewport.pulseScrollEdges(scroll, blur = false)
                 else -> viewport
             }) {
-                // Dock inside the safe content area, but use the full window's center for both transitions.
+                // Layer reads keep viewport and scroll updates out of the composition phase.
                 RouterArt(verifying, Modifier.align(Alignment.TopCenter).graphicsLayer {
                     val anchoredY = LoginTopPadding.toPx() + LoginUtilityHeight.toPx() - artScrollOffset()
-                    val windowCenterY = windowHeight.toPx() / 2f - safeTop - size.height / 2f
+                    val windowCenterY = viewportHeight / 2f - safe.getTop(this) - size.height / 2f
+                    val centerShiftX = (safe.getRight(this, direction) - safe.getLeft(this, direction)) / 2f
                     val progress = center()
                     val exit = reveal()
                     translationY = lerp(anchoredY, windowCenterY, progress)

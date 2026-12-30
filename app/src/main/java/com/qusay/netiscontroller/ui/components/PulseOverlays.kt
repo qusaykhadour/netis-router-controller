@@ -17,9 +17,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -41,14 +41,17 @@ private val overlayShape = RoundedCornerShape(20.dp)
     pulseGlassSurface(RoundedCornerShape(radius))
 
 @Composable internal fun Modifier.pulseGlassSurface(shape: RoundedCornerShape): Modifier =
-    clip(shape).pulseGlassPaint(shape)
+    graphicsLayer { this.shape = shape; clip = true }.pulseGlassPaint(shape)
 
 /** For a container that already clips to its shape before applying interaction modifiers. */
 @Composable internal fun Modifier.pulseGlassPaint(shape: RoundedCornerShape): Modifier {
     val c = MaterialTheme.colorScheme
-    val tint = if (c.background == NightBackground) listOf(Color(0xe0152538), Color(0xd6111e2f))
-    else listOf(c.surface.copy(alpha = .98f), c.surface.copy(alpha = .83f))
-    return pulseRim(shape, c.outlineVariant).background(Brush.linearGradient(tint), shape)
+    val dark = c.background == NightBackground
+    val glass = remember(dark, c.surface) {
+        Brush.linearGradient(if (dark) listOf(Color(0xe0152538), Color(0xd6111e2f))
+            else listOf(c.surface.copy(alpha = .98f), c.surface.copy(alpha = .83f)))
+    }
+    return pulseRim(shape, c.outlineVariant).background(glass, shape)
 }
 
 @Composable internal fun PulseDropdownPopup(expanded: Boolean, onDismissRequest: () -> Unit,
@@ -107,9 +110,9 @@ private val overlayShape = RoundedCornerShape(20.dp)
       val configuration = LocalConfiguration.current
       val direction = LocalLayoutDirection.current
      Dialog(onDismissRequest, properties = DialogProperties(
-         usePlatformDefaultWidth = !wide && !acceptsTextInput,
-         decorFitsSystemWindows = !acceptsTextInput,
-         dismissOnClickOutside = !acceptsTextInput,
+         usePlatformDefaultWidth = false,
+         decorFitsSystemWindows = false,
+         dismissOnClickOutside = false,
      )) {
           // A dialog has its own Android window. Use the caller's locale from the first composition.
           CompositionLocalProvider(LocalContext provides context, LocalConfiguration provides configuration,
@@ -145,23 +148,21 @@ private val overlayShape = RoundedCornerShape(20.dp)
                      }
                  }
              }
-             if (acceptsTextInput) {
-                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                     Box(Modifier.matchParentSize().pointerInput(onDismissRequest) {
-                         detectTapGestures { onDismissRequest() }
-                     })
-                     Box(Modifier.fillMaxSize().imePadding().safeDrawingPadding()
-                         .padding(horizontal = if (wide) 12.dp else 24.dp, vertical = 8.dp),
-                         contentAlignment = Alignment.Center) {
-                         panel(Modifier.widthIn(max = 400.dp).pointerInput(Unit) {
-                             // Blank space inside the panel must not click through to the backdrop.
-                             awaitPointerEventScope { while (true) awaitPointerEvent() }
-                         })
-                     }
-                 }
-             } else {
-                 panel(if (wide) Modifier.padding(horizontal = 12.dp).widthIn(max = 400.dp) else Modifier)
-             }
+              Box(Modifier.fillMaxSize()) {
+                  Box(Modifier.matchParentSize().pointerInput(onDismissRequest) {
+                      detectTapGestures { onDismissRequest() }
+                  })
+                  ImeViewport(
+                      modifier = Modifier.windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))
+                          .padding(horizontal = if (wide) 12.dp else 24.dp, vertical = 8.dp),
+                      contentAlignment = Alignment.Center,
+                  ) {
+                      panel(Modifier.widthIn(max = 400.dp).pointerInput(Unit) {
+                          // Blank space inside the panel must not click through to the backdrop.
+                          awaitPointerEventScope { while (true) awaitPointerEvent() }
+                      })
+                  }
+              }
          }
     }
 }

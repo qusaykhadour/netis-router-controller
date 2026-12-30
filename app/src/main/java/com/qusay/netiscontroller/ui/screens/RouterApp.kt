@@ -9,14 +9,18 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
@@ -64,6 +68,7 @@ import com.qusay.netiscontroller.domain.usage.DateRange
 import com.qusay.netiscontroller.domain.usage.UsageSummary
 import com.qusay.netiscontroller.ui.AppUiState
 import com.qusay.netiscontroller.ui.AppViewModel
+import com.qusay.netiscontroller.ui.components.ImeViewport
 import com.qusay.netiscontroller.ui.components.NotificationPermissionEffect
 import com.qusay.netiscontroller.ui.components.PulseHeroGutter
 import com.qusay.netiscontroller.ui.components.StatusBanner
@@ -176,7 +181,9 @@ fun RouterApp(viewModel: AppViewModel = hiltViewModel()) {
                 onLanguageChange = viewModel::setAppLanguage,
                 onThemeChange = viewModel::setAppTheme,
             )
-            SnackbarHost(snackbar, Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(12.dp)) { data ->
+            val topInsets = WindowInsets.statusBars.union(WindowInsets.displayCutout)
+                .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+            SnackbarHost(snackbar, Modifier.align(Alignment.TopCenter).windowInsetsPadding(topInsets).padding(12.dp)) { data ->
                 Text(data.visuals.message, Modifier.pulseGlassSurface(20.dp).padding(horizontal = 16.dp, vertical = 12.dp),
                     color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium)
             }
@@ -211,50 +218,53 @@ fun RouterAppContent(
     var splashShown by rememberSaveable { mutableStateOf(false) }
     var loginExitFinished by remember { mutableStateOf(signedIn && splashShown) }
     LaunchedEffect(signedIn) { if (!signedIn) loginExitFinished = false }
-    Box(Modifier.fillMaxSize().pulseBackground()) {
-        CompositionLocalProvider(LocalPulseCanvas provides true) {
-            if (signedIn) {
-                val home = if (loginExitFinished) Modifier else Modifier.clearAndSetSemantics { }
-                Box(home.fillMaxSize()) {
-                    LoggedInScaffold(
-                        repository = uiState.repository,
-                        devices = devices,
-                        todayUsage = todayUsage,
-                        lastSampleAt = lastSampleAt,
-                        usageScreen = usageScreen,
-                        exportMessage = exportMessage,
-                        onExport = onExport,
+    Box(Modifier.fillMaxSize()) {
+        Spacer(Modifier.matchParentSize().pulseBackground())
+        ImeViewport {
+            CompositionLocalProvider(LocalPulseCanvas provides true) {
+                if (signedIn) {
+                    val home = if (loginExitFinished) Modifier else Modifier.clearAndSetSemantics { }
+                    Box(home.fillMaxSize()) {
+                        LoggedInScaffold(
+                            repository = uiState.repository,
+                            devices = devices,
+                            todayUsage = todayUsage,
+                            lastSampleAt = lastSampleAt,
+                            usageScreen = usageScreen,
+                            exportMessage = exportMessage,
+                            onExport = onExport,
+                            onRetry = onRetry,
+                            onLogout = onLogout,
+                            onToggleMacFilter = onToggleMacFilter,
+                            macFilterActionRunning = macFilterActionRunning,
+                            monitoringSettings = monitoringSettings,
+                            appearance = appearance,
+                            onLanguageChange = onLanguageChange,
+                            onThemeChange = onThemeChange,
+                        )
+                    }
+                }
+                if (!signedIn || !loginExitFinished) {
+                    LoginScreen(
+                        auth = uiState.auth,
+                        isLoggingIn = uiState.isLoggingIn || signedIn,
+                        failure = uiState.loginFailure,
+                        detectedHost = uiState.detectedHost,
+                        detectedModel = uiState.detectedModel,
+                        detectedVersion = uiState.detectedVersion,
+                        onLogin = onLogin,
+                        onConnectHost = onConnectHost,
                         onRetry = onRetry,
-                        onLogout = onLogout,
-                        onToggleMacFilter = onToggleMacFilter,
-                        macFilterActionRunning = macFilterActionRunning,
-                        monitoringSettings = monitoringSettings,
                         appearance = appearance,
                         onLanguageChange = onLanguageChange,
                         onThemeChange = onThemeChange,
+                        showSplash = !splashShown,
+                        onSplashShown = { splashShown = true },
+                        onExitFinished = { loginExitFinished = true },
+                        passwordManagerId = uiState.passwordManagerId,
+                        onManagedPasswordLogin = onManagedPasswordLogin,
                     )
                 }
-            }
-            if (!signedIn || !loginExitFinished) {
-                LoginScreen(
-                    auth = uiState.auth,
-                    isLoggingIn = uiState.isLoggingIn || signedIn,
-                    failure = uiState.loginFailure,
-                    detectedHost = uiState.detectedHost,
-                    detectedModel = uiState.detectedModel,
-                    detectedVersion = uiState.detectedVersion,
-                    onLogin = onLogin,
-                    onConnectHost = onConnectHost,
-                    onRetry = onRetry,
-                    appearance = appearance,
-                    onLanguageChange = onLanguageChange,
-                    onThemeChange = onThemeChange,
-                    showSplash = !splashShown,
-                    onSplashShown = { splashShown = true },
-                    onExitFinished = { loginExitFinished = true },
-                    passwordManagerId = uiState.passwordManagerId,
-                    onManagedPasswordLogin = onManagedPasswordLogin,
-                )
             }
         }
     }

@@ -27,11 +27,31 @@ jobs:
           distribution: 'temurin'
           cache: gradle
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-34 build-tools;34.0.0'
+          log-accepted-android-sdk-licenses: false
+
+      - name: Export and check Android SDK tools
+        shell: bash
+        run: |
+          printf '%s\n' "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          for tool_dir in "$ANDROID_HOME"/build-tools/*; do
+            if [[ -d "$tool_dir" ]]; then
+              printf '%s\n' "$tool_dir" >> "$GITHUB_PATH"
+            fi
+          done
+          # Prefer the same build-tools version used for the release verification gate.
+          printf '%s\n' "$ANDROID_HOME/build-tools/34.0.0" >> "$GITHUB_PATH"
+          sdkmanager --version
+          test -x "$ANDROID_HOME/build-tools/34.0.0/apksigner"
+
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Install Android SDK packages
-        run: sdkmanager 'platforms;android-34' 'build-tools;34.0.0'
+      - name: Test IME relocation policy
+        run: ./gradlew testReleaseUnitTest --tests 'com.qusay.netiscontroller.ui.components.ImeRelocationTest' --no-daemon --no-configuration-cache
 
       - name: Decode release keystore
         shell: bash
@@ -71,7 +91,15 @@ jobs:
             echo '::error::Signed release APK is missing or empty'
             exit 1
           fi
-          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose "$apk"
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose --print-certs "$apk"
+          package_info=$("$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$apk" | awk '/^package: / { line = $0 } END { print line }')
+          test -n "$package_info"
+          printf '%s\n' "$package_info"
+          if [[ "$GITHUB_REF_TYPE" == tag && "$package_info" != *"versionName='${GITHUB_REF_NAME#v}'"* ]]; then
+            echo '::error::APK versionName does not match the release tag'
+            exit 1
+          fi
+          sha256sum "$apk"
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4

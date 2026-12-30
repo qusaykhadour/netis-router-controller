@@ -66,7 +66,7 @@ internal fun NetworkEditor(state: RouterRepositoryState, route: String, open: (S
         else -> null
     }) }
     val c = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxSize().pulseBackground().imePadding().pulseVerticalScroll()
+    Column(Modifier.fillMaxSize().pulseBackground().pulseVerticalScroll()
         .padding(start = 17.dp, end = 17.dp, top = 22.dp, bottom = PulseScrollBottomPadding),
         verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Row(Modifier.fillMaxWidth().pulseIn(), verticalAlignment = Alignment.CenterVertically) {

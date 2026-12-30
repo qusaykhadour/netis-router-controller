@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -88,7 +87,7 @@ internal fun RouterToolsContent(
     val clipboard = LocalClipboardManager.current
 
     Column(
-        modifier = Modifier.fillMaxSize().pulseBackground().imePadding().pulseVerticalScroll()
+        modifier = Modifier.fillMaxSize().pulseBackground().pulseVerticalScroll()
             .padding(start = PulseHeroGutter, end = PulseHeroGutter, top = 22.dp, bottom = PulseScrollBottomPadding),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(9.dp),
