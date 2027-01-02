@@ -5,6 +5,7 @@ import com.qusay.netiscontroller.data.prefs.AppTheme
 import com.qusay.netiscontroller.data.router.AuthState
 import com.qusay.netiscontroller.data.router.BaseInfo
 import com.qusay.netiscontroller.data.router.RouterState
+import com.qusay.netiscontroller.data.security.BiometricRouterHint
 import com.qusay.netiscontroller.domain.model.RefreshResult
 import com.qusay.netiscontroller.ui.demo.DemoRouterFixtures
 import com.qusay.netiscontroller.ui.demo.DemoStage
@@ -69,6 +70,25 @@ class DemoCancellationTest : DemoModeFixture() {
 
     @Test fun `cancelled bootstrap does not publish a late discovered router`() = checkLateDiscovery(manual = false)
     @Test fun `cancelled manual connect does not publish a late discovered router`() = checkLateDiscovery(manual = true)
+
+    @Test fun `pending manual connect keeps the saved hint on its original router`() = runTest(testDispatcher) {
+        val saved = BiometricRouterHint("admin@192.168.1.1/saved", "192.168.1.1", "WF2409E")
+        biometricRouterHints.hint = saved
+        val reply = CompletableDeferred<Unit>()
+        beforeBaseResult = { reply.await() }
+        discoveredBase = BaseInfo(DemoRouterFixtures.identity.copy(passwdRaw = "0"), true, emptyList())
+        val vm = createViewModel()
+        vm.connectToHost("192.168.1.10")
+        testScheduler.runCurrent()
+        assertEquals(saved.lastRouterAddress, vm.uiState.value.detectedHost)
+        assertEquals(saved.lastRouterModel, vm.uiState.value.detectedModel)
+        assertEquals(saved.lastBiometricRouterKey, vm.uiState.value.passwordManagerId)
+
+        reply.complete(Unit)
+        testScheduler.runCurrent()
+        assertEquals("192.168.1.10", vm.uiState.value.detectedHost)
+        assertNull(vm.uiState.value.passwordManagerId)
+    }
 
     private fun checkLateDiscovery(manual: Boolean) = runTest(testDispatcher) {
         val host = "192.168.1.10"
