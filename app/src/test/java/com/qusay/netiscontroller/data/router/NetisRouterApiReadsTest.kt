@@ -1,6 +1,7 @@
 package com.qusay.netiscontroller.data.router
 
-import com.google.gson.Gson
+import com.qusay.netiscontroller.data.repository.RouterSnapshotStore
+import kotlinx.serialization.encodeToString
 import com.qusay.netiscontroller.data.operations.Feature
 import com.qusay.netiscontroller.data.operations.WifiSettings
 import kotlinx.coroutines.runBlocking
@@ -209,7 +210,7 @@ class NetisRouterApiReadsTest {
         assertEquals("30:07:5c:49:1b:c7", data.nic1Addr)
         assertEquals(0, data.lanAutoDns)
 
-        val json = Gson().toJson(data)
+        val json = RouterSnapshotStore.DefaultJson.encodeToString(data)
         assertFalse(json.contains("pppUsername"))
         assertFalse(json.contains("pppPassword"))
     }
@@ -289,22 +290,21 @@ class NetisRouterApiReadsTest {
 
     @Test
     fun `public models never serialize secret keys or fixture secret values`() = runBlocking {
-        val models = mutableListOf<Any>()
-        enqueue(fixture("wlan")); models.add(success(api.readWlan()))
-        enqueue(fixture("wan_lan")); models.add(success(api.readWanLan()))
-        enqueue(fixture("time")); models.add(success(api.readTime()))
-        enqueue(fixture("filter")); models.add(success(api.readFilter()))
-        enqueue(fixture("qos")); models.add(success(api.readQos()))
+        val serializer = RouterSnapshotStore.DefaultJson
+        val serialized = mutableListOf<Pair<String, String>>()
+        enqueue(fixture("wlan")); serialized.add("WlanData" to serializer.encodeToString(success(api.readWlan())))
+        enqueue(fixture("wan_lan")); serialized.add("WanLanData" to serializer.encodeToString(success(api.readWanLan())))
+        enqueue(fixture("time")); serialized.add("TimeData" to serializer.encodeToString(success(api.readTime())))
+        enqueue(fixture("filter")); serialized.add("FilterData" to serializer.encodeToString(success(api.readFilter())))
+        enqueue(fixture("qos")); serialized.add("QosData" to serializer.encodeToString(success(api.readQos())))
 
         val forbidden = listOf(
             "wpaPsk", "wepKey", "wscPin", "pppUsername", "pppPassword",
             "U0VDUkVUX1dQQV9QU0s=", "U0VDUkVUX1dFUF9LRVk=", "U0VDUkVUX1BQUF9VU0VS", "U0VDUkVUX1BQUF9QQVNT",
         )
-        val gson = Gson()
-        for (model in models) {
-            val json = gson.toJson(model)
+        for ((name, json) in serialized) {
             for (needle in forbidden) {
-                assertFalse("model ${model.javaClass.simpleName} leaked $needle", json.contains(needle))
+                assertFalse("model $name leaked $needle", json.contains(needle))
             }
         }
     }

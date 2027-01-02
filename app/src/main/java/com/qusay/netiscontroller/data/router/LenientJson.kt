@@ -1,17 +1,21 @@
 package com.qusay.netiscontroller.data.router
 
-import com.google.gson.JsonArray
-import com.google.gson.JsonElement
-import com.google.gson.JsonObject
-import com.google.gson.JsonParser
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 
 /**
  * Parser for the Netis CGI responses, which contain trailing commas before `}` and `]`.
  *
- * Trailing commas are removed only outside JSON strings; the cleaned text is parsed by Gson.
- * Any parse error yields null so that HTTP 200 with HTML is never treated as success.
+ * Trailing commas are removed only outside JSON strings; the cleaned text is parsed by
+ * `kotlinx.serialization.json.Json`. Any parse error yields null so that HTTP 200 with HTML
+ * is never treated as success.
  */
 object LenientJson {
+
+    private val parser = Json
 
     fun parse(raw: String): JsonElement? {
         val trimmed = raw.trim()
@@ -20,18 +24,16 @@ object LenientJson {
         if (first != '{' && first != '[') return null
         return try {
             val cleaned = stripTrailingCommas(trimmed)
-            val element = JsonParser.parseString(cleaned)
-            if (element == null || element.isJsonNull) null else element
-        } catch (e: Exception) {
+            val element = parser.parseToJsonElement(cleaned)
+            if (element is JsonNull) null else element
+        } catch (_: Exception) {
             null
         }
     }
 
-    fun parseObject(raw: String): JsonObject? =
-        parse(raw)?.takeIf { it.isJsonObject }?.asJsonObject
+    fun parseObject(raw: String): JsonObject? = parse(raw) as? JsonObject
 
-    fun parseArray(raw: String): JsonArray? =
-        parse(raw)?.takeIf { it.isJsonArray }?.asJsonArray
+    fun parseArray(raw: String): JsonArray? = parse(raw) as? JsonArray
 
     private fun stripTrailingCommas(input: String): String {
         val sb = StringBuilder(input.length)

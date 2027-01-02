@@ -18,7 +18,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.qusay.netiscontroller.ui.screens.angled
 import com.qusay.netiscontroller.ui.screens.pulseIn
-import com.qusay.netiscontroller.ui.theme.NightBackground
+import com.qusay.netiscontroller.ui.theme.LocalPulseColors
 
 internal val PulseHeroGutter = 21.dp
 private val heroShape = RoundedCornerShape(21.dp)
@@ -27,7 +27,7 @@ private val heroShape = RoundedCornerShape(21.dp)
 @Composable
 internal fun PulseHeroCard(content: @Composable ColumnScope.() -> Unit) {
     val c = MaterialTheme.colorScheme
-    val dark = c.background == NightBackground
+    val dark = LocalPulseColors.current.isDark
     CompositionLocalProvider(LocalContentColor provides c.onSurface) {
         Column(
             Modifier.fillMaxWidth().heightIn(min = 265.dp).pulseIn().clip(heroShape).drawWithCache {

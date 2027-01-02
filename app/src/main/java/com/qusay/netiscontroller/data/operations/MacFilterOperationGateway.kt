@@ -10,6 +10,8 @@ import com.qusay.netiscontroller.data.router.RouterApi
 import com.qusay.netiscontroller.data.router.RouterWriteTransport
 import com.qusay.netiscontroller.domain.devices.DeviceMerger
 import kotlinx.coroutines.delay
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
 import java.util.UUID
 
 interface RouterWriteGate { val enabled: Boolean }
@@ -126,6 +128,5 @@ class MacFilterOperationGateway(
 
     private fun firstToken(body: String): String? = LenientJson.parseArray(body)
         ?.firstOrNull()
-        ?.takeIf { it.isJsonPrimitive }
-        ?.asString
+        ?.let { (it as? JsonPrimitive)?.takeUnless { p -> p is JsonNull }?.content }
 }

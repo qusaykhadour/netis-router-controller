@@ -1,6 +1,5 @@
 package com.qusay.netiscontroller.data.repository
 
-import com.google.gson.Gson
 import com.qusay.netiscontroller.data.prefs.RouterPreferences
 import com.qusay.netiscontroller.data.router.FakeCredentialStore
 import com.qusay.netiscontroller.data.router.GatewayCandidateSource
@@ -50,7 +49,7 @@ class RouterRepositoryUsageTest {
         val source = GatewayCandidateSource { listOf(RouterCandidate("127.0.0.1", server.port)) }
         val discovery = GatewayDiscovery(source, client, api, prefs)
         session = SessionManager(client, api, FakeCredentialStore(), prefs, discovery)
-        val store = RouterSnapshotStore(FakeRouterSnapshotDao(), Gson())
+        val store = RouterSnapshotStore(FakeRouterSnapshotDao())
         scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
         val deviceRepository = DeviceRepository(
             FakeDeviceDao(),
@@ -81,14 +80,19 @@ class RouterRepositoryUsageTest {
         server.enqueue(MockResponse().setResponseCode(200).setBody(body))
     }
 
-    @Test
-    fun `successful tick records conn_speed and failure and logout break the session`() = runBlocking {
+    private suspend fun loginAndQueueTick() {
+        session.loginForPolling(server)
         enqueue(fixture("routerState"))
         enqueue(fixture("routerInfo"))
         enqueue(fixture("wlan"))
         enqueue(fixture("filter"))
         enqueue(fixture("wan_lan"))
         enqueue(fixture("time"))
+    }
+
+    @Test
+    fun `successful tick records conn_speed and failure and logout break the session`() = runBlocking {
+        loginAndQueueTick()
         assertTrue(repository.refreshTick(now = 1_000L) is RefreshResult.Updated)
         assertEquals(SpeedSample(1_000L, 310_000L), usageRepository.lastSample.value)
         assertEquals(310_000L, usageStore.sample?.bytesPerSec)
@@ -98,7 +102,7 @@ class RouterRepositoryUsageTest {
         assertNull(usageRepository.lastSample.value)
         assertNull(usageStore.sample)
 
-        enqueue(fixture("routerState"))
+        loginAndQueueTick()
         assertTrue(repository.refreshTick(now = 3_000L) is RefreshResult.Updated)
         assertEquals(SpeedSample(3_000L, 310_000L), usageRepository.lastSample.value)
 

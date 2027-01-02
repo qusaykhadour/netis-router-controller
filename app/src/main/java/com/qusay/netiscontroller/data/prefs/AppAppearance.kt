@@ -4,7 +4,20 @@ import java.util.Locale
 
 enum class AppLanguage(val languageTag: String, val isRtl: Boolean) {
     ARABIC("ar", true),
-    ENGLISH("en", false),
+    ENGLISH("en", false);
+
+    companion object {
+        fun fromLanguageTag(tag: String?): AppLanguage? {
+            val primary = tag
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() }
+                ?.substringBefore('-')
+                ?.substringBefore('_')
+                ?.lowercase(Locale.ROOT)
+                ?: return null
+            return entries.firstOrNull { it.languageTag == primary }
+        }
+    }
 }
 
 enum class AppTheme(internal val storageValue: String) {
@@ -24,7 +37,7 @@ data class AppAppearance(
     val theme: AppTheme = AppTheme.SYSTEM,
 ) {
     fun resolveLanguage(systemLanguage: String?): AppLanguage =
-        language ?: AppLanguage.entries.firstOrNull { it.languageTag == systemLanguage } ?: AppLanguage.ENGLISH
+        language ?: AppLanguage.fromLanguageTag(systemLanguage) ?: AppLanguage.ENGLISH
 
     internal fun resourceLocale(systemLocale: Locale?): Locale {
         val tag = resolveLanguage(systemLocale?.language).languageTag

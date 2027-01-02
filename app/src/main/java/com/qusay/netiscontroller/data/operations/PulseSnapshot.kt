@@ -1,6 +1,9 @@
 package com.qusay.netiscontroller.data.operations
 
-import com.google.gson.JsonObject
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import com.qusay.netiscontroller.data.operations.Feature.*
 import com.qusay.netiscontroller.data.router.Base64Codec
 import com.qusay.netiscontroller.data.router.WlanData
@@ -21,9 +24,9 @@ internal class PulseSnapshot(val values: Fields, val rows: List<Fields> = emptyL
     override fun toString() = "PulseSnapshot(redacted)"
 }
 
-internal fun JsonObject.value(key: String) = get(key)?.takeIf { it.isJsonPrimitive }?.asString
-internal fun JsonObject.objects(key: String) = get(key)?.takeIf { it.isJsonArray }?.asJsonArray?.toList().orEmpty()
-    .mapNotNull { it.takeIf { obj -> obj.isJsonObject }?.asJsonObject }
+internal fun JsonObject.value(key: String) = (get(key) as? JsonPrimitive)?.takeUnless { it is JsonNull }?.content
+internal fun JsonObject.objects(key: String) = (get(key) as? JsonArray).orEmpty()
+    .mapNotNull { it as? JsonObject }
 private fun JsonObject.pick(keys: String) = keys.split(' ').mapNotNull { k -> value(k)?.let { k to it } }.toMap().toMutableMap()
 private fun MutableMap<String, String>.decode(key: String) {
     remove(key)?.let { encoded -> Base64Codec.decodeUtf8(encoded)?.let { put(key, it) } }
@@ -150,7 +153,7 @@ internal fun snapshot(page: Feature, json: JsonObject, editorSecrets: Boolean = 
             json.bool01(flag)?.let { put(flag, if (it) "1" else "0") }
         }
     }
-    val listSize = list?.let { json[it]?.takeIf { it.isJsonArray }?.asJsonArray?.size() }
+    val listSize = list?.let { (json[it] as? JsonArray)?.size }
     val totalKey = when (page) {
         PORT -> "portFwNum"; SCHEDULE -> "scheduleRuleNum"
         else -> prefix?.let { "${it}FilterNum" }

@@ -1,5 +1,8 @@
 package com.qusay.netiscontroller.data.router
 
+import kotlinx.serialization.Serializable
+
+@Serializable
 data class RouterIdentity(
     val vender: String?,
     val model: String?,
@@ -10,6 +13,7 @@ data class RouterIdentity(
     val passwdRaw: String?,
 )
 
+@Serializable
 data class BaseInfo(
     val identity: RouterIdentity,
     val connected: Boolean?,
@@ -17,12 +21,14 @@ data class BaseInfo(
     val wanMac: String? = null,
 )
 
+@Serializable
 data class WlanSlotFlag(
     val id: Int,
     val enabled: Boolean?,
     val wlanMode: Int?,
 )
 
+@Serializable
 data class ArpClient(
     val id: Int?,
     val ip: String,
@@ -35,6 +41,7 @@ data class ArpClient(
     val qosDownLimit: Int?,
 )
 
+@Serializable
 data class MacFilterEntry(
     val id: Int?,
     val mac: String,
@@ -45,6 +52,7 @@ data class MacFilterEntry(
     val time: String?,
 )
 
+@Serializable
 data class RouterState(
     val identity: RouterIdentity,
     val uptimeSeconds: Long?,
@@ -65,6 +73,7 @@ data class RouterState(
     val connectedV6: Boolean?,
 )
 
+@Serializable
 data class RouterInfo(
     val identity: RouterIdentity,
     val uptimeSeconds: Long?,
@@ -86,6 +95,7 @@ data class RouterInfo(
     val flash: String?,
 )
 
+@Serializable
 data class WlanSlot(
     val index: Int,
     val id: Int?,
@@ -110,12 +120,14 @@ data class WlanSlot(
     val advanced: Map<String, String> = emptyMap(),
 )
 
+@Serializable
 data class WlanRadioInfo(
     val actualChannel: Int?,
     val clients: List<com.qusay.netiscontroller.domain.devices.WifiClient>,
     val clientsReported: Boolean = true,
 )
 
+@Serializable
 data class WlanData(
     val identity: RouterIdentity,
     val wlanNum: Int?,
@@ -130,10 +142,13 @@ data class WlanData(
     val webGuestSlot: WlanSlot? get() = slots.singleOrNull { it.index == webGuestIndex(wl2gIdx) }
 }
 
-internal fun webGuestIndex(radioIndex: Int?): Int? = radioIndex?.takeIf { it in 0..1 }?.plus(2)
+internal fun webGuestIndex(radioIndex: Int?): Int? =
+    RouterCapabilityRegistry.Wf2409eV4014296.guestSlotIndex(radioIndex)
 
+@Serializable
 enum class WanConnectionType { DHCP, STATIC, PPPOE, DUAL_PPPOE, L2TP, PPTP }
 
+@Serializable
 data class WanLanData(
     val identity: RouterIdentity,
     val connected: Boolean?,
@@ -158,6 +173,7 @@ data class WanLanData(
     val connectionType: WanConnectionType? = null,
 )
 
+@Serializable
 data class TimeData(
     val timeNow: String?,
     val sysDate: String?,
@@ -166,6 +182,7 @@ data class TimeData(
     val ntpServIp: String?,
 )
 
+@Serializable
 data class FilterData(
     val enabled: Boolean?,
     val mode: Int?,
@@ -176,6 +193,7 @@ data class FilterData(
     val macFilterNum: Int? = null,
 )
 
+@Serializable
 data class QosRule(
     val id: Int?,
     val comment: String?,
@@ -186,6 +204,7 @@ data class QosRule(
     val ceilDown: Long?,
 )
 
+@Serializable
 data class QosData(
     val enabled: Boolean?,
     val speedUp: Long?,
@@ -195,10 +214,12 @@ data class QosData(
     val wireRateMbps: Int? = null,
 )
 
+@Serializable
 data class SysLogEntry(
     val id: String?,
     val time: String?,
     val msg: String?,
 )
 
+@Serializable
 data class SysLogData(val entries: List<SysLogEntry>)

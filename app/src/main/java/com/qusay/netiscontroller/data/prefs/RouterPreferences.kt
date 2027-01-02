@@ -8,9 +8,12 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.retryWhen
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -30,9 +33,6 @@ class RouterPreferences @Inject constructor(
     private val dataStore: DataStore<Preferences>,
 ) {
     val settings: Flow<AppSettings> = dataStore.data
-        .catch { error ->
-            if (error is IOException) emit(emptyPreferences()) else throw error
-        }
         .map { prefs ->
             val language = prefs[KEY_APP_LANGUAGE]
             val theme = prefs[KEY_APP_THEME]
@@ -40,7 +40,7 @@ class RouterPreferences @Inject constructor(
                 preferredHost = prefs[KEY_PREFERRED_HOST],
                 rememberPassword = prefs[KEY_REMEMBER_PASSWORD] ?: false,
                 newDeviceNotifications = prefs[KEY_NEW_DEVICE_NOTIFICATIONS] ?: true,
-                billingCycleStartDay = prefs[KEY_BILLING_CYCLE_START_DAY] ?: 1,
+                billingCycleStartDay = prefs[KEY_BILLING_CYCLE_START_DAY]?.coerceIn(1, 31) ?: 1,
                 backgroundMonitoring = prefs[KEY_BACKGROUND_MONITORING] ?: false,
                 dailyUsageLimitMiB = prefs[KEY_DAILY_LIMIT_MIB]?.takeIf { it > 0 },
                 appearance = AppAppearance(
@@ -48,6 +48,14 @@ class RouterPreferences @Inject constructor(
                     theme = AppTheme.entries.firstOrNull { it.storageValue == theme } ?: AppTheme.SYSTEM,
                 ),
             )
+        }
+        .retryWhen { error, attempt ->
+            if (error !is IOException) return@retryWhen false
+            // An unreadable opt-out is not a missing key. One-shot readers must refuse immediately.
+            emit(AppSettings(newDeviceNotifications = false))
+            // Keep live permission and scheduling observers subscribed, backing off from 1 to 32 s.
+            delay(1_000L shl attempt.coerceAtMost(5).toInt())
+            true
         }
 
     suspend fun setPreferredHost(host: String?) {
@@ -61,7 +69,27 @@ class RouterPreferences @Inject constructor(
     }
 
     suspend fun setAppLanguage(language: AppLanguage) {
-        dataStore.edit { prefs -> prefs[KEY_APP_LANGUAGE] = language.languageTag }
+        dataStore.edit { prefs ->
+            prefs[KEY_APP_LANGUAGE] = language.languageTag
+            prefs[KEY_SYSTEM_LOCALE_SYNCED] = true
+        }
+    }
+
+    internal suspend fun clearAppLanguage() {
+        dataStore.edit { prefs ->
+            prefs.remove(KEY_APP_LANGUAGE)
+            prefs[KEY_SYSTEM_LOCALE_SYNCED] = true
+        }
+    }
+
+    internal suspend fun isSystemLocaleSynced(): Boolean =
+        dataStore.data
+            .catch { error -> if (error is IOException) emit(emptyPreferences()) else throw error }
+            .map { prefs -> prefs[KEY_SYSTEM_LOCALE_SYNCED] ?: false }
+            .first()
+
+    internal suspend fun markSystemLocaleSynced() {
+        dataStore.edit { prefs -> prefs[KEY_SYSTEM_LOCALE_SYNCED] = true }
     }
 
     suspend fun setAppTheme(theme: AppTheme) {
@@ -113,5 +141,6 @@ class RouterPreferences @Inject constructor(
         private val KEY_BACKGROUND_MONITORING = booleanPreferencesKey("background_monitoring")
         private val KEY_DAILY_LIMIT_MIB = intPreferencesKey("daily_usage_limit_mib")
         private val KEY_LAST_USAGE_ALERT_DAY = longPreferencesKey("last_usage_alert_day")
+        private val KEY_SYSTEM_LOCALE_SYNCED = booleanPreferencesKey("system_locale_synced")
     }
 }

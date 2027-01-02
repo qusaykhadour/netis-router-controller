@@ -33,7 +33,7 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import com.qusay.netiscontroller.ui.screens.pulseRim
-import com.qusay.netiscontroller.ui.theme.NightBackground
+import com.qusay.netiscontroller.ui.theme.LocalPulseColors
 
 private val overlayShape = RoundedCornerShape(20.dp)
 
@@ -46,7 +46,7 @@ private val overlayShape = RoundedCornerShape(20.dp)
 /** For a container that already clips to its shape before applying interaction modifiers. */
 @Composable internal fun Modifier.pulseGlassPaint(shape: RoundedCornerShape): Modifier {
     val c = MaterialTheme.colorScheme
-    val dark = c.background == NightBackground
+    val dark = LocalPulseColors.current.isDark
     val glass = remember(dark, c.surface) {
         Brush.linearGradient(if (dark) listOf(Color(0xe0152538), Color(0xd6111e2f))
             else listOf(c.surface.copy(alpha = .98f), c.surface.copy(alpha = .83f)))

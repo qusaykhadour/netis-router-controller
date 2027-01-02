@@ -1,6 +1,7 @@
 package com.qusay.netiscontroller.data.local
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
 @Entity(tableName = "router_snapshots")
@@ -29,7 +30,13 @@ data class DeviceEntity(
     val lastSeenOnline: Long? = null,
 )
 
-@Entity(tableName = "device_observations")
+@Entity(
+    tableName = "device_observations",
+    indices = [
+        Index(value = ["mac", "ts"]),
+        Index(value = ["ts"]),
+    ],
+)
 data class DeviceObservationEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val mac: String,

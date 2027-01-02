@@ -27,6 +27,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -92,7 +93,7 @@ private fun WifiEditDialog(settings: WifiSettings, canApply: Boolean, loadPasswo
     var enabled by remember { mutableStateOf(settings.enabled) }
     var channel by remember { mutableStateOf(settings.channel) }
     var hidden by remember { mutableStateOf(settings.hidden) }
-    var security by remember { mutableStateOf(settings.encrypt) }
+    var security by remember { mutableIntStateOf(settings.encrypt) }
     var mode by remember { mutableStateOf(settings.band) }
     var width by remember { mutableStateOf(settings.width) }
     var password by remember { mutableStateOf("") }

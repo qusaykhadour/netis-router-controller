@@ -1,6 +1,7 @@
 package com.qusay.netiscontroller.data.operations
 
-import com.google.gson.JsonParser
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import com.qusay.netiscontroller.data.router.Base64Codec
 import com.qusay.netiscontroller.data.router.NetisPaths
 import kotlinx.coroutines.runBlocking
@@ -165,10 +166,10 @@ class NetworkSettingsTest {
     }
 
     @Test fun parserWhitelistsConfigurationAndDoesNotInventRowIndices() {
-        val raw = JsonParser.parseString("""{"wan":[{"id":1,"type":2,"pppPassword":"discard","pppUsername":"discard"}],"macClone":"$mac"}""").asJsonObject
+        val raw = Json.parseToJsonElement("""{"wan":[{"id":1,"type":2,"pppPassword":"discard","pppUsername":"discard"}],"macClone":"$mac"}""").jsonObject
         val config = networkFields(raw)
         assertEquals("2", config["type"]); assertFalse(config.values.contains("discard")); assertEquals(mac, config["macClone"])
-        val rows = JsonParser.parseString("""{"dhcpRsvdIpNum":1,"dhcpRsvdIpList":[{"ipAddr":"${row.ip}","macAddr":"$mac","comment":"RGVzaw=="}]}""").asJsonObject
+        val rows = Json.parseToJsonElement("""{"dhcpRsvdIpNum":1,"dhcpRsvdIpList":[{"ipAddr":"${row.ip}","macAddr":"$mac","comment":"RGVzaw=="}]}""").jsonObject
         val item = reservations(rows).rows.single()
         assertEquals("Desk", item.name); assertNull(item.id)
     }
@@ -180,7 +181,7 @@ class NetworkSettingsTest {
 
     private val open = object : RouterWriteGate { override val enabled = true }
     @Test fun missingOrWrongWanTargetCannotBeWritten() = runBlocking {
-        val raw = JsonParser.parseString("""{"wan":[{"id":2,"type":1,"dhcp":0}]}""").asJsonObject
+        val raw = Json.parseToJsonElement("""{"wan":[{"id":2,"type":1,"dhcp":0}]}""").jsonObject
         assertNull(WanKind.from(networkFields(raw)))
         val gateway = NetworkGateway(open, { base }) { _, _ -> error("post") }
         assertEquals(NetworkResult.STALE, gateway.apply(base, wan(WanKind.DYNAMIC).plan()))
@@ -204,9 +205,9 @@ class NetworkSettingsTest {
         val plan = wan(WanKind.PPPOE).plan()
         val wanted = plan.fields.getValue("pppPassword")
         val user = plan.fields.getValue("pppUsername")
-        fun json(password: String) = JsonParser.parseString(
+        fun json(password: String) = Json.parseToJsonElement(
             """{"wan":[{"id":"1","ifIndex":"1","pppUsername":"$user","pppPassword":"$password"}]}"""
-        ).asJsonObject
+        ).jsonObject
         assertTrue(networkCredentialsMatch(json(wanted), plan.fields, mode = false))
         assertFalse(networkCredentialsMatch(json(""), plan.fields, mode = false))
         assertFalse(wanted in networkFields(json(wanted)).values)
@@ -214,8 +215,8 @@ class NetworkSettingsTest {
 
     @Test fun operationModeReadsDocumentedWirelessSlotRatherThanRootFields() {
         val plan = ModeInput(Mode.WISP, ssid = "Test", password = "fixture-pass", encryption = 4).plan(base)
-        val config = JsonParser.parseString("""{"opMode":"2","dhcpEnabled":"11","wl2g_idx":"0",
-            "wlan":[{}, {}, {}, {}, {}, {"wlanEnabled":"1","ssid":"VGVzdA==","encrypt":"4","wpaPskType":"2","wpaPskFormat":"0"}]}""").asJsonObject
+        val config = Json.parseToJsonElement("""{"opMode":"2","dhcpEnabled":"11","wl2g_idx":"0",
+            "wlan":[{}, {}, {}, {}, {}, {"wlanEnabled":"1","ssid":"VGVzdA==","encrypt":"4","wpaPskType":"2","wpaPskFormat":"0"}]}""").jsonObject
         assertTrue(plan.matches(base.copy(mode = modeFields(config))))
         assertFalse(plan.matches(base.copy(mode = modeFields(config).minus("ssid"))))
     }

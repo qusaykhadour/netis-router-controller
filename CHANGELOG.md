@@ -1,5 +1,14 @@
 # سجل التغييرات
 
+## [v2.1.1](https://github.com/qusaykhadour/netis-router-controller/releases/tag/v2.1.1) — 2027-01-02
+
+- **Room transaction safety:** حماية معاملات `Room` لمزامنة الأجهزة حتى تبقى لقطات الأجهزة والقراءات المرتبطة متسقة.
+- **Logout concurrency hardening:** منع تداخل بيانات الاستهلاك والجلسات عند تسجيل الخروج باستخدام `Mutex` وحاجز `SessionManager`.
+- **CGI response handling:** فصل الردود الفارغة والمقطوعة من `CGI` عن حالات انتهاء الجلسة بدل تصنيفها كـ `SessionExpired`.
+- **In-memory secret cleanup:** تصفير مصفوفات كلمة المرور في الذاكرة داخل `SecurityManager` بعد الاستخدام.
+- **Platform permissions and hardware:** إزالة إذن `FOREGROUND_SERVICE` الزائد وجعل ميزات العتاد اختيارية حتى يعمل التطبيق على أجهزة أوسع.
+- رمز الإصدار `7` واسم الإصدار `2.1.1`.
+
 ## [v2.1.0](https://github.com/qusaykhadour/netis-router-controller/releases/tag/v2.1.0) — 2026-12-30
 
 - **GO Speed Test:** قياس فعلي لزمن الاستجابة وسرعة التنزيل والرفع عبر Cloudflare من الرئيسية، مع إلغاء القياس وحفظ آخر نتيجة مكتملة على الجهاز.

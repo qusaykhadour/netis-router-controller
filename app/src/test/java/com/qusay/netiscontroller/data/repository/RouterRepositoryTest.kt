@@ -1,6 +1,6 @@
 package com.qusay.netiscontroller.data.repository
 
-import com.google.gson.Gson
+import kotlinx.serialization.encodeToString
 import com.qusay.netiscontroller.data.local.RouterSnapshotDao
 import com.qusay.netiscontroller.data.local.RouterSnapshotEntity
 import com.qusay.netiscontroller.data.prefs.RouterPreferences
@@ -88,12 +88,12 @@ class RouterRepositoryTest {
     private lateinit var client: NetisCgiClient
     private lateinit var api: RouterApi
     private var failNetwork = false
+    private var beforeInfoReturn: suspend () -> Unit = {}
     private var filterResponse: ApiResult<FilterData> = ApiResult.Failure(ApiFailure.Network())
     private lateinit var creds: FakeCredentialStore
     private lateinit var prefs: RouterPreferences
     private lateinit var session: SessionManager
     private lateinit var dao: FakeRouterSnapshotDao
-    private lateinit var gson: Gson
     private lateinit var store: RouterSnapshotStore
     private lateinit var scope: CoroutineScope
     private var now: Long = 1_000L
@@ -119,7 +119,7 @@ class RouterRepositoryTest {
                 if (failNetwork) ApiResult.Failure(ApiFailure.Network()) else delegate.readRouterState()
 
             override suspend fun readRouterInfo(): ApiResult<RouterInfo> =
-                if (failNetwork) ApiResult.Failure(ApiFailure.Network()) else delegate.readRouterInfo()
+                if (failNetwork) ApiResult.Failure(ApiFailure.Network()) else delegate.readRouterInfo().also { beforeInfoReturn() }
 
             override suspend fun readWlan(): ApiResult<WlanData> = ApiResult.Failure(ApiFailure.Network())
 
@@ -139,8 +139,7 @@ class RouterRepositoryTest {
         val discovery = GatewayDiscovery(source, client, api, prefs)
         session = SessionManager(client, api, creds, prefs, discovery)
         dao = FakeRouterSnapshotDao()
-        gson = Gson()
-        store = RouterSnapshotStore(dao, gson)
+        store = RouterSnapshotStore(dao)
         scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
         val deviceRepository = DeviceRepository(
             FakeDeviceDao(), FakeDeviceObservationDao(), store, Clock { now }, FakeDeviceEventNotifier(), scope,
@@ -173,7 +172,7 @@ class RouterRepositoryTest {
     @Test
     fun `cache first shows stored dashboard immediately without any network request`() = runBlocking {
         val cached = DashboardSnapshot(model = "WF2409E", version = "V1", cpuPercent = 14)
-        dao.seed(RouterSnapshotEntity(SnapshotKey.DASHBOARD.key, gson.toJson(cached), 500L))
+        dao.seed(RouterSnapshotEntity(SnapshotKey.DASHBOARD.key, RouterSnapshotStore.DefaultJson.encodeToString(cached), 500L))
 
         assertEquals("WF2409E", repository.state.value.dashboard?.model)
         assertEquals(500L, repository.state.value.dashboardUpdatedAt)
@@ -182,6 +181,7 @@ class RouterRepositoryTest {
 
     @Test
     fun `successful refresh updates dashboard stores safe json and resets failures`() = runBlocking {
+        session.loginForPolling(server)
         enqueue(stateJson())
         enqueue(infoJson())
 
@@ -217,6 +217,7 @@ class RouterRepositoryTest {
 
     @Test
     fun `routerState refresh within info interval keeps deviceName from routerInfo`() = runBlocking {
+        session.loginForPolling(server)
         enqueue(stateJson())
         enqueue(infoJson())
         repository.refreshCore(now = 1_000L)
@@ -235,6 +236,7 @@ class RouterRepositoryTest {
 
     @Test
     fun `network failure keeps old dashboard and marks offline then later success recovers`() = runBlocking {
+        session.loginForPolling(server)
         enqueue(stateJson())
         enqueue(infoJson())
         repository.refreshCore(now = 1_000L)
@@ -267,6 +269,7 @@ class RouterRepositoryTest {
 
     @Test
     fun `routerInfo failure keeps fresh routerState and previous cpu ram`() = runBlocking {
+        session.loginForPolling(server)
         enqueue(stateJson())
         enqueue(infoJson())
         repository.refreshCore(now = 1_000L)
@@ -275,7 +278,7 @@ class RouterRepositoryTest {
 
         now = 40_000L
         enqueue(stateJson(uptime = "392500"))
-        enqueue("<html>login</html>")
+        server.enqueue(MockResponse().setResponseCode(500))
         val result = repository.refreshCore(now = 40_000L)
         assertTrue(result is RefreshResult.Updated)
         val dash = repository.state.value.dashboard!!
@@ -286,7 +289,42 @@ class RouterRepositoryTest {
     }
 
     @Test
+    fun `logout and identical login during a read cannot commit the old poll`() = runBlocking {
+        session.loginForPolling(server)
+        val original = repository.activeSession
+        enqueue(stateJson())
+        enqueue(infoJson())
+        beforeInfoReturn = {
+            repository.logout(clearSavedPassword = false)
+            session.loginForPolling(server)
+        }
+        val result = repository.refreshTick()
+        assertEquals(original, repository.activeSession)
+        assertTrue(original !== repository.activeSession)
+        assertEquals(RefreshResult.Failed(ApiFailure.NotAuthenticated), result)
+        assertFalse(repository.state.value.isRefreshing)
+        assertTrue(usageStore.applyCalls.isEmpty())
+        assertTrue(SnapshotKey.values().all { dao.payload(it.key) == null })
+    }
+
+    @Test
+    fun `expiry during an auxiliary read breaks usage without replacing the dashboard`() = runBlocking {
+        session.loginForPolling(server)
+        enqueue(stateJson())
+        enqueue(infoJson())
+        assertTrue(repository.refreshTick() is RefreshResult.Updated)
+        val cached = repository.state.value.dashboard
+        enqueue(stateJson(uptime = "392500"))
+        enqueue("<html>login</html>")
+        assertEquals(RefreshResult.Failed(ApiFailure.SessionExpired), repository.refreshTick(now = 40_000L))
+        assertEquals(ConnectionStatus.SESSION_EXPIRED, repository.state.value.connection)
+        assertEquals(cached, repository.state.value.dashboard)
+        assertEquals(null, usageStore.sample)
+    }
+
+    @Test
     fun `concurrent refresh returns Busy for the second caller`() = runBlocking {
+        session.loginForPolling(server)
         server.enqueue(MockResponse().setResponseCode(200).setBody(stateJson()).setBodyDelay(500, TimeUnit.MILLISECONDS))
         server.enqueue(MockResponse().setResponseCode(200).setBody(infoJson()))
         val first = async(Dispatchers.Default) { repository.refreshCore(now = 1_000L) }
@@ -298,6 +336,7 @@ class RouterRepositoryTest {
 
     @Test
     fun `session expiry after failed reauth marks session expired and keeps cache`() = runBlocking {
+        session.loginForPolling(server)
         enqueue(stateJson())
         enqueue(infoJson())
         repository.refreshCore(now = 1_000L)
@@ -316,17 +355,18 @@ class RouterRepositoryTest {
     fun `snapshot store returns null for corrupt payload and round trips`() = runBlocking {
         val value = DashboardSnapshot(model = "WF2409E", cpuPercent = 7)
         store.put(SnapshotKey.DASHBOARD, value, 123L)
-        val loaded = store.get(SnapshotKey.DASHBOARD, DashboardSnapshot::class.java)
+        val loaded = store.get<DashboardSnapshot>(SnapshotKey.DASHBOARD)
         assertNotNull(loaded)
         assertEquals(value, loaded!!.value)
         assertEquals(123L, loaded.updatedAt)
 
         dao.seed(RouterSnapshotEntity(SnapshotKey.DASHBOARD.key, "{not json", 5L))
-        assertEquals(null, store.get(SnapshotKey.DASHBOARD, DashboardSnapshot::class.java))
+        assertEquals(null, store.get<DashboardSnapshot>(SnapshotKey.DASHBOARD))
     }
 
     @Test
     fun `refreshFilter updates live state and persists the safe filter snapshot`() = runBlocking {
+        session.loginForPolling(server)
         val filter = FilterData(
             enabled = true,
             mode = 1,
@@ -342,6 +382,6 @@ class RouterRepositoryTest {
         assertEquals(ApiResult.Success(filter), result)
         assertEquals(filter, repository.state.value.filter)
         assertEquals(2_000L, repository.state.value.filterUpdatedAt)
-        assertEquals(filter, store.get(SnapshotKey.FILTER, FilterData::class.java)?.value)
+        assertEquals(filter, store.get<FilterData>(SnapshotKey.FILTER)?.value)
     }
 }

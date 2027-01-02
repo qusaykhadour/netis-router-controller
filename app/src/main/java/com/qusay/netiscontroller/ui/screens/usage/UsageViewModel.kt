@@ -12,18 +12,25 @@ import com.qusay.netiscontroller.domain.usage.UsageSummary
 import com.qusay.netiscontroller.util.Clock
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import javax.inject.Inject
 
 enum class UsageRangeOption { LAST_7, LAST_30, LAST_60, CURRENT_CYCLE, CUSTOM }
+
+internal enum class UsageDisplay { LOADING, EMPTY, DATA }
 
 data class UsageUiState(
     val selected: UsageRangeOption = UsageRangeOption.LAST_30,
@@ -34,6 +41,20 @@ data class UsageUiState(
     val lastSampleAt: Long? = null,
     val customStartEpochDay: Long? = null,
     val customEndEpochDay: Long? = null,
+) {
+    internal val display: UsageDisplay
+        get() = when {
+            summary == null -> UsageDisplay.LOADING
+            summary.buckets.isEmpty() -> UsageDisplay.EMPTY
+            else -> UsageDisplay.DATA
+        }
+
+    internal val exportRange: DateRange? get() = summary?.let { range }
+}
+
+private data class Selection(
+    val option: UsageRangeOption = UsageRangeOption.LAST_30,
+    val custom: Pair<Long, Long>? = null,
 )
 
 private data class RangeConfig(
@@ -53,8 +74,21 @@ class UsageViewModel @Inject constructor(
     private val zone: ZoneId,
 ) : ViewModel() {
 
-    private val selected = MutableStateFlow(UsageRangeOption.LAST_30)
-    private val customRange = MutableStateFlow<Pair<Long, Long>?>(null)
+    private val selection = MutableStateFlow(Selection())
+    private val localDay = MutableStateFlow(dateAt(clock.now()))
+
+    private fun dateAt(millis: Long) = Instant.ofEpochMilli(millis).atZone(zone).toLocalDate()
+
+    // The screen owns this loop. Re-read wall time on every resume and after each wake.
+    internal suspend fun refreshWhileResumed() {
+        while (true) {
+            val now = clock.now()
+            val today = dateAt(now)
+            localDay.value = today
+            val midnight = today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+            delay((midnight - now).coerceAtLeast(1L))
+        }
+    }
 
     private fun rangeFor(option: UsageRangeOption, custom: Pair<Long, Long>?, billingDay: Int): DateRange =
         when (option) {
@@ -62,15 +96,16 @@ class UsageViewModel @Inject constructor(
             UsageRangeOption.LAST_30 -> BillingCycle.lastDaysRange(clock.now(), 30, zone)
             UsageRangeOption.LAST_60 -> BillingCycle.lastDaysRange(clock.now(), 60, zone)
             UsageRangeOption.CURRENT_CYCLE -> BillingCycle.cycleRange(clock.now(), billingDay, zone)
-            UsageRangeOption.CUSTOM -> custom?.let { (startDay, endDayInclusive) ->
+            UsageRangeOption.CUSTOM -> requireNotNull(custom).let { (startDay, endDayInclusive) ->
                 DateRange(
                     startInclusive = LocalDate.ofEpochDay(startDay).atStartOfDay(zone).toInstant().toEpochMilli(),
                     endExclusive = LocalDate.ofEpochDay(endDayInclusive + 1).atStartOfDay(zone).toInstant().toEpochMilli(),
                 )
-            } ?: BillingCycle.lastDaysRange(clock.now(), 30, zone)
+            }
         }
 
-    private val configFlow = combine(selected, customRange, prefs.settings) { option, custom, settings ->
+    private val configFlow = combine(selection, localDay, prefs.settings) { choice, _, settings ->
+        val (option, custom) = choice
         val billingDay = settings.billingCycleStartDay
         RangeConfig(
             selected = option,
@@ -79,21 +114,23 @@ class UsageViewModel @Inject constructor(
             customEndEpochDay = custom?.second,
             billingCycleStartDay = billingDay,
         )
-    }
+    }.distinctUntilChanged()
 
     val uiState: StateFlow<UsageUiState> = configFlow.flatMapLatest { config ->
+        val pending = UsageUiState(
+            selected = config.selected,
+            range = config.range,
+            billingCycleStartDay = config.billingCycleStartDay,
+            customStartEpochDay = config.customStartEpochDay,
+            customEndEpochDay = config.customEndEpochDay,
+        )
         combine(repo.observeSummary(config.range), repo.lastSample) { summary, lastSample ->
-            UsageUiState(
-                selected = config.selected,
-                range = config.range,
+            pending.copy(
                 summary = summary,
                 daily = UsageAggregator.daily(summary.buckets, config.range, zone),
-                billingCycleStartDay = config.billingCycleStartDay,
                 lastSampleAt = lastSample?.at,
-                customStartEpochDay = config.customStartEpochDay,
-                customEndEpochDay = config.customEndEpochDay,
             )
-        }
+        }.onStart { emit(pending) }
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.Eagerly,
@@ -115,13 +152,12 @@ class UsageViewModel @Inject constructor(
     }
 
     fun select(option: UsageRangeOption) {
-        selected.value = option
+        if (option != UsageRangeOption.CUSTOM) selection.update { it.copy(option = option) }
     }
 
     fun setCustomRange(startEpochDay: Long, endEpochDayInclusive: Long) {
         if (startEpochDay > endEpochDayInclusive) return
-        customRange.value = startEpochDay to endEpochDayInclusive
-        selected.value = UsageRangeOption.CUSTOM
+        selection.value = Selection(UsageRangeOption.CUSTOM, startEpochDay to endEpochDayInclusive)
     }
 
     fun setBillingCycleStartDay(day: Int) {

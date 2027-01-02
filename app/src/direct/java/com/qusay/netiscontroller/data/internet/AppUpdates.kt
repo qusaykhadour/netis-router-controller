@@ -3,6 +3,7 @@ package com.qusay.netiscontroller.data.internet
 import android.content.Context
 import com.qusay.netiscontroller.BuildConfig
 import com.qusay.netiscontroller.platform.AppUpdateNotifier
+import com.qusay.netiscontroller.platform.LiveWorkGate
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,6 +24,7 @@ internal class AppUpdates @Inject constructor(
     @ApplicationContext context: Context,
     http: PublicHttpClient,
     private val notifier: AppUpdateNotifier,
+    private val workGate: LiveWorkGate,
 ) {
     private val prefs by lazy { context.getSharedPreferences("app_release_status", Context.MODE_PRIVATE) }
     private val client = http.client.newBuilder().callTimeout(8, TimeUnit.SECONDS).build()
@@ -31,7 +33,11 @@ internal class AppUpdates @Inject constructor(
     val release = mutableRelease.asStateFlow()
 
     /** One state owner and lock for startup, manual and periodic requests. */
-    suspend fun check(manual: Boolean = false): UpdateCheck = withContext(Dispatchers.IO) {
+    suspend fun check(manual: Boolean = false): UpdateCheck = workGate.whileLive(UpdateCheck.Throttled) {
+        checkLive(manual)
+    }
+
+    private suspend fun checkLive(manual: Boolean): UpdateCheck = withContext(Dispatchers.IO) {
         mutex.withLock {
             mutableRelease.value = cachedRelease()
             val now = System.currentTimeMillis()
@@ -57,10 +63,12 @@ internal class AppUpdates @Inject constructor(
     }
 
     /** Permission may have been granted after a successful check; no network call is necessary. */
-    suspend fun notifyIfAllowed() = withContext(Dispatchers.IO) {
-        mutex.withLock {
-            mutableRelease.value = cachedRelease()
-            alertIfNew()
+    suspend fun notifyIfAllowed() = workGate.whileLive(Unit) {
+        withContext(Dispatchers.IO) {
+            mutex.withLock {
+                mutableRelease.value = cachedRelease()
+                alertIfNew()
+            }
         }
     }
 

@@ -6,6 +6,7 @@ import com.qusay.netiscontroller.data.local.AppDatabase
 import com.qusay.netiscontroller.data.local.DeviceDao
 import com.qusay.netiscontroller.data.local.DeviceObservationDao
 import com.qusay.netiscontroller.data.local.MIGRATION_1_2
+import com.qusay.netiscontroller.data.local.MIGRATION_2_3
 import com.qusay.netiscontroller.data.local.OperationDao
 import com.qusay.netiscontroller.data.local.RouterSnapshotDao
 import com.qusay.netiscontroller.data.local.ScheduledUnblockDao
@@ -31,7 +32,7 @@ object DatabaseModule {
             AppDatabase::class.java,
             "netis_router_database",
         )
-            .addMigrations(MIGRATION_1_2)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
             .build()
     }
 

@@ -1,6 +1,7 @@
 package com.qusay.netiscontroller.data.operations
 
-import com.google.gson.JsonParser
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import com.qusay.netiscontroller.data.operations.Feature.*
 import com.qusay.netiscontroller.data.router.Base64Codec
 import org.junit.Assert.*
@@ -119,7 +120,7 @@ class SystemPreviewTest {
         bad(ADVANCED, f + ("rtsThreshold" to "255")); bad(ADVANCED, f + ("regDomain" to "9"))
     }
     @Test fun logSnapshotExposesOnlyDisplayKeysAndIsNotPrintable() {
-        val page = snapshot(LOG, JsonParser.parseString("""{"sys_log_list":[{"id":1,"msg":"unit-line","time":"10:00","other":"omit"}]}""").asJsonObject)
+        val page = snapshot(LOG, Json.parseToJsonElement("""{"sys_log_list":[{"id":1,"msg":"unit-line","time":"10:00","other":"omit"}]}""").jsonObject)
         assertEquals("unit-line", page.rows.single()["msg"]); assertFalse("other" in page.rows.single()); assertFalse(page.toString().contains("unit-line"))
     }
 }

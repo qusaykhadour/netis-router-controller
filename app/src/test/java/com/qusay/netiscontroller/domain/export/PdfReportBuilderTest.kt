@@ -3,11 +3,17 @@ package com.qusay.netiscontroller.domain.export
 import com.qusay.netiscontroller.domain.devices.DeviceConnection
 import com.qusay.netiscontroller.domain.devices.DeviceStatus
 import com.qusay.netiscontroller.domain.devices.KnownDeviceView
+import com.qusay.netiscontroller.domain.usage.BillingCycle
 import com.qusay.netiscontroller.domain.usage.DailyUsage
 import com.qusay.netiscontroller.domain.usage.DateRange
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.Closeable
+import java.io.IOException
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.Locale
@@ -58,6 +64,100 @@ class PdfReportBuilderTest {
         routerModel = "WF2409E",
         routerVersion = "WF2409E-V4.0.1.4296",
     )
+
+    @Test
+    fun usageRangeDoesNotLimitSnapshotOrOperationHistory() {
+        val op = data.operations.single()
+        val mixed = data.copy(operations = listOf(op, op.copy(requestedAt = 0L, target = "old")))
+        for (locale in listOf(Locale.ENGLISH, Locale.forLanguageTag("ar-SY"))) {
+            val ar = locale.language == "ar"
+            val lines = PdfReportBuilder.reportLines(mixed, utc, locale)
+            val heading = if (ar) "فترة الاستهلاك" else "Usage period"
+            assertTrue("$heading: 2026-01-01 – 2026-01-02" in lines)
+            val snapshot = lines.indexOf(if (ar) "الأجهزة (لقطة حالية):" else "Devices (current snapshot):")
+            assertTrue(snapshot > 0 && lines[snapshot + 1].startsWith("Living Room, TV | "))
+            val history = lines.indexOf(if (ar) "سجل العمليات (كل التواريخ):" else "Operations (all dates):")
+            assertTrue(history > snapshot)
+            assertEquals(listOf(
+                "2026-01-01T12:00:00Z | WIFI_EDIT | wlan0 | *** | SUCCESS | ok",
+                "1970-01-01T00:00:00Z | WIFI_EDIT | old | *** | SUCCESS | ok",
+            ), lines.drop(history + 1))
+            val empty = data.copy(range = BillingCycle.lastDaysRange(data.generatedAt, 30, utc),
+                usageDaily = emptyList(), devices = emptyList(), operations = emptyList())
+            val defaults = PdfReportBuilder.reportLines(empty, utc, locale)
+            assertTrue("$heading: 2025-12-03 – 2026-01-01" in defaults)
+            assertTrue(defaults.contains(if (ar) "لا توجد أجهزة" else "No devices"))
+            assertTrue(defaults.contains(if (ar) "لا توجد عمليات" else "No operations"))
+        }
+    }
+
+    @Test
+    fun deviceStatusesMatchEachLocaleWithoutChangingIdentity() {
+        val devices = listOf(DeviceStatus.ONLINE, DeviceStatus.OFFLINE, DeviceStatus.STALE)
+            .map { data.devices.single().copy(status = it) }
+        for ((locale, labels) in listOf(
+            Locale.ENGLISH to listOf("Online", "Offline", "Stale"),
+            Locale.forLanguageTag("ar-SY") to listOf("متصل", "غير متصل", "قديم"),
+        )) {
+            val lines = PdfReportBuilder.reportLines(data.copy(devices = devices), utc, locale)
+            assertEquals(labels.map { "Living Room, TV | AA:BB:CC:DD:EE:01 | 192.168.1.105 | $it" },
+                lines.filter { it.startsWith("Living Room, TV |") })
+        }
+    }
+
+    private class Pages(private vararg val faults: String) {
+        val events = mutableListOf<String>()
+        val primary = IOException("first")
+        private fun step(name: String) {
+            events += name
+            if (name in faults) throw if (name == faults.first()) primary else IOException(name)
+        }
+
+        fun render() = PdfReportBuilder.renderPages(
+            document = Closeable { step("close") },
+            startPage = { number: Int -> step("start$number"); number },
+            finishPage = { number: Int -> step("finish$number") },
+            write = { step("write"); byteArrayOf(1, 2, 3) },
+            drawPage = { number: Int -> step("draw$number"); number < 2 },
+        )
+    }
+
+    @Test
+    fun multiplePagesFinishBeforeWriteAndCloseOnce() {
+        val pages = Pages()
+        assertArrayEquals(byteArrayOf(1, 2, 3), pages.render())
+        assertEquals("start1 draw1 finish1 start2 draw2 finish2 write close", pages.events.joinToString(" "))
+    }
+
+    @Test
+    fun drawFailureFinishesActivePageAndPreservesPrimaryError() {
+        val pages = Pages("draw2", "finish2", "close")
+        val error = runCatching { pages.render() }.exceptionOrNull()
+        assertSame(pages.primary, error)
+        assertEquals(listOf("finish2", "close"), pages.primary.suppressed.map { it.message })
+        assertEquals("start1 draw1 finish1 start2 draw2 finish2 close", pages.events.joinToString(" "))
+    }
+
+    @Test
+    fun writeFailureClosesWithoutFinishingAgain() {
+        val pages = Pages("write", "close")
+        assertSame(pages.primary, runCatching { pages.render() }.exceptionOrNull())
+        assertEquals("start1 draw1 finish1 start2 draw2 finish2 write close", pages.events.joinToString(" "))
+    }
+
+    @Test
+    fun startFinishAndCloseFailuresAreNotRetriedOrHidden() {
+        for ((fault, sequence) in listOf(
+            "start1" to "start1 close",
+            "start2" to "start1 draw1 finish1 start2 close",
+            "finish1" to "start1 draw1 finish1 close",
+            "close" to "start1 draw1 finish1 start2 draw2 finish2 write close",
+        )) {
+            val pages = Pages(fault)
+            assertSame(pages.primary, runCatching { pages.render() }.exceptionOrNull())
+            assertEquals(sequence, pages.events.joinToString(" "))
+        }
+    }
 
     @Test
     fun `arabic report lines contain title model version usage summary and disclaimer`() {

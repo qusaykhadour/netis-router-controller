@@ -13,7 +13,7 @@ import androidx.room.RoomDatabase
         OperationHistoryEntity::class,
         ScheduledUnblockEntity::class,
     ],
-    version = MIGRATION_1_2_VERSION,
+    version = MIGRATION_2_3_VERSION,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {

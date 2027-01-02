@@ -1,9 +1,11 @@
 package com.qusay.netiscontroller.data.operations
 
-import com.google.gson.JsonElement
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
 import com.qusay.netiscontroller.data.router.CgiOutcome
 import com.qusay.netiscontroller.data.router.LenientJson
 import com.qusay.netiscontroller.data.router.NetisPaths
+import com.qusay.netiscontroller.data.router.RouterCapabilityRegistry
 import com.qusay.netiscontroller.data.router.RouterWriteTransport
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flow
@@ -42,6 +44,8 @@ internal fun validDiagnosticTarget(raw: String): String? {
 internal class RouterToolsGateway(
     private val transport: RouterWriteTransport,
     private val gate: RouterWriteGate,
+    private val workGate: com.qusay.netiscontroller.platform.LiveWorkGate = com.qusay.netiscontroller.platform.LiveWorkGate(),
+    private val rebootSecondsProvider: () -> Int = { RouterCapabilityRegistry.Wf2409eV4014296.rebootSeconds },
 ) : RouterOperationGateway {
     val canWrite: Boolean get() = gate.enabled
 
@@ -71,14 +75,15 @@ internal class RouterToolsGateway(
 
         // For diagnostics this receipt only acknowledges the form; display poll output separately.
         if (baseline != null) {
-            for (remaining in REBOOT_SECONDS downTo 0) {
+            val rebootSeconds = rebootSecondsProvider()
+            for (remaining in rebootSeconds downTo 0) {
                 onRebootTick(remaining)
                 if (remaining > 0) delay(POLL_MS)
             }
             for (elapsed in 0..30) {
                 if (elapsed > 0) delay(POLL_MS)
                 val uptime = readUptime()
-                if (uptime != null && uptime < baseline && uptime <= REBOOT_SECONDS + elapsed) return accepted()
+                if (uptime != null && uptime < baseline && uptime <= rebootSeconds + elapsed) return accepted()
             }
             return unverified()
         }
@@ -91,7 +96,10 @@ internal class RouterToolsGateway(
         repeat(maxPolls) {
             if (!canWrite) return@flow
             delay(POLL_MS)
-            val sample = readDiagnostic()
+            val sample = workGate.whileLive<DiagnosticSample?>(null) {
+                if (canWrite) readDiagnostic() else null
+            }
+            if (!canWrite) return@flow
             emit(sample)
             if (sample?.idle == true && (sawOutput || awaitIdle)) return@flow
             if (!sample?.lines.isNullOrEmpty()) sawOutput = true
@@ -128,13 +136,12 @@ internal class RouterToolsGateway(
 
     private fun CgiOutcome.bodyOrNull() = (this as? CgiOutcome.Http)?.takeIf { it.code in 200..299 }?.body
     private fun CgiOutcome.token() = bodyOrNull()?.let(LenientJson::parseArray)?.firstOrNull().stringOrNull()
-    private fun JsonElement?.stringOrNull() = this?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString
+    private fun JsonElement?.stringOrNull() = (this as? JsonPrimitive)?.takeIf { it.isString }?.content
     private fun accepted() = OperationResult.Success(OperationReceipt(UUID.randomUUID().toString()))
     private fun unverified() = OperationResult.Failure(OperationFailure.VerificationFailed)
 
     private companion object {
         const val POLL_MS = 1_000L
-        const val REBOOT_SECONDS = 90
         const val MAX_OUTPUT_CHARS = 16_384
     }
 }

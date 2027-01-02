@@ -13,6 +13,7 @@ import androidx.credentials.GetPasswordOption
 import androidx.credentials.PasswordCredential
 import androidx.credentials.exceptions.CreateCredentialException
 import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.NoCredentialException
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import com.qusay.netiscontroller.data.security.BiometricCredentialStore
@@ -36,8 +37,10 @@ internal suspend fun getRouterPasswordCredential(activity: Activity, id: String)
     val credential = CredentialManager.create(activity).getCredential(activity, request).credential as? PasswordCredential
     // Older providers may not honor allowedUserIds. Never fill a credential for another router.
     credential?.takeIf { it.id == id && it.password.isNotBlank() }
+} catch (_: NoCredentialException) {
+    null // No saved credential matches this router account; fall back to the editable field.
 } catch (_: GetCredentialException) {
-    null // Cancelled, not configured, or no matching account: fall back to the editable field.
+    null // Cancelled, not configured, or provider error: fall back to the editable field.
 } catch (_: SecurityException) {
     null
 }

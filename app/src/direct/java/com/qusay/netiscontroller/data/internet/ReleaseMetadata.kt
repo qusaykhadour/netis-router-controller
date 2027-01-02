@@ -1,8 +1,10 @@
 package com.qusay.netiscontroller.data.internet
 
-import com.google.gson.JsonObject
-import com.google.gson.JsonParseException
-import com.google.gson.JsonParser
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
 private val versionPattern = Regex(
@@ -34,15 +36,18 @@ internal fun isNewerRelease(latest: String, installed: String): Boolean {
     return b.preview
 }
 
-private fun JsonObject.flag(name: String): Boolean? = get(name)?.takeIf { it.isJsonPrimitive }
-    ?.asJsonPrimitive?.takeIf { it.isBoolean }?.asBoolean
-private fun JsonObject.text(name: String): String? = get(name)?.takeIf { it.isJsonPrimitive }
-    ?.asJsonPrimitive?.takeIf { it.isString }?.asString
+private fun JsonObject.flag(name: String): Boolean? = (get(name) as? JsonPrimitive)
+    ?.takeIf { !it.isString }?.booleanOrNull
+
+private fun JsonObject.text(name: String): String? = (get(name) as? JsonPrimitive)
+    ?.takeIf { it.isString }?.content
 
 internal fun parsePublicRelease(json: String): PublicRelease? = try {
-    val value = JsonParser.parseString(json)
-    if (!value.isJsonObject) null else parseReleaseObject(value.asJsonObject)
-} catch (_: JsonParseException) {
+    val value = Json.parseToJsonElement(json)
+    (value as? JsonObject)?.let(::parseReleaseObject)
+} catch (_: SerializationException) {
+    null
+} catch (_: IllegalArgumentException) {
     null
 }
 

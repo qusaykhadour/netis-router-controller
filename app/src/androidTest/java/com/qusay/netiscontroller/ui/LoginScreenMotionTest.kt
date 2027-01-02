@@ -49,7 +49,18 @@ class LoginScreenMotionTest {
         compose.onNodeWithText("Admin password").assertExists()
 
         compose.runOnIdle {
-            auth.value = AuthState.LoggedIn(RouterIdentity("NETIS", "Test", "1", "Test", 0, "1"), "192.168.1.1")
+            auth.value = AuthState.LoggedIn(
+                RouterIdentity(
+                    vender = "NETIS",
+                    model = "Test",
+                    version = "1",
+                    deviceName = "Test",
+                    axSupport = 0,
+                    wl2gIdx = 0,
+                    passwdRaw = "1",
+                ),
+                "192.168.1.1",
+            )
         }
         compose.mainClock.advanceTimeBy(320)
         compose.onNodeWithText("Admin password").assertDoesNotExist()

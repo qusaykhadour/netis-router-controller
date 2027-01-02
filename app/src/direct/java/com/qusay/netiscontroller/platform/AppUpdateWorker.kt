@@ -10,6 +10,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.qusay.netiscontroller.data.internet.AppUpdates
+import dagger.Lazy
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import java.util.concurrent.TimeUnit
@@ -18,12 +19,13 @@ import java.util.concurrent.TimeUnit
 internal class AppUpdateWorker @AssistedInject constructor(
     @Assisted context: Context,
     @Assisted params: WorkerParameters,
-    private val updates: AppUpdates,
+    private val updates: Lazy<AppUpdates>,
+    private val workGate: LiveWorkGate,
 ) : CoroutineWorker(context, params) {
-    override suspend fun doWork(): Result {
-        updates.check()
+    override suspend fun doWork(): Result = workGate.whileLive(Result.success()) {
+        updates.get().check()
         // On a transient HTTP failure, leave the next scheduled run to WorkManager.
-        return Result.success()
+        Result.success()
     }
 }
 

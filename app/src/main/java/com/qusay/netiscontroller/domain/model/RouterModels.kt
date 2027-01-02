@@ -8,7 +8,9 @@ import com.qusay.netiscontroller.data.router.RouterState
 import com.qusay.netiscontroller.data.router.TimeData
 import com.qusay.netiscontroller.data.router.WanLanData
 import com.qusay.netiscontroller.data.router.WlanData
+import kotlinx.serialization.Serializable
 
+@Serializable
 data class DashboardSnapshot(
     val model: String? = null,
     val version: String? = null,

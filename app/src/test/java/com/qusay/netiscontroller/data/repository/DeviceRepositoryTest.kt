@@ -1,10 +1,11 @@
 package com.qusay.netiscontroller.data.repository
 
-import com.google.gson.Gson
 import com.qusay.netiscontroller.data.local.DeviceDao
 import com.qusay.netiscontroller.data.local.DeviceEntity
 import com.qusay.netiscontroller.data.local.DeviceObservationDao
 import com.qusay.netiscontroller.data.local.DeviceObservationEntity
+import com.qusay.netiscontroller.data.local.RouterSnapshotDao
+import com.qusay.netiscontroller.data.local.RouterSnapshotEntity
 import com.qusay.netiscontroller.domain.devices.DeviceConnection
 import com.qusay.netiscontroller.domain.devices.DeviceStatus
 import com.qusay.netiscontroller.domain.devices.DevicesSyncSnapshot
@@ -105,7 +106,7 @@ class DeviceRepositoryTest {
         deviceDao = FakeDeviceDao()
         observationDao = FakeDeviceObservationDao()
         snapshotDao = FakeRouterSnapshotDao()
-        store = RouterSnapshotStore(snapshotDao, Gson())
+        store = RouterSnapshotStore(snapshotDao)
         notifier = FakeDeviceEventNotifier()
         scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
         repository = DeviceRepository(
@@ -178,7 +179,7 @@ class DeviceRepositoryTest {
         assertEquals(20L, a.rxPackets)
         assertEquals(DeviceConnection.ETHERNET_OR_OTHER, views.first { it.mac == deviceC.mac }.connection)
 
-        val cached = store.get(SnapshotKey.DEVICES, DevicesSyncSnapshot::class.java)
+        val cached = store.get<DevicesSyncSnapshot>(SnapshotKey.DEVICES)
         assertNotNull(cached)
         assertEquals(now, cached!!.updatedAt)
         assertEquals(3, cached.value.activeCount)
@@ -232,7 +233,7 @@ class DeviceRepositoryTest {
         assertEquals("192.168.1.12", c.ip)
         assertEquals(DeviceStatus.ONLINE, repository.devices.value.first { it.mac == deviceA.mac }.status)
 
-        val cached = store.get(SnapshotKey.DEVICES, DevicesSyncSnapshot::class.java)!!
+        val cached = store.get<DevicesSyncSnapshot>(SnapshotKey.DEVICES)!!
         assertEquals(2, cached.value.activeCount)
         assertEquals(now, cached.updatedAt)
     }
@@ -297,6 +298,93 @@ class DeviceRepositoryTest {
         repository.sync(listOf(deviceA), now)
         assertEquals(2, observationDao.rows.size)
         assertEquals(now, observationDao.rows.maxByOrNull { it.ts }!!.ts)
+    }
+
+    @Test
+    fun `observation exactly at seven day cutoff is retained while older row is deleted`() = runBlocking {
+        val cutoff = now - DeviceRepository.OBSERVATION_RETENTION_MS
+        observationDao.insert(
+            DeviceObservationEntity(mac = "aa:bb:cc:dd:ee:98", ts = cutoff - 1, online = true),
+        )
+        observationDao.insert(
+            DeviceObservationEntity(mac = "aa:bb:cc:dd:ee:97", ts = cutoff, online = true),
+        )
+
+        repository.sync(listOf(deviceA), now)
+
+        assertEquals(setOf(cutoff, now), observationDao.rows.map { it.ts }.toSet())
+        assertTrue(observationDao.rows.any { it.mac == "aa:bb:cc:dd:ee:97" && it.ts == cutoff })
+        assertTrue(observationDao.rows.none { it.mac == "aa:bb:cc:dd:ee:98" })
+    }
+
+    @Test
+    fun `late snapshot failure rolls back sync and retry still notifies for new devices`() = runBlocking {
+        checkLateFailure(clear = false)
+    }
+
+    @Test
+    fun `late snapshot failure rolls back clear and retry clears all device state`() = runBlocking {
+        checkLateFailure(clear = true)
+    }
+
+    private suspend fun checkLateFailure(clear: Boolean) {
+        repository.sync(listOf(deviceA), now)
+        repository.updateMetadata(deviceA.mac, "custom", null, null)
+        val devices = deviceDao.all()
+        val observations = observationDao.rows.toList()
+        val snapshot = snapshotDao.get(SnapshotKey.DEVICES.key)
+        now += DeviceRepository.OBSERVATION_RETENTION_MS + 1
+        val failure = IllegalStateException("snapshot write failed")
+        var fail = true
+        val snapshots = object : RouterSnapshotDao by snapshotDao {
+            override suspend fun put(entity: RouterSnapshotEntity) {
+                if (fail) {
+                    assertEquals(SnapshotKey.DEVICES.key, entity.key)
+                    assertEquals(if (clear) 0 else 2, deviceDao.all().size)
+                    assertEquals(if (clear) 0 else 2, observationDao.rows.size)
+                    throw failure
+                }
+                snapshotDao.put(entity)
+            }
+        }
+        // Model the Room boundary only. The injected failure is before snapshot mutation.
+        val transactionalDao = object : DeviceDao by deviceDao {
+            override suspend fun writeDeviceState(block: suspend () -> Unit) {
+                val priorDevices = deviceDao.all()
+                val priorObservations = observationDao.rows.toList()
+                try {
+                    block()
+                    assertEquals(1, notifier.calls.size) // Never notify inside the transaction.
+                } catch (error: Throwable) {
+                    deviceDao.clear()
+                    for (device in priorDevices) deviceDao.upsert(device)
+                    observationDao.rows.clear()
+                    observationDao.rows.addAll(priorObservations)
+                    throw error
+                }
+            }
+        }
+        val subject = DeviceRepository(transactionalDao, observationDao, RouterSnapshotStore(snapshots),
+            Clock { now }, notifier, scope)
+        suspend fun write() {
+            if (clear) subject.clear() else subject.sync(listOf(deviceA, deviceB), now)
+        }
+        assertEquals(failure, runCatching { write() }.exceptionOrNull())
+        assertEquals(devices, deviceDao.all())
+        assertEquals(observations, observationDao.rows)
+        assertEquals(snapshot, snapshotDao.get(SnapshotKey.DEVICES.key))
+        assertEquals(1, notifier.calls.size)
+
+        fail = false
+        write()
+        val count = if (clear) 0 else 2
+        assertEquals(count, deviceDao.all().size)
+        assertEquals(count, observationDao.rows.size)
+        val cached = store.get<DevicesSyncSnapshot>(SnapshotKey.DEVICES)!!
+        assertEquals(count, cached.value.activeCount)
+        assertEquals(now, cached.updatedAt)
+        assertEquals(if (clear) 1 else 2, notifier.calls.size)
+        if (!clear) assertEquals(deviceB.mac, notifier.calls.last().single().mac)
     }
 
     @Test

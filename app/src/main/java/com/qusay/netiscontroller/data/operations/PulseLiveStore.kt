@@ -1,6 +1,7 @@
 package com.qusay.netiscontroller.data.operations
 
-import com.google.gson.JsonObject
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import com.qusay.netiscontroller.data.operations.Feature.*
 import com.qusay.netiscontroller.data.repository.RouterRepository
 import com.qusay.netiscontroller.data.router.*
@@ -44,7 +45,7 @@ internal class PulseLiveStore @Inject constructor(
     suspend fun apply(page: Feature, action: String, draft: Fields, baseline: PulseBaseline): PulseResult =
         executor.exclusive {
             if (!canApply) return@exclusive PulseResult.STALE
-            session.withVerifiedWriteSession(baseline.session) {
+            session.withVerifiedWriteSession(baseline.session, { it.supportsNetworkWrite }) {
                 save(page, action, draft, baseline.state)
             } ?: PulseResult.STALE
         } ?: PulseResult.BUSY
@@ -118,7 +119,7 @@ internal class PulseLiveStore @Inject constructor(
     private suspend fun post(path: String, fields: Fields): String? =
         (transport.postForm(path, fields) as? CgiOutcome.Http)?.takeIf { it.code in 200..299 }
             ?.body?.let(LenientJson::parseArray)?.firstOrNull()
-            ?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString
+            ?.let { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }
 }
 
 private val commands = setOf("app", "wl_link", "mode_name", "multiple_sele", "access", "opmode_set", "wl_idx", "remote_set")

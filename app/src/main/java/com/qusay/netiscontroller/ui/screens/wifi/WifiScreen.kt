@@ -78,7 +78,7 @@ fun WifiScreen(
 @Composable
 fun WifiContent(
     state: RouterRepositoryState,
-    onRefresh: () -> Unit,
+    onRefresh: (() -> Unit)?,
     modifier: Modifier = Modifier,
     onApplyWifi: ((OperationRequest) -> Unit)? = null,
     canApplyWifi: Boolean = false,
@@ -103,7 +103,7 @@ fun WifiContent(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else {
-            val editable = if (onApplyWifi != null) WifiSettings.from(wlan, main.index) else null
+            val editable = if (onRefresh != null && onApplyWifi != null) WifiSettings.from(wlan, main.index) else null
             PulseHeroCard {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.Wifi, null, tint = MaterialTheme.colorScheme.primary)
@@ -132,7 +132,8 @@ fun WifiContent(
                     Spacer(Modifier.height(12.dp))
                     WifiSettingsEditor(editable, canApplyWifi, loadPassword, onApplyWifi)
                 } else {
-                    Text(stringResource(R.string.wifi_read_only_note), style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(if (onRefresh == null) R.string.demo_read_only else R.string.wifi_read_only_note),
+                        style = MaterialTheme.typography.bodySmall)
                 }
                 if (wifiStatus != null) Text(stringResource(wifiStatus), style = MaterialTheme.typography.bodySmall)
             }
@@ -166,12 +167,12 @@ fun WifiContent(
             }
         }
 
-        if (header == null) {
+        if (header == null && onRefresh != null) {
             IconButton(onClick = onRefresh, modifier = Modifier.align(Alignment.End)) {
                 Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.dashboard_refresh))
             }
         }
-        WirelessCards(wlan)
+        if (onRefresh != null) WirelessCards(wlan)
     }
 }
 

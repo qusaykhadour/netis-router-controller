@@ -58,6 +58,7 @@ fun SettingsScreen(
     onThemeChange: (AppTheme) -> Unit = {},
     onOpenReboot: (() -> Unit)? = null,
     appUpdates: (@Composable () -> Unit)? = null,
+    exportSection: (@Composable () -> Unit)? = null,
 ) {
     Column(
         modifier = modifier.fillMaxSize().pulseBackground().pulseVerticalScroll()
@@ -79,7 +80,7 @@ fun SettingsScreen(
         Caption(stringResource(R.string.pe_settings))
         AppearanceSettings(appearance, onLanguageChange, onThemeChange)
         monitoringSettings?.invoke()
-        ExportSection(onExport = onExport, message = exportMessage)
+        if (exportSection != null) exportSection() else ExportSection(onExport = onExport, message = exportMessage)
         AboutAppCard(appUpdates)
         Button(
             onClick = { onLogout(false) },

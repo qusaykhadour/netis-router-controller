@@ -27,6 +27,7 @@ import com.qusay.netiscontroller.domain.model.RefreshResult
 import com.qusay.netiscontroller.domain.model.RouterRepositoryState
 import com.qusay.netiscontroller.domain.model.SnapshotKey
 import com.qusay.netiscontroller.domain.net.PollingPolicy
+import com.qusay.netiscontroller.platform.LiveWorkGate
 import com.qusay.netiscontroller.util.Clock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,6 +36,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.serialization.KSerializer
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -47,51 +49,63 @@ class RouterRepository @Inject constructor(
     private val usageRepository: UsageRepository,
     private val clock: Clock,
     @ApplicationScope private val scope: CoroutineScope,
+    private val workGate: LiveWorkGate = LiveWorkGate(),
 ) {
     private val _state = MutableStateFlow(RouterRepositoryState())
     val state: StateFlow<RouterRepositoryState> = _state.asStateFlow()
+
+    internal val activeSession: AuthState.LoggedIn? get() = session.authState.value as? AuthState.LoggedIn
+
+    // Only cancellable feature work belongs here. Verified router writes own the session mutex.
+    internal suspend fun <T : Any> forActiveSession(expected: AuthState.LoggedIn, action: suspend () -> T): T? =
+        workGate.whileLive<T?>(null) {
+            if (activeSession !== expected) null else action().takeIf { activeSession === expected }
+        }
 
     private val _discovered = MutableStateFlow<DiscoveredRouter?>(null)
     val discovered: StateFlow<DiscoveredRouter?> = _discovered.asStateFlow()
 
     private val refreshMutex = Mutex()
     private val startMutex = Mutex()
+    private var lastPollSession: AuthState.LoggedIn? = null
+    private var polledWlan: WlanData? = null
+    private var polledWanLan: WanLanData? = null
     private var lastInfoAttemptAt: Long? = null
     private var lastWlanAttemptAt: Long? = null
     private var lastFilterAttemptAt: Long? = null
     private var lastSettingsAttemptAt: Long? = null
 
     init {
-        observeSnapshot(SnapshotKey.DASHBOARD, DashboardSnapshot::class.java) { s, v, at ->
+        observeSnapshot(SnapshotKey.DASHBOARD, DashboardSnapshot.serializer()) { s, v, at ->
             s.copy(dashboard = v, dashboardUpdatedAt = at)
         }
-        observeSnapshot(SnapshotKey.INFO, RouterInfo::class.java) { s, v, at ->
+        observeSnapshot(SnapshotKey.INFO, RouterInfo.serializer()) { s, v, at ->
             s.copy(info = v, infoUpdatedAt = at)
         }
-        observeSnapshot(SnapshotKey.WLAN, WlanData::class.java) { s, v, at ->
+        observeSnapshot(SnapshotKey.WLAN, WlanData.serializer()) { s, v, at ->
             s.copy(wlan = v, wlanUpdatedAt = at)
         }
-        observeSnapshot(SnapshotKey.WAN_LAN, WanLanData::class.java) { s, v, at ->
+        observeSnapshot(SnapshotKey.WAN_LAN, WanLanData.serializer()) { s, v, at ->
             s.copy(wanLan = v, wanLanUpdatedAt = at)
         }
-        observeSnapshot(SnapshotKey.FILTER, FilterData::class.java) { s, v, at ->
+        observeSnapshot(SnapshotKey.FILTER, FilterData.serializer()) { s, v, at ->
             s.copy(filter = v, filterUpdatedAt = at)
         }
-        observeSnapshot(SnapshotKey.QOS, QosData::class.java) { s, v, at ->
+        observeSnapshot(SnapshotKey.QOS, QosData.serializer()) { s, v, at ->
             s.copy(qos = v, qosUpdatedAt = at)
         }
-        observeSnapshot(SnapshotKey.TIME, TimeData::class.java) { s, v, at ->
+        observeSnapshot(SnapshotKey.TIME, TimeData.serializer()) { s, v, at ->
             s.copy(time = v, timeUpdatedAt = at)
         }
     }
 
     private fun <T> observeSnapshot(
         key: SnapshotKey,
-        clazz: Class<T>,
+        serializer: KSerializer<T>,
         apply: (RouterRepositoryState, T, Long) -> RouterRepositoryState,
     ) {
         scope.launch {
-            snapshotStore.observe(key, clazz).collect { cached ->
+            snapshotStore.observe(key, serializer).collect { cached ->
                 if (cached != null) {
                     _state.update { current -> apply(current, cached.value, cached.updatedAt) }
                 }
@@ -117,6 +131,30 @@ class RouterRepository @Inject constructor(
     /** Phase 1 compatible entry point: a normal (non-forced) poll tick. */
     suspend fun refreshCore(now: Long = clock.now()): RefreshResult = refreshTick(now = now, force = false)
 
+    private suspend fun failedTick(started: AuthState, failure: ApiFailure): RefreshResult.Failed {
+        val current = session.authState.value
+        val expired = current is AuthState.SessionExpired
+        if (current !== started && !expired) return RefreshResult.Failed(ApiFailure.NotAuthenticated)
+        val error = if (expired) ApiFailure.SessionExpired else failure
+        val published = session.withCurrentAuthState(current) {
+            usageRepository.breakSession()
+            val connection = when (error) {
+                ApiFailure.SessionExpired -> ConnectionStatus.SESSION_EXPIRED
+                ApiFailure.NotAuthenticated -> ConnectionStatus.AUTH_REQUIRED
+                else -> ConnectionStatus.OFFLINE
+            }
+            _state.update {
+                it.copy(
+                    isRefreshing = false,
+                    connection = connection,
+                    consecutiveFailures = it.consecutiveFailures + 1,
+                    lastError = error,
+                )
+            }
+        }
+        return RefreshResult.Failed(if (published) error else ApiFailure.NotAuthenticated)
+    }
+
     /**
      * Poll tick: always reads routerState; secondary reads run only when their interval elapsed
      * (or when forced). A secondary failure keeps the last cached value and sets lastAuxError.
@@ -124,32 +162,18 @@ class RouterRepository @Inject constructor(
     suspend fun refreshTick(now: Long = clock.now(), force: Boolean = false): RefreshResult {
         if (!refreshMutex.tryLock()) return RefreshResult.Busy
         try {
+            val started = session.authState.value
             _state.update { it.copy(isRefreshing = true) }
             val stateResult = session.authorized { api.readRouterState() }
-            if (stateResult is ApiResult.Failure) {
-                val failure = stateResult.failure
-                usageRepository.breakSession()
-                val connection = if (
-                    failure == ApiFailure.SessionExpired || failure == ApiFailure.NotAuthenticated
-                ) {
-                    ConnectionStatus.SESSION_EXPIRED
-                } else {
-                    ConnectionStatus.OFFLINE
-                }
-                _state.update {
-                    it.copy(
-                        isRefreshing = false,
-                        connection = connection,
-                        consecutiveFailures = it.consecutiveFailures + 1,
-                        lastError = failure,
-                    )
-                }
-                return RefreshResult.Failed(failure)
+            if (stateResult is ApiResult.Failure) return failedTick(started, stateResult.failure)
+            if (started !is AuthState.LoggedIn || activeSession !== started) {
+                return failedTick(started, ApiFailure.NotAuthenticated)
             }
 
             val routerState = (stateResult as ApiResult.Success).value
             val identity = routerState.identity
-            val cached = _state.value.dashboard
+            val newSession = lastPollSession !== started
+            val cached = if (newSession) null else _state.value.dashboard
 
             var dashboard = DashboardSnapshot(
                 model = identity.model,
@@ -171,97 +195,94 @@ class RouterRepository @Inject constructor(
             )
 
             var auxError: ApiFailure? = null
-
-            val hasCpuMem = cached?.cpuPercent != null && cached?.memPercent != null
-            val lastInfo = lastInfoAttemptAt
-            val shouldReadInfo = force || !hasCpuMem || lastInfo == null || (now - lastInfo) >= PollingPolicy.INFO_MS
-            if (shouldReadInfo) {
-                lastInfoAttemptAt = now
-                when (val infoResult = session.authorized { api.readRouterInfo() }) {
-                    is ApiResult.Success -> {
-                        val info = infoResult.value
-                        dashboard = dashboard.copy(
-                            cpuPercent = info.cpuPercent ?: cached?.cpuPercent,
-                            memPercent = info.memPercent ?: cached?.memPercent,
-                            lanIp = info.lanIp ?: cached?.lanIp,
-                            lanSubnetMask = info.lanSubnetMask ?: cached?.lanSubnetMask,
-                            deviceName = dashboard.deviceName ?: info.deviceName,
-                            wanIp = dashboard.wanIp ?: info.wanIp,
-                            wanGateway = dashboard.wanGateway ?: info.wanGateway,
-                            dns1 = dashboard.dns1 ?: info.dns1,
-                            dns2 = dashboard.dns2 ?: info.dns2,
-                            connSpeedBytesPerSec = dashboard.connSpeedBytesPerSec ?: info.connSpeedBytesPerSec,
-                            connected = dashboard.connected ?: info.connected,
-                        )
-                        snapshotStore.put(SnapshotKey.INFO, info, now)
-                        _state.update { it.copy(info = info, infoUpdatedAt = now) }
+            fun due(last: Long?, interval: Long) = force || newSession || last == null || now - last >= interval
+            suspend fun <T> secondary(enabled: Boolean, read: suspend () -> ApiResult<T>): T? {
+                if (!enabled || activeSession !== started) return null
+                return when (val result = session.authorized(read)) {
+                    is ApiResult.Success -> result.value
+                    is ApiResult.Failure -> {
+                        auxError = auxError ?: result.failure
+                        null
                     }
-                    is ApiResult.Failure -> auxError = auxError ?: infoResult.failure
                 }
             }
 
-            val lastWlan = lastWlanAttemptAt
-            val shouldReadWlan = force || lastWlan == null || (now - lastWlan) >= PollingPolicy.WLAN_MS
-            if (shouldReadWlan) {
-                lastWlanAttemptAt = now
-                when (val wlanResult = session.authorized { api.readWlan() }) {
-                    is ApiResult.Success -> {
-                        snapshotStore.put(SnapshotKey.WLAN, wlanResult.value, now)
-                        _state.update { it.copy(wlan = wlanResult.value, wlanUpdatedAt = now) }
-                    }
-                    is ApiResult.Failure -> auxError = auxError ?: wlanResult.failure
-                }
-            }
+            val readInfo = cached?.cpuPercent == null || cached.memPercent == null || due(lastInfoAttemptAt, PollingPolicy.INFO_MS)
+            val readWlan = due(lastWlanAttemptAt, PollingPolicy.WLAN_MS)
+            val readFilter = due(lastFilterAttemptAt, PollingPolicy.FILTER_MS)
+            val readSettings = due(lastSettingsAttemptAt, PollingPolicy.SETTINGS_MS)
+            val info = secondary(readInfo, api::readRouterInfo)
+            val wlan = secondary(readWlan, api::readWlan)
+            val filter = secondary(readFilter, api::readFilter)
+            val wanLan = secondary(readSettings, api::readWanLan)
+            val time = secondary(readSettings, api::readTime)
 
-            val lastFilter = lastFilterAttemptAt
-            val shouldReadFilter = force || lastFilter == null || (now - lastFilter) >= PollingPolicy.FILTER_MS
-            if (shouldReadFilter) {
-                lastFilterAttemptAt = now
-                when (val filterResult = session.authorized { api.readFilter() }) {
-                    is ApiResult.Success -> {
-                        snapshotStore.put(SnapshotKey.FILTER, filterResult.value, now)
-                        _state.update { it.copy(filter = filterResult.value, filterUpdatedAt = now) }
-                    }
-                    is ApiResult.Failure -> auxError = auxError ?: filterResult.failure
+            // Keep network IO outside the session lock. Publish the whole poll only to the
+            // session that started it, even if an identical router has since logged in again.
+            val committed = session.withActiveReadSession(started) {
+                if (info != null) {
+                    dashboard = dashboard.copy(
+                        cpuPercent = info.cpuPercent ?: cached?.cpuPercent,
+                        memPercent = info.memPercent ?: cached?.memPercent,
+                        lanIp = info.lanIp ?: cached?.lanIp,
+                        lanSubnetMask = info.lanSubnetMask ?: cached?.lanSubnetMask,
+                        deviceName = dashboard.deviceName ?: info.deviceName,
+                        wanIp = dashboard.wanIp ?: info.wanIp,
+                        wanGateway = dashboard.wanGateway ?: info.wanGateway,
+                        dns1 = dashboard.dns1 ?: info.dns1,
+                        dns2 = dashboard.dns2 ?: info.dns2,
+                        connSpeedBytesPerSec = dashboard.connSpeedBytesPerSec ?: info.connSpeedBytesPerSec,
+                        connected = dashboard.connected ?: info.connected,
+                    )
+                    snapshotStore.put(SnapshotKey.INFO, info, now)
+                    _state.update { it.copy(info = info, infoUpdatedAt = now) }
+                }
+                if (wlan != null) {
+                    snapshotStore.put(SnapshotKey.WLAN, wlan, now)
+                    _state.update { it.copy(wlan = wlan, wlanUpdatedAt = now) }
+                }
+                if (filter != null) {
+                    snapshotStore.put(SnapshotKey.FILTER, filter, now)
+                    _state.update { it.copy(filter = filter, filterUpdatedAt = now) }
+                }
+                if (wanLan != null) {
+                    snapshotStore.put(SnapshotKey.WAN_LAN, wanLan, now)
+                    _state.update { it.copy(wanLan = wanLan, wanLanUpdatedAt = now) }
+                }
+                if (time != null) {
+                    snapshotStore.put(SnapshotKey.TIME, time, now)
+                    _state.update { it.copy(time = time, timeUpdatedAt = now) }
+                }
+                // Cached UI snapshots can predate this login. Do not count their clients as live.
+                val currentWlan = wlan ?: polledWlan.takeUnless { newSession }
+                val currentWanLan = wanLan ?: polledWanLan.takeUnless { newSession }
+                syncDevices(routerState, now, currentWlan, currentWanLan)
+                usageRepository.recordSpeedReading(dashboard.connSpeedBytesPerSec, now)
+                snapshotStore.put(SnapshotKey.DASHBOARD, dashboard, now)
+                lastPollSession = started
+                polledWlan = currentWlan
+                polledWanLan = currentWanLan
+                if (readInfo) lastInfoAttemptAt = now
+                if (readWlan) lastWlanAttemptAt = now
+                if (readFilter) lastFilterAttemptAt = now
+                if (readSettings) lastSettingsAttemptAt = now
+                _state.update {
+                    it.copy(
+                        connection = ConnectionStatus.CONNECTED,
+                        dashboard = dashboard,
+                        dashboardUpdatedAt = now,
+                        isRefreshing = false,
+                        consecutiveFailures = 0,
+                        lastError = null,
+                        lastAuxError = auxError,
+                    )
                 }
             }
-
-            val lastSettings = lastSettingsAttemptAt
-            val shouldReadSettings = force || lastSettings == null || (now - lastSettings) >= PollingPolicy.SETTINGS_MS
-            if (shouldReadSettings) {
-                lastSettingsAttemptAt = now
-                when (val wanLanResult = session.authorized { api.readWanLan() }) {
-                    is ApiResult.Success -> {
-                        snapshotStore.put(SnapshotKey.WAN_LAN, wanLanResult.value, now)
-                        _state.update { it.copy(wanLan = wanLanResult.value, wanLanUpdatedAt = now) }
-                    }
-                    is ApiResult.Failure -> auxError = auxError ?: wanLanResult.failure
-                }
-                when (val timeResult = session.authorized { api.readTime() }) {
-                    is ApiResult.Success -> {
-                        snapshotStore.put(SnapshotKey.TIME, timeResult.value, now)
-                        _state.update { it.copy(time = timeResult.value, timeUpdatedAt = now) }
-                    }
-                    is ApiResult.Failure -> auxError = auxError ?: timeResult.failure
-                }
-            }
-
-            syncDevices(routerState, now)
-            usageRepository.recordSpeedReading(dashboard.connSpeedBytesPerSec, now)
-            snapshotStore.put(SnapshotKey.DASHBOARD, dashboard, now)
-            _state.update {
-                it.copy(
-                    connection = ConnectionStatus.CONNECTED,
-                    dashboard = dashboard,
-                    dashboardUpdatedAt = now,
-                    isRefreshing = false,
-                    consecutiveFailures = 0,
-                    lastError = null,
-                    lastAuxError = auxError,
-                )
-            }
+            if (!committed) return failedTick(started, ApiFailure.NotAuthenticated)
             return RefreshResult.Updated(now, routerState)
         } finally {
+            // Clear the flag before releasing ownership, including cancellation during IO.
+            _state.update { if (it.isRefreshing) it.copy(isRefreshing = false) else it }
             refreshMutex.unlock()
         }
     }
@@ -289,8 +310,8 @@ class RouterRepository @Inject constructor(
     private suspend fun syncDevices(
         routerState: RouterState,
         now: Long,
-        wlan: WlanData? = _state.value.wlan,
-        wanLan: WanLanData? = _state.value.wanLan,
+        wlan: WlanData?,
+        wanLan: WanLanData?,
         routerHost: String? = null,
     ) {
         val owned = RouterOwned(
@@ -314,11 +335,15 @@ class RouterRepository @Inject constructor(
 
     /** On-demand QoS read (used when opening QoS and after Phase 3 operations). Stores snapshot QOS. */
     suspend fun refreshQos(): ApiResult<QosData> {
+        val expected = activeSession ?: return ApiResult.Failure(ApiFailure.NotAuthenticated)
         val result = session.authorized { api.readQos() }
         if (result is ApiResult.Success) {
-            val at = clock.now()
-            snapshotStore.put(SnapshotKey.QOS, result.value, at)
-            _state.update { it.copy(qos = result.value, qosUpdatedAt = at) }
+            val committed = session.withActiveReadSession(expected) {
+                val at = clock.now()
+                snapshotStore.put(SnapshotKey.QOS, result.value, at)
+                _state.update { it.copy(qos = result.value, qosUpdatedAt = at) }
+            }
+            if (!committed) return ApiResult.Failure(ApiFailure.NotAuthenticated)
         }
         return result
     }
@@ -335,10 +360,14 @@ class RouterRepository @Inject constructor(
 
     /** Refreshes the MAC filter and updates the read-only state/snapshot. */
     suspend fun refreshFilter(now: Long = clock.now()): ApiResult<FilterData> {
+        val expected = activeSession ?: return ApiResult.Failure(ApiFailure.NotAuthenticated)
         val result = session.authorized { api.readFilter() }
         if (result is ApiResult.Success) {
-            snapshotStore.put(SnapshotKey.FILTER, result.value, now)
-            _state.update { it.copy(filter = result.value, filterUpdatedAt = now) }
+            val committed = session.withActiveReadSession(expected) {
+                snapshotStore.put(SnapshotKey.FILTER, result.value, now)
+                _state.update { it.copy(filter = result.value, filterUpdatedAt = now) }
+            }
+            if (!committed) return ApiResult.Failure(ApiFailure.NotAuthenticated)
         }
         return result
     }
@@ -402,8 +431,9 @@ class RouterRepository @Inject constructor(
     }
 
     suspend fun logout(clearSavedPassword: Boolean) {
-        session.logout(clearSavedPassword)
-        usageRepository.breakSession()
-        _state.update { it.copy(connection = ConnectionStatus.AUTH_REQUIRED) }
+        session.logout(clearSavedPassword) {
+            usageRepository.breakSession()
+            _state.update { it.copy(connection = ConnectionStatus.AUTH_REQUIRED) }
+        }
     }
 }

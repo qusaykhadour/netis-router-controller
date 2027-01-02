@@ -15,18 +15,35 @@ import com.qusay.netiscontroller.data.router.passwordManagerId
 import com.qusay.netiscontroller.data.repository.RouterRepository
 import com.qusay.netiscontroller.domain.model.RefreshResult
 import com.qusay.netiscontroller.domain.model.RouterRepositoryState
+import com.qusay.netiscontroller.platform.AppLocaleSync
+import com.qusay.netiscontroller.platform.LiveWorkGate
+import com.qusay.netiscontroller.ui.demo.DemoStage
 import com.qusay.netiscontroller.ui.screens.LoginFailure
 import com.qusay.netiscontroller.utils.NetworkUtils
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.job
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.plus
 import java.io.IOException
 import javax.inject.Inject
 
@@ -38,19 +55,40 @@ data class AppUiState(
     val detectedHost: String? = null,
     val detectedModel: String? = null,
     val detectedVersion: String? = null,
-    val rememberPassword: Boolean = false,
     val passwordManagerId: String? = null,
 )
 
 internal class RouterPasswordSave(val session: AuthState.LoggedIn, val id: String, val password: String)
 
 @HiltViewModel
-class AppViewModel @Inject constructor(
+class AppViewModel internal constructor(
     private val repo: RouterRepository,
     private val session: SessionManager,
     private val prefs: RouterPreferences,
-    private val networkUtils: NetworkUtils,
+    private val localeSync: AppLocaleSync,
+    private val observeNetworkChanges: () -> Flow<Unit>,
+    private val isLocalNetworkAvailable: () -> Boolean,
+    private val runDiscovery: suspend () -> Unit = { repo.start() },
+    private val workGate: LiveWorkGate = LiveWorkGate(),
 ) : ViewModel() {
+
+    @Inject
+    constructor(
+        repo: RouterRepository,
+        session: SessionManager,
+        prefs: RouterPreferences,
+        networkUtils: NetworkUtils,
+        localeSync: AppLocaleSync,
+        workGate: LiveWorkGate,
+    ) : this(
+        repo = repo,
+        session = session,
+        prefs = prefs,
+        localeSync = localeSync,
+        observeNetworkChanges = networkUtils::observeNetworkChanges,
+        isLocalNetworkAvailable = networkUtils::isLocalNetworkAvailable,
+        workGate = workGate,
+    )
 
     private val isLoggingIn = MutableStateFlow(false)
     private val loginFailure = MutableStateFlow<LoginFailure?>(null)
@@ -59,16 +97,29 @@ class AppViewModel @Inject constructor(
     val appearanceSaveFailures = appearanceSaveErrors.receiveAsFlow()
     private val passwordSaveRequests = Channel<RouterPasswordSave>()
     internal val passwordSaves = passwordSaveRequests.receiveAsFlow()
+    private val stage = MutableStateFlow(DemoStage.LIVE)
+    val demoStage = stage.asStateFlow()
+    val demoActive = stage.map { it == DemoStage.ACTIVE }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    private var demoRequested = false
+    private var liveScope = newLiveScope()
+    internal val passwordLookup = PasswordLookup { liveScope.isActive && !loginInProgressOrActive() }
+    private var networkJob: Job? = null
+    private var discoveryJob: Job? = null
 
     val appearance: StateFlow<AppAppearance?> = prefs.settings.map { it.appearance }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val notificationsEnabled: StateFlow<Boolean> = prefs.settings
+        .map { it.newDeviceNotifications || (it.backgroundMonitoring && it.dailyUsageLimitMiB != null) }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     val uiState: StateFlow<AppUiState> = combine(
         session.authState,
         repo.state,
         repo.discovered,
-        combine(prefs.settings, isLoggingIn, loginFailure, detectedHost) { settings, loggingIn, failure, host ->
-            LocalState(loggingIn, failure, host, settings.rememberPassword)
+        combine(isLoggingIn, loginFailure, detectedHost) { loggingIn, failure, host ->
+            LocalState(loggingIn, failure, host)
         },
     ) { auth, repository, discovered, local ->
         val host = hostFromAuth(auth) ?: discovered?.candidate?.host ?: local.detectedHost
@@ -85,7 +136,6 @@ class AppViewModel @Inject constructor(
             detectedHost = host,
             detectedModel = identity?.model,
             detectedVersion = identity?.version,
-            rememberPassword = local.rememberPassword,
             passwordManagerId = discovered?.takeIf { it.candidate.host == host }?.passwordManagerId(),
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, AppUiState())
@@ -94,28 +144,96 @@ class AppViewModel @Inject constructor(
         val isLoggingIn: Boolean,
         val loginFailure: LoginFailure?,
         val detectedHost: String?,
-        val rememberPassword: Boolean,
     )
 
     init {
-        viewModelScope.launch { repo.start() }
+        startDiscovery()
+        watchNetwork()
+    }
+
+    // Keep the real state flows alive, but give all router work a cancellable lifetime.
+    private fun newLiveScope(): CoroutineScope =
+        viewModelScope + SupervisorJob(viewModelScope.coroutineContext.job)
+
+    private fun loginInProgressOrActive(): Boolean = isLoggingIn.value ||
+        when (session.authState.value) {
+            AuthState.LoggingIn, is AuthState.LoggedIn -> true
+            else -> false
+        }
+
+    internal var retainPulseResults = false
+        private set
+    internal fun onLiveSessionPresented() {
+        if (liveScope.isActive && session.authState.value is AuthState.LoggedIn) retainPulseResults = true
+    }
+    fun enterDemo() {
+        if (!liveScope.isActive || passwordLookup.busy || loginInProgressOrActive()) return
+        passwordLookup.onPreviewEntry()
+        retainPulseResults = false
+        demoRequested = true
+        stage.value = DemoStage.ENTERING
+        val pending = workGate.pause(this)
+        val live = liveScope.coroutineContext.job
+        live.cancel() // Close the gate synchronously, including queued callbacks.
         viewModelScope.launch {
-            networkUtils.observeNetworkChanges().collect {
+            live.join()
+            pending.joinAll()
+            if (!demoRequested || loginInProgressOrActive()) {
+                restoreLiveScope()
+                if (loginInProgressOrActive()) watchNetwork()
+            } else {
+                stage.value = DemoStage.ACTIVE
+            }
+        }
+    }
+
+    fun exitDemo() {
+        demoRequested = false // Also withdraw a request still waiting for cancellation.
+        if (stage.value == DemoStage.ACTIVE) restoreLiveScope()
+    }
+
+    override fun onCleared() { workGate.resume(this) }
+    private fun restoreLiveScope() {
+        // Do not bootstrap or register a network callback until an explicit Login action.
+        demoRequested = false
+        liveScope = newLiveScope()
+        workGate.resume(this)
+        stage.value = DemoStage.LIVE
+    }
+
+    private fun watchNetwork() {
+        if (networkJob?.isActive == true) return
+        networkJob = liveScope.launch {
+            observeNetworkChanges().collectLatest {
+                ensureActive()
                 if (session.authState.value is AuthState.LoggedIn) {
                     refreshNow()
-                } else if (!isLoggingIn.value && networkUtils.isLocalNetworkAvailable()) {
-                    launch { repo.start() }
+                } else if (!isLoggingIn.value && isLocalNetworkAvailable()) {
+                    startDiscovery()
                 }
             }
         }
     }
 
+    private fun startDiscovery() {
+        val previous = discoveryJob
+        discoveryJob = liveScope.launch {
+            previous?.cancelAndJoin()
+            ensureActive()
+            runDiscovery()
+        }
+    }
+
     fun login(password: String, passwordManagerId: String? = null, fromBiometricVault: Boolean = false) {
-        if (password.isBlank() || session.authState.value is AuthState.LoggedIn) return
+        if (!liveScope.isActive || passwordLookup.busy || password.isBlank() || session.authState.value is AuthState.LoggedIn) return
         if (!isLoggingIn.compareAndSet(false, true)) return
-        viewModelScope.launch {
+        watchNetwork()
+        discoveryJob?.cancel()
+        liveScope.launch {
             try {
                 loginFailure.value = null
+                // Active UI logins rely on BiometricCredentialStore / Credential Manager rather than
+                // the legacy CredentialStore; passing remember = false also clears any legacy secret.
                 val result = repo.login(password, remember = false, passwordManagerId = passwordManagerId) { target, verified ->
                     if (!fromBiometricVault) passwordSaveRequests.trySend(RouterPasswordSave(verified, target.passwordManagerId(), password))
                 }
@@ -132,17 +250,23 @@ class AppViewModel @Inject constructor(
         }
     }
 
-    internal fun canOfferPasswordSave(request: RouterPasswordSave): Boolean = session.authState.value === request.session
+    internal fun canOfferPasswordSave(request: RouterPasswordSave): Boolean =
+        liveScope.isActive && session.authState.value === request.session
 
     fun connectToHost(host: String) {
+        if (!liveScope.isActive) return
         val normalized = StaticHostPolicy.normalizeHost(host)
         if (normalized == null || !StaticHostPolicy.isAllowedHost(normalized)) {
             loginFailure.value = LoginFailure.INVALID_HOST
             return
         }
-        viewModelScope.launch {
+        watchNetwork()
+        discoveryJob?.cancel()
+        liveScope.launch {
             loginFailure.value = null
-            when (val result = repo.connect(normalized)) {
+            val result = repo.connect(normalized)
+            ensureActive()
+            when (result) {
                 is ApiResult.Success -> detectedHost.value = result.value.candidate.host
                 is ApiResult.Failure -> loginFailure.value = mapFailure(result.failure)
             }
@@ -150,37 +274,57 @@ class AppViewModel @Inject constructor(
     }
 
     fun retry() {
+        if (!liveScope.isActive) return
+        watchNetwork()
         if (session.authState.value is AuthState.LoggedIn) {
             refreshNow()
         } else if (!isLoggingIn.value) {
             loginFailure.value = null
-            viewModelScope.launch { repo.start() }
+            startDiscovery()
         }
     }
 
-    suspend fun pollOnce(): RefreshResult = repo.refreshTick()
-
-    fun refreshNow() {
-        viewModelScope.launch { repo.refreshTick(force = true) }
+    suspend fun pollOnce(): RefreshResult {
+        val scope = liveScope
+        if (!scope.isActive) return RefreshResult.Busy
+        val tick = scope.async { repo.refreshTick() }
+        return try {
+            tick.await()
+        } finally {
+            tick.cancel() // Respect cancellation of the caller's lifecycle as well as demo entry.
+        }
     }
 
-    fun logout(clearSavedPassword: Boolean) {
-        viewModelScope.launch {
+    fun refreshNow() {
+        liveScope.launch { repo.refreshTick(force = true) }
+    }
+
+    fun logout(clearSavedPassword: Boolean, clearVault: suspend () -> Unit = {}) {
+        val active = session.authState.value as? AuthState.LoggedIn ?: return
+        liveScope.launch {
+            if (session.authState.value !== active) return@launch
+            if (clearSavedPassword) clearVault()
             repo.logout(clearSavedPassword)
             loginFailure.value = null
         }
     }
 
-    fun setRememberPassword(enabled: Boolean) {
-        viewModelScope.launch { session.setRememberPassword(enabled) }
-    }
+    fun setAppLanguage(language: AppLanguage) = updateAppearance { localeSync.applyInAppLanguage(language) }
 
-    fun setAppLanguage(language: AppLanguage) = updateAppearance { prefs.setAppLanguage(language) }
+    fun syncAppLanguage() {
+        liveScope.launch {
+            try {
+                localeSync.syncWithPlatform()
+            } catch (_: IOException) {
+                // Keep existing in-memory state if local preferences are transiently unreadable.
+            }
+        }
+    }
 
     fun setAppTheme(theme: AppTheme) = updateAppearance { prefs.setAppTheme(theme) }
 
     private fun updateAppearance(update: suspend () -> Unit) {
-        viewModelScope.launch {
+        liveScope.launch {
             try {
                 update()
             } catch (_: IOException) {

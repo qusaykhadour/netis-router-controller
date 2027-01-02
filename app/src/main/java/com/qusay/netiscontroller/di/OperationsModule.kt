@@ -20,6 +20,8 @@ import com.qusay.netiscontroller.data.operations.RoomOperationHistoryWriter
 import com.qusay.netiscontroller.data.operations.WifiOperationGateway
 import com.qusay.netiscontroller.data.router.NetisCgiClient
 import com.qusay.netiscontroller.data.router.RouterApi
+import com.qusay.netiscontroller.data.router.RouterCapabilityProfile
+import com.qusay.netiscontroller.data.router.RouterCapabilityRegistry
 import com.qusay.netiscontroller.data.router.SessionManager
 import com.qusay.netiscontroller.data.router.AuthState
 import com.qusay.netiscontroller.util.Clock
@@ -27,6 +29,7 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import kotlinx.serialization.json.JsonPrimitive
 import javax.inject.Qualifier
 import javax.inject.Singleton
 
@@ -49,34 +52,46 @@ annotation class NetworkWrites
 @Module
 @InstallIn(SingletonComponent::class)
 object OperationsModule {
-    private fun authenticated(session: SessionManager): RouterWriteGate = object : RouterWriteGate {
-        override val enabled get() = session.canWriteSupportedRouter
+    private fun authenticated(
+        session: SessionManager,
+        capability: (RouterCapabilityProfile) -> Boolean,
+    ): RouterWriteGate = object : RouterWriteGate {
+        override val enabled get() = session.canWrite(capability)
     }
 
     @Provides
     @Singleton
-    fun provideRouterWriteGate(session: SessionManager): RouterWriteGate = authenticated(session)
+    fun provideRouterWriteGate(session: SessionManager): RouterWriteGate =
+        authenticated(session) { it.supportsMacFilterWrite }
 
     @Provides
     @Singleton
     @WifiWrites
-    fun provideWifiWriteGate(session: SessionManager): RouterWriteGate = authenticated(session)
+    fun provideWifiWriteGate(session: SessionManager): RouterWriteGate =
+        authenticated(session) { it.supportsWifiWrite }
 
     @Provides
     @Singleton
     @ToolsWrites
-    fun provideToolsWriteGate(session: SessionManager): RouterWriteGate = authenticated(session)
+    fun provideToolsWriteGate(session: SessionManager): RouterWriteGate =
+        authenticated(session) { it.supportsToolsWrite }
 
     @Provides @Singleton @QosWrites
-    fun provideQosWriteGate(session: SessionManager): RouterWriteGate = authenticated(session)
+    fun provideQosWriteGate(session: SessionManager): RouterWriteGate =
+        authenticated(session) { it.supportsQosWrite }
 
     @Provides @Singleton @NetworkWrites
-    fun provideNetworkWriteGate(session: SessionManager): RouterWriteGate = authenticated(session)
+    fun provideNetworkWriteGate(session: SessionManager): RouterWriteGate =
+        authenticated(session) { it.supportsNetworkWrite }
 
     @Provides
     @Singleton
-    internal fun provideRouterToolsGateway(transport: NetisCgiClient, @ToolsWrites gate: RouterWriteGate) =
-        RouterToolsGateway(transport, gate)
+    internal fun provideRouterToolsGateway(
+        transport: NetisCgiClient,
+        @ToolsWrites gate: RouterWriteGate,
+        session: SessionManager,
+        workGate: com.qusay.netiscontroller.platform.LiveWorkGate,
+    ) = RouterToolsGateway(transport, gate, workGate) { session.activeCapabilities.rebootSeconds }
 
     @Provides
     @Singleton
@@ -94,20 +109,30 @@ object OperationsModule {
         tools: RouterToolsGateway,
         @QosWrites qosGate: RouterWriteGate,
         session: SessionManager,
+        capabilities: RouterCapabilityRegistry,
         repository: Provider<RouterRepository>,
     ): OperationExecutor {
         val qos = QosGateway(qosGate, { repository.get().qosSnapshot(allowReauthentication = false) }) { path, fields ->
             (transport.postForm(path, fields) as? CgiOutcome.Http)?.takeIf { it.code in 200..299 }
                 ?.body?.let(LenientJson::parseArray)?.firstOrNull()
-                ?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString
+                ?.let { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }
         }
         val mac = MacFilterOperationGateway(transport, api, history, writeGate)
-        val wifi = WifiOperationGateway(transport, history, wifiGate)
+        val wifi = WifiOperationGateway(transport, history, wifiGate, capabilities = capabilities)
         return OperationExecutor(object : RouterOperationGateway {
             override suspend fun execute(request: OperationRequest) = execute(request) {}
 
-            override suspend fun execute(request: OperationRequest, onRebootTick: (Int) -> Unit): OperationResult =
-                session.withVerifiedWriteSession(session.authState.value as? AuthState.LoggedIn) {
+            override suspend fun execute(request: OperationRequest, onRebootTick: (Int) -> Unit): OperationResult {
+                val capability: (RouterCapabilityProfile) -> Boolean = when (request.type) {
+                    OperationType.Wifi -> { profile -> profile.supportsWifiWrite }
+                    OperationType.QosLimit -> { profile -> profile.supportsQosWrite }
+                    OperationType.Diagnostic, OperationType.Reboot -> { profile -> profile.supportsToolsWrite }
+                    OperationType.BlockMac, OperationType.UnblockMac -> { profile -> profile.supportsMacFilterWrite }
+                }
+                return session.withVerifiedWriteSession(
+                    expected = session.authState.value as? AuthState.LoggedIn,
+                    capability = capability,
+                ) {
                     when (request.type) {
                         OperationType.Wifi -> wifi.execute(request)
                         OperationType.QosLimit -> qos.execute(request)
@@ -124,6 +149,7 @@ object OperationsModule {
                         OperationType.UnblockMac -> mac.execute(request)
                     }
                 } ?: OperationResult.Failure(OperationFailure.NotEnabled)
+            }
         })
     }
 }

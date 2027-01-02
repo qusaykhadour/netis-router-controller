@@ -220,6 +220,24 @@ footer {padding:38px 0 42px;flex-wrap:wrap;gap:10px 24px}
 footer p:nth-child(2) {margin-inline-end:auto}
 .footer-social {display:inline-flex;align-items:center;gap:6px}
 .footer-social .icon {display:block;width:16px;height:16px;color:var(--blue)}
+/* Privacy policy: a single reading column with the same Pulse Glass surfaces. */
+.policy .wrap {width:min(52rem,90%)}
+.policy .bar {flex-wrap:wrap;padding-block:12px}
+.policy .utilities {margin-inline-start:auto}
+.policy button {border-radius:12px;padding-inline:12px;font-weight:600;font-size:1rem}
+.policy .lang {color:var(--blue)}
+.policy article {margin-block:clamp(24px,5vw,60px);font-size:1.0625rem;line-height:1.8;overflow-wrap:anywhere}
+.policy article header {background:var(--glass);border:1px solid var(--edge);border-radius:24px;padding:clamp(20px,4vw,40px)}
+.policy .eyebrow {justify-content:flex-start;flex-wrap:wrap;gap:8px}
+.policy h1 {font-size:clamp(2.25rem,6vw,3.75rem);line-height:1.2;margin-block:16px}
+.policy section {padding:clamp(24px,4vw,36px) clamp(8px,4vw,40px);border-bottom:1px solid var(--edge)}
+.policy h2 {font-size:clamp(1.3rem,3vw,1.65rem);line-height:1.45;margin-bottom:12px}
+.policy section p {color:var(--muted)}
+.policy section p+p,.policy section>a {margin-block-start:12px}
+.policy section>a {display:inline-block}
+.policy strong {color:var(--ink)}
+.policy article a,.policy noscript a {color:var(--blue);text-decoration:underline;text-underline-offset:.2em}
+.policy code {font-size:.94em;direction:ltr;unicode-bidi:isolate}
 @media(hover:hover) {
   .links a:hover,footer a:hover,.caption button:hover,.release a:hover,summary:hover,.utilities button:hover,#shortcuts button:hover,.tabbar button:hover {color:var(--blue)}
   .cta:hover,.github:hover {transform:translateY(-2px);border-color:var(--blue)}

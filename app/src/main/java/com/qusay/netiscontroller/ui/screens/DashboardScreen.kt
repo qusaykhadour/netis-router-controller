@@ -45,6 +45,7 @@ import com.qusay.netiscontroller.ui.components.StatusBanner
 import com.qusay.netiscontroller.ui.components.dataSizeLabel
 import com.qusay.netiscontroller.ui.components.percentLabel
 import com.qusay.netiscontroller.ui.components.uptimeLabel
+import com.qusay.netiscontroller.ui.theme.TabularMetricLargeStyle
 import com.qusay.netiscontroller.ui.theme.successAccent
 import com.qusay.netiscontroller.ui.theme.warningAccent
 import java.text.SimpleDateFormat
@@ -53,7 +54,7 @@ import java.util.Date
 @Composable
 fun DashboardSection(
     state: RouterRepositoryState,
-    onRefresh: () -> Unit,
+    onRefresh: (() -> Unit)?,
     modifier: Modifier = Modifier,
     devices: List<KnownDeviceView> = emptyList(),
     todayUsage: UsageSummary? = null,
@@ -68,7 +69,7 @@ fun DashboardSection(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         ScreenHeader(stringResource(R.string.pulse_clients), onBack) {
-            IconButton(onClick = onRefresh, enabled = !state.isRefreshing) {
+            if (onRefresh != null) IconButton(onClick = onRefresh, enabled = !state.isRefreshing) {
                 Icon(Icons.Default.Refresh, stringResource(R.string.dashboard_refresh))
             }
         }
@@ -134,7 +135,7 @@ private fun connectionLabel(status: ConnectionStatus) = when (status) {
 private fun Metric(label: String, value: String, accent: Color, modifier: Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.titleLarge, color = accent)
+        Text(value, style = TabularMetricLargeStyle, color = accent)
     }
 }
 

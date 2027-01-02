@@ -18,7 +18,14 @@
     <string name="pulse_now">الآن</string>
     <string name="pulse_uptime">مدة التشغيل</string>
     <string name="pulse_clients">الأجهزة المتصلة</string>
-    <string name="pulse_count">%1$d أجهزة</string>
+    <plurals name="pulse_count">
+        <item quantity="zero">%1$d جهاز متصل</item>
+        <item quantity="one">جهاز واحد متصل</item>
+        <item quantity="two">جهازان متصلان</item>
+        <item quantity="few">%1$d أجهزة متصلة</item>
+        <item quantity="many">%1$d جهازًا متصلًا</item>
+        <item quantity="other">%1$d جهاز متصل</item>
+    </plurals>
     <string name="pulse_wifi">إعدادات الواي فاي</string>
     <string name="pulse_lan">الشبكة المحلية</string>
     <string name="pulse_wan">الإنترنت</string>

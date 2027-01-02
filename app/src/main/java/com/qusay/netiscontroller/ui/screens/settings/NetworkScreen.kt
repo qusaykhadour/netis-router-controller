@@ -57,10 +57,12 @@ fun NetworkContent(
     }
 }
 
+internal enum class NetworkPanel { WAN, LAN, TIME }
+
 @Composable
-internal fun NetworkStatus(state: RouterRepositoryState) {
-        val wanLan = state.wanLan
-        val time = state.time
+internal fun NetworkStatus(state: RouterRepositoryState, panels: List<NetworkPanel> = NetworkPanel.entries) {
+    val wanLan = state.wanLan
+    if (NetworkPanel.WAN in panels) {
         InfoCard(title = stringResource(R.string.dashboard_wan), icon = Icons.Outlined.Language) {
             Spacer(Modifier.height(8.dp))
             InfoRow(
@@ -79,7 +81,8 @@ internal fun NetworkStatus(state: RouterRepositoryState) {
                 listOfNotNull(wanLan?.dns1, wanLan?.dns2).takeIf { it.isNotEmpty() }?.joinToString(", "),
             )
         }
-
+    }
+    if (NetworkPanel.LAN in panels) {
         InfoCard(title = stringResource(R.string.dashboard_lan), icon = Icons.Outlined.Lan) {
             Spacer(Modifier.height(8.dp))
             InfoRow(stringResource(R.string.ip_address), wanLan?.lanIpAddr)
@@ -107,7 +110,9 @@ internal fun NetworkStatus(state: RouterRepositoryState) {
             )
             InfoRow(stringResource(R.string.label_domain), wanLan?.domainName)
         }
-
+    }
+    if (NetworkPanel.TIME in panels) {
+        val time = state.time
         InfoCard(title = stringResource(R.string.label_ntp), icon = Icons.Outlined.Schedule) {
             Spacer(Modifier.height(8.dp))
             InfoRow(
@@ -122,4 +127,5 @@ internal fun NetworkStatus(state: RouterRepositoryState) {
             InfoRow(stringResource(R.string.label_timezone), time?.ntpTimeZone)
             InfoRow(stringResource(R.string.label_router_time), time?.timeNow)
         }
+    }
 }

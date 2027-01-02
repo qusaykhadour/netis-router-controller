@@ -267,8 +267,8 @@ class DevicesScreensContentTest {
         assertTrue(texts(context.getString(R.string.connection_wifi)).isNotEmpty())
         assertTrue(texts("Elia110").isNotEmpty())
         assertTrue(texts("44").isNotEmpty())
-        assertTrue(texts(context.getString(R.string.value_packets, 2759955L)).isNotEmpty())
-        assertTrue(texts(context.getString(R.string.value_packets, 2647661L)).isNotEmpty())
+        assertTrue(texts(context.resources.getQuantityString(R.plurals.value_packets, 2759955, 2759955L)).isNotEmpty())
+        assertTrue(texts(context.resources.getQuantityString(R.plurals.value_packets, 2647661, 2647661L)).isNotEmpty())
         assertTrue(texts(context.getString(R.string.label_tx_packets)).isNotEmpty())
         assertTrue(texts(context.getString(R.string.label_rx_packets)).isNotEmpty())
 

@@ -19,16 +19,19 @@ import javax.inject.Inject
 class DeviceDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val deviceRepo: DeviceRepository,
-    routerRepo: RouterRepository,
+    private val routerRepo: RouterRepository,
 ) : ViewModel() {
     private val mac: String = savedStateHandle.get<String>("mac").orEmpty()
 
     val device: StateFlow<KnownDeviceView?> = deviceRepo.observeDevice(mac)
-        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
 
     val routerState: StateFlow<RouterRepositoryState> = routerRepo.state
 
     fun updateMetadata(mac: String, customName: String?, category: String?, icon: String?) {
-        viewModelScope.launch { deviceRepo.updateMetadata(mac, customName, category, icon) }
+        val active = routerRepo.activeSession ?: return
+        viewModelScope.launch {
+            routerRepo.forActiveSession(active) { deviceRepo.updateMetadata(mac, customName, category, icon) }
+        }
     }
 }

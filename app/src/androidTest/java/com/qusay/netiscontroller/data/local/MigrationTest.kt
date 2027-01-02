@@ -72,7 +72,63 @@ class MigrationTest {
         db.close()
     }
 
+    @Test
+    fun migrate2To3AddsObservationIndicesAndPreservesRows() {
+        helper.createDatabase(TEST_DB_2_3, 2).apply {
+            execSQL(
+                "INSERT INTO device_observations (mac, ts, online, ip, rssi, txPackets, rxPackets, ssid) " +
+                    "VALUES ('aa:bb:cc:dd:ee:01', 1000, 1, '192.168.1.10', -52, 10, 20, 'Netis')"
+            )
+            execSQL(
+                "INSERT INTO device_observations (mac, ts, online, ip, rssi, txPackets, rxPackets, ssid) " +
+                    "VALUES ('aa:bb:cc:dd:ee:01', 2000, 1, '192.168.1.10', -48, 30, 40, 'Netis')"
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(TEST_DB_2_3, 3, true, MIGRATION_2_3)
+
+        val indices = mutableSetOf<String>()
+        db.query("PRAGMA index_list('device_observations')").use { cursor ->
+            val nameCol = cursor.getColumnIndex("name")
+            while (cursor.moveToNext()) {
+                indices += cursor.getString(nameCol)
+            }
+        }
+        assertTrue("index_device_observations_mac_ts" in indices)
+        assertTrue("index_device_observations_ts" in indices)
+
+        db.query("SELECT ts, rssi FROM device_observations WHERE mac = 'aa:bb:cc:dd:ee:01' ORDER BY ts DESC LIMIT 1")
+            .use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals(2000L, cursor.getLong(0))
+                assertEquals(-48, cursor.getInt(1))
+            }
+
+        db.close()
+    }
+
+    @Test
+    fun migrate1To3ChainsBothMigrationsCleanly() {
+        helper.createDatabase(TEST_DB_1_3, 1).apply {
+            execSQL(
+                "INSERT INTO devices (mac, customName, category, firstSeen, lastSeen, isBlocked) " +
+                    "VALUES ('aa:bb:cc:dd:ee:ff', 'Laptop', 'laptop', 10, 20, 0)"
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(TEST_DB_1_3, 3, true, MIGRATION_1_2, MIGRATION_2_3)
+        db.query("SELECT customName FROM devices WHERE mac = 'aa:bb:cc:dd:ee:ff'").use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertEquals("Laptop", cursor.getString(0))
+        }
+        db.close()
+    }
+
     companion object {
         private const val TEST_DB = "migration-test.db"
+        private const val TEST_DB_2_3 = "migration-test-2-3.db"
+        private const val TEST_DB_1_3 = "migration-test-1-3.db"
     }
 }

@@ -43,6 +43,7 @@ fun ExportSection(
     val usageFilename = stringResource(R.string.export_usage_filename)
     val operationsFilename = stringResource(R.string.export_operations_filename)
     val reportFilename = stringResource(R.string.export_report_filename)
+    val canExport = message != ExportMessage.IN_PROGRESS
 
     InfoCard(title = stringResource(R.string.export_section_title)) {
         Spacer(Modifier.height(8.dp))
@@ -52,24 +53,28 @@ fun ExportSection(
         ) {
             OutlinedButton(
                 onClick = { devicesLauncher.launch(devicesFilename) },
+                enabled = canExport,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(stringResource(R.string.export_devices_csv))
             }
             OutlinedButton(
                 onClick = { usageLauncher.launch(usageFilename) },
+                enabled = canExport,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(stringResource(R.string.export_usage_csv))
             }
             OutlinedButton(
                 onClick = { operationsLauncher.launch(operationsFilename) },
+                enabled = canExport,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(stringResource(R.string.export_operations_csv))
             }
             OutlinedButton(
                 onClick = { pdfLauncher.launch(reportFilename) },
+                enabled = canExport,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(stringResource(R.string.export_pdf_report))
@@ -78,6 +83,7 @@ fun ExportSection(
                 Text(
                     text = stringResource(
                         when (message) {
+                            ExportMessage.IN_PROGRESS -> R.string.export_in_progress
                             ExportMessage.SAVED -> R.string.export_saved
                             ExportMessage.FAILED -> R.string.export_failed
                         },

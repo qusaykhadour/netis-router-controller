@@ -13,6 +13,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -24,13 +26,14 @@ class UsageRepository @Inject constructor(
     private val zone: ZoneId,
     @Suppress("unused") private val prefs: RouterPreferences,
 ) {
+    private val mutationMutex = Mutex()
     private val _lastSample = MutableStateFlow<SpeedSample?>(null)
     val lastSample: StateFlow<SpeedSample?> = _lastSample.asStateFlow()
 
-    suspend fun recordSpeedReading(bytesPerSec: Long?, now: Long = clock.now()) {
+    suspend fun recordSpeedReading(bytesPerSec: Long?, now: Long = clock.now()) = mutationMutex.withLock {
         if (bytesPerSec == null || bytesPerSec < 0L) {
-            breakSession()
-            return
+            breakSessionLocked()
+            return@withLock
         }
         val previous = _lastSample.value
             ?: store.sample()?.let { SpeedSample(it.sampledAt, it.bytesPerSec) }
@@ -47,7 +50,11 @@ class UsageRepository @Inject constructor(
         _lastSample.value = current
     }
 
-    suspend fun breakSession() {
+    suspend fun breakSession() = mutationMutex.withLock {
+        breakSessionLocked()
+    }
+
+    private suspend fun breakSessionLocked() {
         _lastSample.value = null
         store.clearSample()
     }
@@ -75,7 +82,7 @@ class UsageRepository @Inject constructor(
             )
         }
 
-    suspend fun clearAll() {
+    suspend fun clearAll() = mutationMutex.withLock {
         store.clearAll()
         _lastSample.value = null
     }

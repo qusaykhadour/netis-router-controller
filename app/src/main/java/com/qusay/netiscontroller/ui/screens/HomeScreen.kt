@@ -53,15 +53,23 @@ private val tabTitles = listOf(R.string.pulse_home,R.string.pulse_network,R.stri
 private val tabRoutes = listOf(PulseRoutes.HOME,PulseRoutes.NETWORK,PulseRoutes.APPS,AppRoutes.SETTINGS)
 private val late = CubicBezierEasing(.17f,.68f,.23f,1.04f)
 
-@Composable internal fun PulseTabs(route: String, open: (String) -> Unit) {
-    val c = MaterialTheme.colorScheme
-    val dark = c.background == NightBackground
-    val active = when(route) {
-        PulseRoutes.NETWORK, PulseRoutes.GUEST, AppRoutes.NETWORK, AppRoutes.WIFI, PulseRoutes.WAN, PulseRoutes.LAN -> 1
-        PulseRoutes.APPS, PulseRoutes.QOS, AppRoutes.USAGE -> 2
-        AppRoutes.SETTINGS, AppRoutes.ROUTER_INFO, AppRoutes.ROUTER_TOOLS -> 3
-        else -> 0
+internal fun pulseTabRoute(route: String, demoParent: String? = null): String = when (route) {
+    PulseRoutes.NETWORK, PulseRoutes.GUEST, AppRoutes.NETWORK, AppRoutes.WIFI,
+    PulseRoutes.WAN, PulseRoutes.LAN -> PulseRoutes.NETWORK
+    PulseRoutes.APPS, PulseRoutes.QOS, AppRoutes.USAGE -> PulseRoutes.APPS
+    PulseRoutes.CLIENTS, PulseRoutes.BLOCKED -> when (demoParent) {
+        PulseRoutes.APPS, PulseRoutes.QOS -> PulseRoutes.APPS
+        else -> PulseRoutes.HOME
     }
+    AppRoutes.SETTINGS, AppRoutes.ROUTER_INFO, AppRoutes.ROUTER_TOOLS -> AppRoutes.SETTINGS
+    else -> PulseRoutes.HOME
+}
+
+@Composable internal fun PulseTabs(route: String, open: (String) -> Unit, demoParent: String? = null) {
+    val c = MaterialTheme.colorScheme
+    val pulse = LocalPulseColors.current
+    val dark = pulse.isDark
+    val active = pulseTabRoute(route, demoParent)
     val shape = RoundedCornerShape(25.dp)
     val glass = if (dark) listOf(Color(0xe80c1726), c.surface.copy(alpha = .88f))
         else listOf(c.surface.copy(alpha = .96f), c.surfaceContainer.copy(alpha = .9f))
@@ -70,7 +78,7 @@ private val late = CubicBezierEasing(.17f,.68f,.23f,1.04f)
         .height(IntrinsicSize.Min).pulseOutline(shape, c.outlineVariant)
         .background(Brush.verticalGradient(glass), shape).selectableGroup()) {
         tabRoutes.forEachIndexed { i, dest ->
-            val selected = active == i
+            val selected = active == dest
             val color = if(selected) c.primary else c.onSurfaceVariant
             // The equal-width cells share the bar's outer clip; Row mirrors their placement in RTL.
             Column(Modifier.weight(1f).fillMaxHeight().heightIn(min = 72.dp)
@@ -79,7 +87,7 @@ private val late = CubicBezierEasing(.17f,.68f,.23f,1.04f)
                 .drawBehind {
                     if(selected) drawLine(color,Offset(center.x-14.dp.toPx(),5.dp.toPx()),Offset(center.x+14.dp.toPx(),5.dp.toPx()),2.dp.toPx(), cap = StrokeCap.Round)
                 }, horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp,Alignment.CenterVertically)) {
-                Box(Modifier.size(56.dp,33.dp).background(if(!selected) Color.Transparent else if(dark) PulseTint else c.primaryContainer,RoundedCornerShape(50)),contentAlignment=Alignment.Center) {
+                Box(Modifier.size(56.dp,33.dp).background(if(!selected) Color.Transparent else pulse.glassTint,RoundedCornerShape(50)),contentAlignment=Alignment.Center) {
                     Glyph(listOf(Mark.Home,Mark.Network,Mark.Apps,Mark.System)[i],23,color)
                 }
                 Text(stringResource(tabTitles[i]),fontSize=14.sp,fontWeight=FontWeight.SemiBold,color=color,lineHeight=19.sp,textAlign=TextAlign.Center)
@@ -90,10 +98,11 @@ private val late = CubicBezierEasing(.17f,.68f,.23f,1.04f)
 
 @Composable internal fun PulseLine(mark: Mark,label: String,value: String="",click: ()->Unit) {
     val c=MaterialTheme.colorScheme
+    val pulse=LocalPulseColors.current
     Row(Modifier.fillMaxWidth().heightIn(min=59.dp).clickable(
         interactionSource = remember { MutableInteractionSource() }, indication = PulsePressIndication,
         role = Role.Button, onClick = click).padding(horizontal=14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(11.dp)) {
-        Box(Modifier.size(37.dp).background(if(c.background==NightBackground) PulseTint else c.primaryContainer,RoundedCornerShape(12.dp)),contentAlignment=Alignment.Center) { Glyph(mark) }
+        Box(Modifier.size(37.dp).background(pulse.glassTint,RoundedCornerShape(12.dp)),contentAlignment=Alignment.Center) { Glyph(mark) }
         Text(label,Modifier.weight(1f),color=c.onSurface,fontWeight=FontWeight.SemiBold,fontSize=17.sp)
         if(value.isNotEmpty()) Text(value,color=c.onSurfaceVariant,fontSize=14.sp)
         Glyph(if(LocalLayoutDirection.current==LayoutDirection.Rtl) Mark.Left else Mark.Right,16,c.onSurfaceVariant)
@@ -106,15 +115,16 @@ private val late = CubicBezierEasing(.17f,.68f,.23f,1.04f)
     open: (String) -> Unit,
     speedTest: (@Composable () -> Unit)? = null,
     hasAppUpdate: Boolean = false,
+    settingsBadgeDescription: String? = null,
 ) {
-    val c=MaterialTheme.colorScheme; val dark=c.background==NightBackground
+    val c=MaterialTheme.colorScheme; val pulse=LocalPulseColors.current; val dark=pulse.isDark
     val d=state.dashboard; val count=devices.count { it.status==DeviceStatus.ONLINE }
-    val settings=stringResource(if (hasAppUpdate) R.string.app_update_settings_badge else R.string.settings)
+    val settings = if (hasAppUpdate && settingsBadgeDescription != null) settingsBadgeDescription else stringResource(R.string.settings)
     val shape=RoundedCornerShape(21.dp)
     Column(Modifier.fillMaxSize().pulseBackground().pulseVerticalScroll()
         .padding(start = PulseHeroGutter, end = PulseHeroGutter, top = 22.dp, bottom = PulseScrollBottomPadding)) {
         Row(Modifier.fillMaxWidth().heightIn(min=81.dp).pulseIn(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
-            Box(Modifier.size(49.dp).background(if(dark) PulseTint else c.primaryContainer,RoundedCornerShape(16.dp)).border(1.dp,c.primary.copy(alpha=.15f),RoundedCornerShape(16.dp)),contentAlignment=Alignment.Center) { Glyph(Mark.Router) }
+            Box(Modifier.size(49.dp).background(pulse.glassTint,RoundedCornerShape(16.dp)).border(1.dp,c.primary.copy(alpha=.15f),RoundedCornerShape(16.dp)),contentAlignment=Alignment.Center) { Glyph(Mark.Router) }
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.pulse_title),fontSize=28.sp,lineHeight=35.sp,color=c.onBackground,fontWeight=FontWeight.Bold)
                 Text(d?.model?.let { stringResource(R.string.router_brand_model, it) } ?: stringResource(R.string.router_brand),Modifier.padding(top=3.dp),fontSize=14.sp,color=c.onSurfaceVariant)
@@ -131,7 +141,7 @@ private val late = CubicBezierEasing(.17f,.68f,.23f,1.04f)
         }
         Row(Modifier.fillMaxWidth().heightIn(min=48.dp).padding(horizontal=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
             Glyph(Mark.Clock,18,c.onSurfaceVariant);Text(stringResource(R.string.pulse_uptime),Modifier.weight(1f),color=c.onSurfaceVariant,fontSize=15.sp)
-            Text(uptimeLabel(d?.uptimeSeconds, compact = true) ?: "—",color=c.onSurface,fontSize=14.sp)
+            Text(uptimeLabel(d?.uptimeSeconds, compact = true) ?: "—",color=c.onSurface,style=TabularMetricStyle)
         }
         Column(Modifier.fillMaxWidth().pulseIn(460,130,late).clip(shape).drawWithCache {
             val fill=angled(130f,size.width,size.height,0f to Color(0xe0152538),1f to Color(0xd6111e2f))

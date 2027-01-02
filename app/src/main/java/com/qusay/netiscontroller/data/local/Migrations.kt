@@ -4,6 +4,7 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 const val MIGRATION_1_2_VERSION = 2
+const val MIGRATION_2_3_VERSION = 3
 
 /**
  * Explicit v1 -> v2 migration.
@@ -99,6 +100,24 @@ val MIGRATION_1_2: Migration = object : Migration(1, 2) {
                 "`state` TEXT NOT NULL, " +
                 "`createdAt` INTEGER NOT NULL, " +
                 "PRIMARY KEY(`mac`))"
+        )
+    }
+}
+
+/**
+ * Explicit v2 -> v3 migration.
+ * - Adds composite `(mac, ts)` and `(ts)` indices on `device_observations` so
+ *   per-device latest lookups and retention pruning avoid full table scans.
+ */
+val MIGRATION_2_3: Migration = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_device_observations_mac_ts` " +
+                "ON `device_observations` (`mac`, `ts`)"
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_device_observations_ts` " +
+                "ON `device_observations` (`ts`)"
         )
     }
 }

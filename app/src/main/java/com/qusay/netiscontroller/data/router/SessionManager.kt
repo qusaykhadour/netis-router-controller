@@ -6,6 +6,8 @@ import com.qusay.netiscontroller.data.security.CredentialStore
 import com.qusay.netiscontroller.data.security.RouterCredentialTarget
 import com.qusay.netiscontroller.utils.NetworkUtils
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,6 +40,7 @@ class SessionManager @Inject constructor(
     private val prefs: RouterPreferences,
     private val discovery: GatewayDiscovery,
     private val networkUtils: NetworkUtils? = null,
+    private val capabilities: RouterCapabilityRegistry = RouterCapabilityRegistry.Default,
 ) {
     private val _authState = MutableStateFlow<AuthState>(AuthState.LoggedOut)
     val authState: StateFlow<AuthState> = _authState.asStateFlow()
@@ -55,6 +58,7 @@ class SessionManager @Inject constructor(
     suspend fun bootstrap(): ApiResult<DiscoveredRouter>? = mutex.withLock {
         if (_authState.value is AuthState.LoggedIn) return@withLock null
         val discovered = discovery.discover()
+        currentCoroutineContext().ensureActive() // Storage may acknowledge a write after cancellation.
         if (discovered is ApiResult.Failure) {
             _authState.value = AuthState.Failed(discovered.failure)
             return@withLock discovered
@@ -67,6 +71,7 @@ class SessionManager @Inject constructor(
     suspend fun connect(manualHost: String? = null): ApiResult<DiscoveredRouter> = mutex.withLock {
         if (_authState.value is AuthState.LoggedIn) return@withLock ApiResult.Failure(ApiFailure.RejectedHost)
         discovery.discover(manualHost).also {
+            currentCoroutineContext().ensureActive()
             if (it is ApiResult.Success) showDiscoveredRouter(it.value)
         }
     }
@@ -107,7 +112,8 @@ class SessionManager @Inject constructor(
         }
     }
 
-    private fun BaseInfo.credentialTarget() = routerCredentialTarget(client.currentEndpoint(), identity, wanMac)
+    private fun BaseInfo.credentialTarget() =
+        routerCredentialTarget(client.currentEndpoint(), identity, wanMac, capabilities)
 
     // A private IP can be shared by unrelated routers. The reported MAC is an additional
     // identity check, not cryptographic server authentication (this firmware uses HTTP).
@@ -161,7 +167,7 @@ class SessionManager @Inject constructor(
             _authState.value = AuthState.NeedsInitialPassword(host, identity)
             return ApiResult.Failure(ApiFailure.LoginRejected)
         }
-        val target = routerCredentialTarget(client.currentEndpoint(), identity, state.stWanMacAddr)
+        val target = routerCredentialTarget(client.currentEndpoint(), identity, state.stWanMacAddr, capabilities)
         if (identity.passwdRaw != "1" || identity.model.isNullOrBlank() ||
             (expectedTarget != null && expectedTarget != target)
         ) {
@@ -191,8 +197,11 @@ class SessionManager @Inject constructor(
     }
 
     suspend fun <T> authorized(call: suspend () -> ApiResult<T>): ApiResult<T> {
+        val context = currentCoroutineContext()
+        context.ensureActive()
         val epochAtStart = reauthEpoch
         val first = call()
+        context.ensureActive() // Never renew or publish a read from a cancelled poll.
         if (first !is ApiResult.Failure || first.failure != ApiFailure.SessionExpired) {
             return first
         }
@@ -224,7 +233,9 @@ class SessionManager @Inject constructor(
             return ApiResult.Failure(ApiFailure.SessionExpired)
         }
         val retryEpoch = reauthEpoch
+        context.ensureActive()
         val second = call()
+        context.ensureActive()
         if (second is ApiResult.Failure && second.failure == ApiFailure.SessionExpired) {
             mutex.withLock {
                 if (_authState.value is AuthState.LoggedIn && retryEpoch == reauthEpoch) {
@@ -241,23 +252,38 @@ class SessionManager @Inject constructor(
         return base is ApiResult.Success && base.value.credentialTarget() == expected
     }
 
-    internal val canWriteSupportedRouter: Boolean get() {
-        val active = authState.value as? AuthState.LoggedIn ?: return false
-        val target = writeTarget ?: return false
-        return active.router.model == "WF2409E" && active.router.version == "WF2409E-V4.0.1.4296" &&
-            active.router.passwdRaw == "1" && active.host == target.host &&
-            client.currentEndpoint() == RouterCandidate(target.host, target.port)
-    }
+    internal val activeCapabilities: RouterCapabilityProfile
+        get() {
+            val active = authState.value as? AuthState.LoggedIn ?: return RouterCapabilityProfile.ReadOnly
+            val target = writeTarget ?: return RouterCapabilityProfile.ReadOnly
+            if (active.router.passwdRaw != "1" || active.host != target.host ||
+                client.currentEndpoint() != RouterCandidate(target.host, target.port)
+            ) return RouterCapabilityProfile.ReadOnly
+            return capabilities.resolve(active.router)
+        }
+
+    internal fun canWrite(capability: (RouterCapabilityProfile) -> Boolean): Boolean =
+        capability(activeCapabilities)
+
+    internal val canWriteSupportedRouter: Boolean
+        get() = activeCapabilities.allowsAnyWrite
 
     internal fun managingIpv4Addresses(): Set<String> = networkUtils?.managingIpv4Addresses(currentHost()).orEmpty()
 
     /** Commands are not retried through authorized(), and logout cannot swap the endpoint mid-command. */
-    internal suspend fun <T> withVerifiedWriteSession(expected: AuthState.LoggedIn?, block: suspend () -> T): T? = mutex.withLock {
-        if (expected == null || expected !== authState.value || !canWriteSupportedRouter) return@withLock null
+    internal suspend fun <T> withVerifiedWriteSession(
+        expected: AuthState.LoggedIn?,
+        capability: (RouterCapabilityProfile) -> Boolean = { it.allowsAnyWrite },
+        block: suspend () -> T,
+    ): T? = mutex.withLock {
+        if (expected == null || expected !== authState.value || !canWrite(capability)) return@withLock null
         val state = (api.readRouterState() as? ApiResult.Success)?.value ?: return@withLock null
-        if (state.identity.model != expected.router.model || state.identity.version != expected.router.version ||
+        val profile = capabilities.resolve(state.identity)
+        if (!capability(profile) ||
+            state.identity.model != expected.router.model ||
+            state.identity.version != expected.router.version ||
             state.identity.passwdRaw != "1" ||
-            routerCredentialTarget(client.currentEndpoint(), state.identity, state.stWanMacAddr) != writeTarget
+            routerCredentialTarget(client.currentEndpoint(), state.identity, state.stWanMacAddr, capabilities) != writeTarget
         ) return@withLock null
         block()
     }
@@ -277,14 +303,19 @@ class SessionManager @Inject constructor(
         return accepted
     }
 
-    /** Serializes read-only background work with login/logout without refreshing credentials. */
-    internal suspend fun withActiveReadSession(expected: AuthState.LoggedIn, read: suspend () -> Unit) {
-        mutex.withLock {
-            if (_authState.value === expected) read()
-        }
+    /** Publish a local result only if the exact state that produced it is still current. */
+    internal suspend fun withCurrentAuthState(expected: AuthState, publish: suspend () -> Unit): Boolean = mutex.withLock {
+        if (_authState.value !== expected) return@withLock false
+        publish()
+        true
     }
 
-    suspend fun logout(clearSavedPassword: Boolean = false) {
+    /** Serializes read-only background work with login/logout without refreshing credentials. */
+    internal suspend fun withActiveReadSession(expected: AuthState.LoggedIn, read: suspend () -> Unit): Boolean =
+        withCurrentAuthState(expected, read)
+
+    /** Complete local cleanup before a subsequent login can publish its first sample. */
+    suspend fun logout(clearSavedPassword: Boolean = false, onLoggedOut: suspend () -> Unit = {}) {
         mutex.withLock {
             activeTarget = null
             writeTarget = null
@@ -292,6 +323,7 @@ class SessionManager @Inject constructor(
             client.clearCookies()
             if (clearSavedPassword) forgetPassword()
             _authState.value = AuthState.LoggedOut
+            onLoggedOut()
         }
     }
 

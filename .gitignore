@@ -19,5 +19,9 @@ local.properties
 *.ap_
 *.dex
 /signing/
-temp-gradle.zip  
-temp-gradle.zip  
+*.jks
+*.keystore
+keystore.properties
+temp-gradle.zip
+/.tmp-previews/
+/.freebuff/

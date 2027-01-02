@@ -12,7 +12,7 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.*
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.dp
-import com.qusay.netiscontroller.ui.theme.NightBackground
+import com.qusay.netiscontroller.ui.theme.LocalPulseColors
 import kotlin.math.*
 
 internal val cssEase = CubicBezierEasing(.25f,.1f,.25f,1f)
@@ -73,7 +73,7 @@ internal val LocalPulseCanvas = staticCompositionLocalOf { false }
 @Composable internal fun Modifier.pulseBackground(force: Boolean = false): Modifier {
     if (LocalPulseCanvas.current && !force) return this
     val c = MaterialTheme.colorScheme
-    val dark = c.background == NightBackground
+    val dark = LocalPulseColors.current.isDark
     return graphicsLayer().drawWithCache {
         val w = size.width; val h = size.height
         val base = if (dark) listOf(Color(0xff0b182a),Color(0xff060e19)) else listOf(c.background,c.background)

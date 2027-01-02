@@ -5,61 +5,180 @@ on:
     branches: [ "main" ]
     tags:
       - 'v*'
+  pull_request:
+    branches: [ "main" ]
   workflow_dispatch:
+
+concurrency:
+  group: >-
+    ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || startsWith(github.ref, 'refs/tags/v') }}
 
 permissions:
   contents: read
 
 jobs:
   build:
-    name: Build signed release APK
+    name: Verify and build Android APK
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      - name: Verify release version parity
+        if: github.event_name == 'push' && github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
+        shell: bash
+        run: |
+          node - <<'EOF'
+          const fs = require('node:fs');
+
+          const tag = process.env.GITHUB_REF_NAME || '';
+          if (!/^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(tag)) {
+            console.error(`::error::Invalid release tag format: ${tag}`);
+            process.exit(1);
+          }
+          const version = tag.slice(1);
+          const badgeTag = tag.replace(/-/g, '--');
+          const expectedApkUrl = `releases/download/${tag}/NetisRouterController-${tag}-release.apk`;
+          const expectedTagUrl = `releases/tag/${tag}`;
+          const errors = [];
+
+          // 1. app/build.gradle.kts
+          const gradle = fs.readFileSync('app/build.gradle.kts', 'utf8');
+          const versionMatch = gradle.match(/^\s*versionName\s*=\s*"([^"]+)"/m);
+          if (!versionMatch) {
+            errors.push('app/build.gradle.kts: could not find versionName');
+          } else if (versionMatch[1] !== version) {
+            errors.push(`app/build.gradle.kts: versionName is "${versionMatch[1]}", expected "${version}"`);
+          }
+
+          // 2. docs/index.html
+          const html = fs.readFileSync('docs/index.html', 'utf8');
+          if (!html.includes(expectedApkUrl)) {
+            errors.push(`docs/index.html: missing APK download link for ${tag}`);
+          }
+          if (!html.includes(expectedTagUrl)) {
+            errors.push(`docs/index.html: missing release tag link for ${tag}`);
+          }
+          if (!html.includes(`?v=${version}`)) {
+            errors.push(`docs/index.html: missing cache-buster query "?v=${version}"`);
+          }
+          for (const m of html.matchAll(/\?v=([^"'&\s>]+)/g)) {
+            if (m[1] !== version) {
+              errors.push(`docs/index.html: stale cache-buster "?v=${m[1]}", expected "?v=${version}"`);
+            }
+          }
+          for (const m of html.matchAll(/releases\/(?:tag|download)\/(v[^/"'\s>]+)/g)) {
+            if (m[1] !== tag) {
+              errors.push(`docs/index.html: stale release URL ref "${m[1]}", expected "${tag}"`);
+            }
+          }
+          for (const m of html.matchAll(/NetisRouterController-(v[^/"'\s>]+)-release\.apk/g)) {
+            if (m[1] !== tag) {
+              errors.push(`docs/index.html: stale APK filename version "${m[1]}", expected "${tag}"`);
+            }
+          }
+          for (const m of html.matchAll(/(?<![A-Za-z0-9_-])v(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)(?![A-Za-z0-9_.-])/g)) {
+            if (m[1] !== version) {
+              errors.push(`docs/index.html: stale version reference "v${m[1]}", expected "${tag}"`);
+            }
+          }
+
+          // 3. README.md
+          const readme = fs.readFileSync('README.md', 'utf8');
+          if (!readme.includes(expectedApkUrl)) {
+            errors.push(`README.md: missing APK download link for ${tag}`);
+          }
+          if (!readme.includes(expectedTagUrl)) {
+            errors.push(`README.md: missing release tag link for ${tag}`);
+          }
+          if (!readme.includes(`img.shields.io/badge/Release-${badgeTag}-`)) {
+            errors.push(`README.md: missing Release badge for ${tag}`);
+          }
+          for (const m of readme.matchAll(/releases\/(?:tag|download)\/(v[^/"'\s)]+)/g)) {
+            if (m[1] !== tag) {
+              errors.push(`README.md: stale release URL ref "${m[1]}", expected "${tag}"`);
+            }
+          }
+          for (const m of readme.matchAll(/NetisRouterController-(v[^/"'\s)`]+)-release\.apk/g)) {
+            if (m[1] !== tag) {
+              errors.push(`README.md: stale APK filename version "${m[1]}", expected "${tag}"`);
+            }
+          }
+          for (const m of readme.matchAll(/img\.shields\.io\/badge\/Release-(v\d+\.\d+\.\d+(?:--?[0-9A-Za-z.]+)?)-[0-9a-fA-F]{3,8}\b/g)) {
+            if (m[1] !== badgeTag) {
+              errors.push(`README.md: stale Release badge "${m[1]}", expected "${badgeTag}"`);
+            }
+          }
+          for (const m of readme.matchAll(/Netis Router Controller (v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)/g)) {
+            if (m[1] !== tag) {
+              errors.push(`README.md: stale banner/title version "${m[1]}", expected "${tag}"`);
+            }
+          }
+
+          if (errors.length > 0) {
+            for (const err of errors) {
+              console.error(`::error::${err}`);
+            }
+            process.exit(1);
+          }
+          console.log(`Version parity verified for ${tag} across app/build.gradle.kts, docs/index.html, and README.md.`);
+          EOF
+
+      - name: Run web simulator tests
+        run: node --test tests/site-login.test.cjs
+
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           java-version: '17'
           distribution: 'temurin'
           cache: gradle
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
         with:
-          packages: 'platform-tools platforms;android-34 build-tools;34.0.0'
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
           log-accepted-android-sdk-licenses: false
 
       - name: Export and check Android SDK tools
         shell: bash
         run: |
-          printf '%s\n' "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          if [[ -d "$ANDROID_HOME/cmdline-tools/latest/bin" ]]; then
+            printf '%s\n' "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          fi
           for tool_dir in "$ANDROID_HOME"/build-tools/*; do
             if [[ -d "$tool_dir" ]]; then
               printf '%s\n' "$tool_dir" >> "$GITHUB_PATH"
             fi
           done
           # Prefer the same build-tools version used for the release verification gate.
-          printf '%s\n' "$ANDROID_HOME/build-tools/34.0.0" >> "$GITHUB_PATH"
+          printf '%s\n' "$ANDROID_HOME/build-tools/36.0.0" >> "$GITHUB_PATH"
           sdkmanager --version
-          test -x "$ANDROID_HOME/build-tools/34.0.0/apksigner"
+          test -x "$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          test -x "$ANDROID_HOME/build-tools/36.0.0/aapt"
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Test credentials, IME relocation, speed measurements and updates
-        run: >-
-          ./gradlew testReleaseUnitTest
-          --tests 'com.qusay.netiscontroller.data.security.BiometricPasswordEnvelopeTest'
-          --tests 'com.qusay.netiscontroller.data.router.SessionManagerTest'
-          --tests 'com.qusay.netiscontroller.ui.components.ImeRelocationTest'
-          --tests 'com.qusay.netiscontroller.data.internet.InternetMeasurementsTest'
-          --no-daemon --no-configuration-cache
+      - name: Run full unit test suite (direct & play)
+        run: ./gradlew testDirectReleaseUnitTest testPlayReleaseUnitTest --no-daemon --no-configuration-cache
+
+      - name: Run Android Lint (direct & play)
+        run: ./gradlew lintDirectRelease lintPlayRelease --no-daemon --no-configuration-cache
+
+      - name: Compile instrumented tests (direct & play)
+        run: ./gradlew compileDirectDebugAndroidTestKotlin compilePlayDebugAndroidTestKotlin --no-daemon --no-configuration-cache
 
       - name: Decode release keystore
+        if: github.event_name != 'pull_request'
         shell: bash
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -72,33 +191,35 @@ jobs:
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
           test -s "$RUNNER_TEMP/release.jks"
 
-      - name: Assemble signed release APK
+      - name: Assemble signed direct APK and play AAB
+        if: github.event_name != 'pull_request'
         env:
           KEYSTORE_FILE: ${{ runner.temp }}/release.jks
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew assembleRelease --no-daemon --no-configuration-cache
+        run: ./gradlew assembleDirectRelease bundlePlayRelease --no-daemon --no-configuration-cache
 
       - name: Remove release keystore
-        if: always()
+        if: always() && github.event_name != 'pull_request'
         run: rm -f -- "$RUNNER_TEMP/release.jks"
 
-      - name: Verify APK signature
+      - name: Verify direct APK and play AAB signatures
+        if: github.event_name != 'pull_request'
         shell: bash
         run: |
-          apk_dir=app/build/outputs/apk/release
-          apk="$apk_dir/app-release.apk"
-          if [[ -e "$apk_dir/app-release-unsigned.apk" ]]; then
-            echo '::error::Gradle produced an unsigned release APK'
+          apk_dir=app/build/outputs/apk/direct/release
+          apk="$apk_dir/app-direct-release.apk"
+          if [[ -e "$apk_dir/app-direct-release-unsigned.apk" ]]; then
+            echo '::error::Gradle produced an unsigned direct release APK'
             exit 1
           fi
           if [[ ! -s "$apk" ]]; then
-            echo '::error::Signed release APK is missing or empty'
+            echo '::error::Signed direct release APK is missing or empty'
             exit 1
           fi
-          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose --print-certs "$apk"
-          package_info=$("$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$apk" | awk '/^package: / { line = $0 } END { print line }')
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$apk"
+          package_info=$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" | awk '/^package: / { line = $0 } END { print line }')
           test -n "$package_info"
           printf '%s\n' "$package_info"
           if [[ "$GITHUB_REF_TYPE" == tag && "$package_info" != *"versionName='${GITHUB_REF_NAME#v}'"* ]]; then
@@ -107,13 +228,49 @@ jobs:
           fi
           sha256sum "$apk"
 
-      - name: Upload APK Artifact
-        uses: actions/upload-artifact@v4
+          aab="app/build/outputs/bundle/playRelease/app-play-release.aab"
+          if [[ ! -s "$aab" ]]; then
+            echo '::error::Signed play release AAB is missing or empty'
+            exit 1
+          fi
+          jarsigner -verify -strict "$aab"
+          sha256sum "$aab"
+
+      - name: Upload direct APK Artifact
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: signed-release-apk
-          path: app/build/outputs/apk/release/app-release.apk
+          path: app/build/outputs/apk/direct/release/app-direct-release.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Upload direct R8 Mapping Artifact
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: direct-release-r8-mapping
+          path: app/build/outputs/mapping/directRelease/mapping.txt
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Upload play AAB Artifact
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signed-play-release-aab
+          path: app/build/outputs/bundle/playRelease/app-play-release.aab
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload play R8 Mapping Artifact
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: play-release-r8-mapping
+          path: app/build/outputs/mapping/playRelease/mapping.txt
+          if-no-files-found: error
+          retention-days: 90
 
   release:
     name: Publish GitHub Release
@@ -124,7 +281,7 @@ jobs:
       contents: write
     steps:
       - name: Download APK Artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: signed-release-apk
           path: apk
@@ -135,11 +292,11 @@ jobs:
         run: |
           safe_tag="${GITHUB_REF_NAME//[^A-Za-z0-9._-]/-}"
           asset="apk/NetisRouterController-${safe_tag}-release.apk"
-          mv -- apk/app-release.apk "$asset"
+          mv -- apk/app-direct-release.apk "$asset"
           printf 'path=%s\n' "$asset" >> "$GITHUB_OUTPUT"
 
       - name: Create or update GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
           files: ${{ steps.asset.outputs.path }}
           fail_on_unmatched_files: true

@@ -9,7 +9,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.InputMethodManager
-import android.widget.EditText
+import androidx.appcompat.widget.AppCompatEditText
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -22,7 +22,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.widget.doAfterTextChanged
 
 /** Do not let Android choose the field when the window regains focus from a menu. */
-private class TapToFocusPassword(context: Context) : EditText(context) {
+private class TapToFocusPassword(context: Context) : AppCompatEditText(context) {
     var onCredentialTap: (() -> Boolean)? = null
     private var manualEntryRequest = 0
     private var pickerGesture = false
@@ -43,6 +43,7 @@ private class TapToFocusPassword(context: Context) : EditText(context) {
                 MotionEvent.ACTION_UP -> {
                     pickerGesture = false
                     if (event.x >= 0f && event.x < width && event.y >= 0f && event.y < height) {
+                        performClick()
                         if (onCredentialTap?.invoke() != true) focusForTyping()
                     }
                 }
@@ -52,6 +53,8 @@ private class TapToFocusPassword(context: Context) : EditText(context) {
         }
         return super.onTouchEvent(event)
     }
+
+    override fun performClick(): Boolean = super.performClick()
 
     override fun performAccessibilityAction(action: Int, arguments: Bundle?): Boolean {
         if (action == AccessibilityNodeInfo.ACTION_CLICK && canPickCredential() &&
@@ -152,7 +155,7 @@ internal fun RouterPasswordField(
                 field.transformationMethod = if (visible) null else PasswordTransformationMethod.getInstance()
                 field.setSelection(cursor.coerceAtMost(field.length()))
             }
-            if (field.text.toString() != password) {
+            if (field.text?.toString().orEmpty() != password) {
                 field.setText(password)
                 field.setSelection(field.length())
             }

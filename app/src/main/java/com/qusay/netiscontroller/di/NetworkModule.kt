@@ -2,11 +2,13 @@ package com.qusay.netiscontroller.di
 
 import android.content.Context
 import com.qusay.netiscontroller.data.router.AndroidGatewayCandidateSource
+import com.qusay.netiscontroller.data.router.DefaultRouterCapabilityRegistry
 import com.qusay.netiscontroller.data.router.GatewayCandidateSource
 import com.qusay.netiscontroller.data.router.InMemoryCookieJar
 import com.qusay.netiscontroller.data.router.NetisCgiClient
 import com.qusay.netiscontroller.data.router.NetisRouterApi
 import com.qusay.netiscontroller.data.router.RouterApi
+import com.qusay.netiscontroller.data.router.RouterCapabilityRegistry
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -32,6 +34,8 @@ object NetworkModule {
             .readTimeout(15, TimeUnit.SECONDS)
             .writeTimeout(15, TimeUnit.SECONDS)
             .callTimeout(20, TimeUnit.SECONDS)
+            .followRedirects(false)
+            .followSslRedirects(false)
             .cookieJar(cookieJar)
             .build()
     }
@@ -46,6 +50,12 @@ object NetworkModule {
     @Provides
     @Singleton
     fun provideRouterApi(api: NetisRouterApi): RouterApi = api
+
+    @Provides
+    @Singleton
+    fun provideRouterCapabilityRegistry(
+        registry: DefaultRouterCapabilityRegistry,
+    ): RouterCapabilityRegistry = registry
 
     @Provides
     @Singleton

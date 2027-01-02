@@ -1,5 +1,10 @@
 package com.qusay.netiscontroller.data.router
 
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -11,7 +16,7 @@ class LenientJsonTest {
     fun `parses object with trailing comma`() {
         val obj = LenientJson.parseObject("{\"a\":\"1\",}")
         assertNotNull(obj)
-        assertEquals("1", obj!!["a"].asString)
+        assertEquals("1", obj!!["a"]!!.jsonPrimitive.content)
     }
 
     @Test
@@ -20,16 +25,16 @@ class LenientJsonTest {
         assertNull(arr)
         val root = LenientJson.parseObject("{\"wlan\":[{\"id\":\"1\",},],}")
         assertNotNull(root)
-        val wlan = root!!.getAsJsonArray("wlan")
-        assertEquals(1, wlan.size())
-        assertEquals("1", wlan[0].asJsonObject["id"].asString)
+        val wlan = root!!["wlan"]!!.jsonArray
+        assertEquals(1, wlan.size)
+        assertEquals("1", wlan[0].jsonObject["id"]!!.jsonPrimitive.content)
     }
 
     @Test
     fun `keeps commas inside strings untouched`() {
         val obj = LenientJson.parseObject("{\"ssid\":\"a,}\",}")
         assertNotNull(obj)
-        assertEquals("a,}", obj!!["ssid"].asString)
+        assertEquals("a,}", obj!!["ssid"]!!.jsonPrimitive.content)
     }
 
     @Test
@@ -37,7 +42,7 @@ class LenientJsonTest {
         val raw = "{\"name\":\"x\\\",}\",}"
         val obj = LenientJson.parseObject(raw)
         assertNotNull(obj)
-        assertEquals("x\",}", obj!!["name"].asString)
+        assertEquals("x\",}", obj!!["name"]!!.jsonPrimitive.content)
     }
 
     @Test
@@ -52,15 +57,15 @@ class LenientJsonTest {
     fun `parses SUCCESS array`() {
         val arr = LenientJson.parseArray("[\"SUCCESS\"]")
         assertNotNull(arr)
-        assertEquals("SUCCESS", arr!![0].asString)
+        assertEquals("SUCCESS", arr!![0].jsonPrimitive.content)
     }
 
     @Test
     fun `parses plain valid json`() {
         val obj = LenientJson.parseObject("{\"ok\":true,\"n\":3}")
         assertNotNull(obj)
-        assertEquals(true, obj!!["ok"].asBoolean)
-        assertEquals(3, obj["n"].asInt)
+        assertEquals(true, obj!!["ok"]!!.jsonPrimitive.boolean)
+        assertEquals(3, obj["n"]!!.jsonPrimitive.int)
     }
 
     @Test

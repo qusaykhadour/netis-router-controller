@@ -4,14 +4,11 @@ import android.Manifest
 import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.PackageManager
-import android.content.res.Configuration
-import android.content.res.Resources
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.qusay.netiscontroller.NetisApplication
 import com.qusay.netiscontroller.R
-import com.qusay.netiscontroller.data.prefs.AppAppearance
 import com.qusay.netiscontroller.data.prefs.RouterPreferences
 import com.qusay.netiscontroller.domain.devices.KnownDeviceView
 import com.qusay.netiscontroller.domain.notifications.DeviceEventNotifier
@@ -31,10 +28,11 @@ class AndroidDeviceNotifier @Inject constructor(
         if (devices.isEmpty()) return
         val settings = prefs.settings.first()
         if (!settings.newDeviceNotifications) return
+        NotificationChannels.sync(context, settings.appearance)
         val channel = NetisApplication.CHANNEL_NEW_DEVICES
         val manager = allowedManager(channel) ?: return
 
-        val resources = notificationResources(settings.appearance)
+        val resources = NotificationChannels.localizedResources(context, settings.appearance)
         val unnamed = resources.getString(R.string.device_unnamed)
         val names = devices.joinToString(", ") { it.displayName ?: unnamed }
         val text = resources.getString(R.string.notification_new_devices_text, names)
@@ -42,21 +40,17 @@ class AndroidDeviceNotifier @Inject constructor(
     }
 
     internal suspend fun notifyDailyUsage(epochDay: Long, limitMiB: Int) {
+        val appearance = prefs.settings.first().appearance
+        NotificationChannels.sync(context, appearance)
         val channel = NetisApplication.CHANNEL_DAILY_USAGE
         val manager = allowedManager(channel) ?: return
         if (!prefs.claimDailyUsageAlert(epochDay, limitMiB)) return
-        val resources = notificationResources(prefs.settings.first().appearance)
+        val resources = NotificationChannels.localizedResources(context, appearance)
         post(
             manager, channel, DAILY_USAGE_NOTIFICATION_ID,
             resources.getString(R.string.notification_daily_usage_title),
             resources.getString(R.string.notification_daily_usage_text, limitMiB),
         )
-    }
-
-    private fun notificationResources(appearance: AppAppearance): Resources {
-        val configuration = context.resources.configuration
-        val locale = appearance.resourceLocale(configuration.locales[0])
-        return context.createConfigurationContext(Configuration(configuration).apply { setLocale(locale) }).resources
     }
 
     private fun allowedManager(channel: String): NotificationManager? {

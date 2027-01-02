@@ -232,7 +232,10 @@
     <string name="connection_wired">Wired / other</string>
     <string name="label_tx_packets">TX packets</string>
     <string name="label_rx_packets">RX packets</string>
-    <string name="value_packets">%1$d packets</string>
+    <plurals name="value_packets">
+        <item quantity="one">%1$d packet</item>
+        <item quantity="other">%1$d packets</item>
+    </plurals>
     <string name="label_first_seen">First seen</string>
     <string name="label_last_seen">Last seen</string>
     <string name="label_link_speed">Link speed</string>
@@ -351,21 +354,4 @@
     <string name="speed_test_failed">The test could not finish. Check your internet connection and try again.</string>
     <string name="speed_test_last_result">Last completed test: %1$s</string>
     <string name="speed_test_data_use">Each test can transfer up to 65 MiB of test data.</string>
-    <string name="app_update_check">Check for updates</string>
-    <string name="app_update_checking">Checking for updates…</string>
-    <string name="app_update_current">You’re using the latest version.</string>
-    <string name="app_update_failed">Could not check GitHub. Check your connection and try again later.</string>
-    <string name="app_update_settings_badge">Settings · App update available</string>
-    <string name="app_update_available">Update available: %1$s</string>
-    <string name="app_update_notes">Release notes</string>
-    <string name="app_update_no_notes">No release notes were published.</string>
-    <string name="app_update_more_notes">Show more notes</string>
-    <string name="app_update_less_notes">Show fewer notes</string>
-    <string name="app_update_open_release">Open release in browser</string>
-    <string name="app_update_permission_explanation">Allow notifications to hear when a new version is available. You can still check manually without them.</string>
-    <string name="app_update_permission_action">Allow notifications</string>
-    <string name="app_update_channel">App updates</string>
-    <string name="app_update_channel_description">Alerts for new stable versions on GitHub</string>
-    <string name="app_update_notification_title">New app version available</string>
-    <string name="app_update_notification_body">Version %1$s is available. Tap to open its GitHub release page.</string>
 </resources>

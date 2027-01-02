@@ -1,6 +1,9 @@
 package com.qusay.netiscontroller.data.operations
 
-import com.google.gson.JsonObject
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import com.qusay.netiscontroller.data.repository.RouterRepository
 import com.qusay.netiscontroller.data.router.*
 import com.qusay.netiscontroller.di.NetworkWrites
@@ -11,13 +14,11 @@ import kotlinx.coroutines.sync.Mutex
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private fun JsonObject.text(key: String) = get(key)?.takeIf { it.isJsonPrimitive }?.asString
+private fun JsonObject.text(key: String) = (get(key) as? JsonPrimitive)?.takeUnless { it is JsonNull }?.content
 private fun JsonObject.pick(keys: String): Fields = keys.split(' ').mapNotNull { key -> text(key)?.let { key to it } }.toMap()
 
 internal fun JsonObject.primaryWan(): JsonObject? {
-    val rows = get("wan")?.takeIf { it.isJsonArray }?.asJsonArray?.mapNotNull {
-        it.takeIf { row -> row.isJsonObject }?.asJsonObject
-    }.orEmpty()
+    val rows = (get("wan") as? JsonArray)?.mapNotNull { it as? JsonObject }.orEmpty()
     val wan = rows.singleOrNull { it.text("id") == "1" }
         ?: rows.singleOrNull()?.takeIf { it.text("id") == null } ?: return null
     return wan.takeIf { it.text("ifIndex")?.let { index -> index == "1" } != false }
@@ -53,9 +54,9 @@ internal fun networkCredentialsMatch(json: JsonObject, fields: Fields, mode: Boo
 }
 
 internal fun reservations(json: JsonObject): Reservations {
-    val list = json["dhcpRsvdIpList"]?.takeIf { it.isJsonArray }?.asJsonArray
-    val rows = list?.toList().orEmpty().mapNotNull { entry ->
-        val obj = entry.takeIf { it.isJsonObject }?.asJsonObject ?: return@mapNotNull null
+    val list = json["dhcpRsvdIpList"] as? JsonArray
+    val rows = list.orEmpty().mapNotNull { entry ->
+        val obj = entry as? JsonObject ?: return@mapNotNull null
         val ip = obj.text("ipAddr") ?: return@mapNotNull null
         val mac = obj.text("macAddr") ?: return@mapNotNull null
         val name = obj.text("comment").orEmpty()
@@ -65,7 +66,7 @@ internal fun reservations(json: JsonObject): Reservations {
     return Reservations(json.text("lanIpAddr").orEmpty(), json.text("lanSubMask").orEmpty(),
         json.text("dhcpClientStart").orEmpty(), json.text("dhcpClientEnd").orEmpty(),
         when (json.text("dhcpRsvdIpEnabled")) { "1" -> true; "0" -> false; else -> null },
-        json.text("dhcpRsvdIpNum")?.toIntOrNull()?.takeIf { list?.size() == it && rows.size == it }, rows)
+        json.text("dhcpRsvdIpNum")?.toIntOrNull()?.takeIf { list?.size == it && rows.size == it }, rows)
 }
 
 internal enum class NetworkResult { LOCKED, STALE, BUSY, UNVERIFIED, VERIFIED, RECONNECT }
@@ -118,7 +119,8 @@ internal class NetworkEditorStore @Inject constructor(
         (api.verifyNetworkCredentials(fields) as? ApiResult.Success)?.value == true
     }) { path, fields ->
         (transport.postForm(path, fields) as? CgiOutcome.Http)?.takeIf { it.code in 200..299 }
-            ?.body?.let(LenientJson::parseArray)?.firstOrNull()?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString
+            ?.body?.let(LenientJson::parseArray)?.firstOrNull()
+            ?.let { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }
     }
 
     suspend fun read(allowReauthentication: Boolean = true): NetworkSnapshot? {
@@ -137,7 +139,9 @@ internal class NetworkEditorStore @Inject constructor(
         if (!lock.tryLock()) return NetworkResult.BUSY
         return try {
             executor.exclusive {
-                session.withVerifiedWriteSession(before.session) { gateway.apply(before, plan) } ?: NetworkResult.STALE
+                session.withVerifiedWriteSession(before.session, { it.supportsNetworkWrite }) {
+                    gateway.apply(before, plan)
+                } ?: NetworkResult.STALE
             } ?: NetworkResult.BUSY
         } finally { lock.unlock() }
     }
@@ -147,8 +151,10 @@ internal class NetworkEditorStore @Inject constructor(
         if (!canBlock) return NetworkResult.LOCKED
         if (!lock.tryLock()) return NetworkResult.BUSY
         try {
-            if (session.authState.value !== before.session || read() != before || before.book?.rows?.contains(row) != true) return NetworkResult.STALE
-            val filter = (repo.refreshFilter() as? ApiResult.Success)?.value ?: return NetworkResult.STALE
+            val active = repo.activeSession ?: return NetworkResult.STALE
+            if (active !== before.session || read() != before || before.book?.rows?.contains(row) != true) return NetworkResult.STALE
+            suspend fun filterForSession() = (repo.forActiveSession(active) { repo.refreshFilter() } as? ApiResult.Success)?.value
+            val filter = filterForSession() ?: return NetworkResult.STALE
             if (MacFilterInspector.mode(filter) != MacFilterMode.BLACKLIST || MacFilterInspector.isBlocked(row.mac, filter) == deny)
                 return NetworkResult.STALE
             val target = runCatching { normalizedMac(row.mac) }.getOrNull() ?: return NetworkResult.STALE
@@ -161,10 +167,10 @@ internal class NetworkEditorStore @Inject constructor(
                     ?: return NetworkResult.STALE
                 MacFilterPlanner.planUnblock(entry, filter)
             }
-            if (plan !is BlockPlanResult.Ready || (session.authState.value as? AuthState.LoggedIn)?.host != before.host)
+            if (plan !is BlockPlanResult.Ready || repo.activeSession !== active || active.host != before.host)
                 return NetworkResult.STALE
             if (executor.run(plan.request) !is OperationResult.Success) return NetworkResult.UNVERIFIED
-            val updated = (repo.refreshFilter() as? ApiResult.Success)?.value ?: return NetworkResult.UNVERIFIED
+            val updated = filterForSession() ?: return NetworkResult.UNVERIFIED
             return if (MacFilterInspector.mode(updated) == MacFilterMode.BLACKLIST && MacFilterInspector.isBlocked(target, updated) == deny)
                 NetworkResult.VERIFIED else NetworkResult.UNVERIFIED
         } finally { lock.unlock() }

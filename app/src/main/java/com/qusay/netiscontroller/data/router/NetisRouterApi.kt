@@ -1,8 +1,10 @@
 package com.qusay.netiscontroller.data.router
 
-import com.google.gson.JsonArray
-import com.google.gson.JsonElement
-import com.google.gson.JsonObject
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import com.qusay.netiscontroller.data.operations.networkFields
 import com.qusay.netiscontroller.data.operations.networkCredentialsMatch
 import com.qusay.netiscontroller.data.operations.primaryWan
@@ -22,6 +24,7 @@ import javax.inject.Singleton
 @Singleton
 class NetisRouterApi @Inject constructor(
     private val client: NetisCgiClient,
+    private val capabilities: RouterCapabilityRegistry = RouterCapabilityRegistry.Default,
 ) : RouterApi {
 
     override suspend fun login(password: String): ApiResult<Unit> {
@@ -103,7 +106,7 @@ class NetisRouterApi @Inject constructor(
 
     /** An editor-only read. The secret never enters WlanData, the repository, or logs. */
     internal suspend fun readMainWifiPassword(expected: WifiSettings): ApiResult<String?> = readApp("wlan") { json ->
-        json.mainWifiPassword(expected)
+        json.mainWifiPassword(expected, capabilities)
     }
 
     override suspend fun readWanLan(): ApiResult<WanLanData> = readApp("wan_lan") { json ->
@@ -212,14 +215,18 @@ class NetisRouterApi @Inject constructor(
                 if (outcome.code !in 200..299) {
                     ApiResult.Failure(ApiFailure.Http(outcome.code))
                 } else {
-                    val element = LenientJson.parse(outcome.body)
-                        ?: return ApiResult.Failure(ApiFailure.SessionExpired)
-                    if (!element.isJsonObject) {
-                        return ApiResult.Failure(ApiFailure.InvalidResponse)
+                    val element = LenientJson.parse(outcome.body) ?: run {
+                        // Empty or interrupted JSON is not a login page. Do not trigger renewal.
+                        val body = outcome.body.trimStart()
+                        val html = body.startsWith("<html", ignoreCase = true) ||
+                            body.startsWith("<!doctype html", ignoreCase = true)
+                        return ApiResult.Failure(if (html) ApiFailure.SessionExpired else ApiFailure.InvalidResponse)
                     }
-                    val json = element.asJsonObject
+                    val json = element as? JsonObject
+                        ?: return ApiResult.Failure(ApiFailure.InvalidResponse)
+                    if (app == "routerState" && json.isEmpty()) return ApiResult.Failure(ApiFailure.InvalidResponse)
                     // A missing list is not evidence of an empty log on an explicit refresh.
-                    if (timestamp && app == "sys_log" && json["sys_log_list"]?.isJsonArray != true) {
+                    if (timestamp && app == "sys_log" && json["sys_log_list"] !is JsonArray) {
                         return ApiResult.Failure(ApiFailure.InvalidResponse)
                     }
                     ApiResult.Success(map(json))
@@ -230,12 +237,9 @@ class NetisRouterApi @Inject constructor(
 }
 
 private fun JsonElement.primitiveString(): String? {
-    if (isJsonNull || !isJsonPrimitive) return null
-    return try {
-        asString
-    } catch (e: Exception) {
-        null
-    }
+    val primitive = this as? JsonPrimitive ?: return null
+    if (primitive is JsonNull) return null
+    return primitive.content
 }
 
 private fun JsonObject.str(key: String): String? = get(key)?.primitiveString()
@@ -252,11 +256,8 @@ internal fun JsonObject.bool01(key: String): Boolean? = when (str(key)?.trim()?.
     else -> null
 }
 
-private fun JsonObject.arrayOrEmpty(key: String): List<JsonElement> {
-    val element = get(key) ?: return emptyList()
-    if (!element.isJsonArray) return emptyList()
-    return (element as JsonArray).toList()
-}
+private fun JsonObject.arrayOrEmpty(key: String): List<JsonElement> =
+    (get(key) as? JsonArray).orEmpty()
 
 private fun JsonObject.identity(): RouterIdentity = RouterIdentity(
     vender = str("vender"),
@@ -265,13 +266,13 @@ private fun JsonObject.identity(): RouterIdentity = RouterIdentity(
     deviceName = str("deviceName"),
     axSupport = int("ax_support"),
     wl2gIdx = int("wl2g_idx"),
-    passwdRaw = str("passwd"),
+    // The public model and snapshots only need the initialization flag, never arbitrary text.
+    passwdRaw = str("passwd")?.takeIf { it == "0" || it == "1" },
 )
 
 private fun JsonObject.wlanSlots(): List<WlanSlotFlag> =
     arrayOrEmpty("wlan").mapNotNull { element ->
-        if (!element.isJsonObject) return@mapNotNull null
-        val json = element.asJsonObject
+        val json = element as? JsonObject ?: return@mapNotNull null
         val id = json.int("id") ?: return@mapNotNull null
         WlanSlotFlag(
             id = id,
@@ -282,8 +283,7 @@ private fun JsonObject.wlanSlots(): List<WlanSlotFlag> =
 
 private fun JsonObject.arpList(): List<ArpClient> =
     arrayOrEmpty("arpList").mapNotNull { element ->
-        if (!element.isJsonObject) return@mapNotNull null
-        val json = element.asJsonObject
+        val json = element as? JsonObject ?: return@mapNotNull null
         val ip = json.str("arp_ip")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
         val mac = json.str("arp_mac")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
         val rawName = json.str("arp_host_name")?.takeIf { it.isNotEmpty() }
@@ -310,20 +310,22 @@ internal fun JsonObject.toWlanData() = WlanData(
     upnpEnabled = bool01("upnpEnabled"),
 )
 
-internal fun JsonObject.mainWifiPassword(expected: WifiSettings): String? {
-    if (expected.isGuest || !expected.secured || WifiSettings.from(toWlanData(), expected.slotIndex) != expected) return null
+internal fun JsonObject.mainWifiPassword(
+    expected: WifiSettings,
+    capabilities: RouterCapabilityRegistry = RouterCapabilityRegistry.Default,
+): String? {
+    if (expected.isGuest || !expected.secured || WifiSettings.from(toWlanData(), expected.slotIndex, capabilities) != expected) return null
     val slot = wlanObjectAt(expected.slotIndex) ?: return null
-    val encoded = slot.get("wpaPsk")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString
+    val encoded = (slot["wpaPsk"] as? JsonPrimitive)?.takeIf { it.isString }?.content
     return Base64Codec.decodeUtf8(encoded)?.takeIf { it.isValidPassphrase() }
 }
 
-internal fun JsonObject.wlanObjectAt(index: Int) = arrayOrEmpty("wlan").getOrNull(index)
-    ?.takeIf { it.isJsonObject }?.asJsonObject
+internal fun JsonObject.wlanObjectAt(index: Int): JsonObject? =
+    arrayOrEmpty("wlan").getOrNull(index) as? JsonObject
 
 private fun JsonObject.wlanReadSlots(): List<WlanSlot> =
     arrayOrEmpty("wlan").mapIndexedNotNull { index, element ->
-        if (!element.isJsonObject) return@mapIndexedNotNull null
-        val json = element.asJsonObject
+        val json = element as? JsonObject ?: return@mapIndexedNotNull null
         val enabled = json.bool01("wlanEnabled")
         // broadSSID describes hiding, despite the name. WPS uses wscEnabled, not wscConfigured.
         val hidden = json.bool01("broadSSID")
@@ -359,11 +361,10 @@ private fun JsonObject.wlanReadSlots(): List<WlanSlot> =
     }
 
 private fun JsonObject.wlanRadio(): WlanRadioInfo? {
-    val info = arrayOrEmpty("wlanInfo").firstOrNull()?.takeIf { it.isJsonObject }?.asJsonObject
+    val info = arrayOrEmpty("wlanInfo").firstOrNull() as? JsonObject
         ?: return null
     val clients = info.arrayOrEmpty("apLinkList").mapNotNull { element ->
-        if (!element.isJsonObject) return@mapNotNull null
-        val json = element.asJsonObject
+        val json = element as? JsonObject ?: return@mapNotNull null
         val mac = json.str("mac")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
         com.qusay.netiscontroller.domain.devices.WifiClient(
             mac = mac,
@@ -375,13 +376,12 @@ private fun JsonObject.wlanRadio(): WlanRadioInfo? {
         )
     }
     return WlanRadioInfo(actualChannel = info.int("st_channel"), clients = clients,
-        clientsReported = info.get("apLinkList")?.isJsonArray == true)
+        clientsReported = info["apLinkList"] is JsonArray)
 }
 
 private fun JsonObject.qosRules(): List<QosRule> =
     arrayOrEmpty("qosList").mapNotNull { element ->
-        if (!element.isJsonObject) return@mapNotNull null
-        val json = element.asJsonObject
+        val json = element as? JsonObject ?: return@mapNotNull null
         val rawComment = json.str("comment")?.takeIf { it.isNotEmpty() }
         QosRule(
             id = json.int("id"),
@@ -396,8 +396,7 @@ private fun JsonObject.qosRules(): List<QosRule> =
 
 private fun JsonObject.sysLogEntries(): List<SysLogEntry> =
     arrayOrEmpty("sys_log_list").mapNotNull { element ->
-        if (!element.isJsonObject) return@mapNotNull null
-        val json = element.asJsonObject
+        val json = element as? JsonObject ?: return@mapNotNull null
         val entry = SysLogEntry(
             id = json.str("id"),
             time = json.str("time"),
@@ -411,8 +410,7 @@ private fun JsonObject.macFilterList(): List<MacFilterEntry> =
 
 private fun JsonObject.arrayOfFilterEntries(): List<MacFilterEntry> =
     arrayOrEmpty("macFilterList").mapNotNull { element ->
-        if (!element.isJsonObject) return@mapNotNull null
-        val json = element.asJsonObject
+        val json = element as? JsonObject ?: return@mapNotNull null
         val mac = json.str("macAddr")?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
         val rawComment = json.str("comment")?.takeIf { it.isNotEmpty() }
         MacFilterEntry(

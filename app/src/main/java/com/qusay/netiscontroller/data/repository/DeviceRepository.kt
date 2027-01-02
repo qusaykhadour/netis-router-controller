@@ -39,7 +39,7 @@ class DeviceRepository @Inject constructor(
 ) {
     val devices: StateFlow<List<KnownDeviceView>> = combine(
         deviceDao.observeAll(),
-        snapshotStore.observe(SnapshotKey.DEVICES, DevicesSyncSnapshot::class.java),
+        snapshotStore.observe(SnapshotKey.DEVICES, DevicesSyncSnapshot.serializer()),
     ) { entities, cached ->
         entities
             .map { toView(it, cached?.updatedAt, clock.now()) }
@@ -48,19 +48,33 @@ class DeviceRepository @Inject constructor(
 
     fun observeDevice(mac: String): Flow<KnownDeviceView?> = combine(
         deviceDao.observe(mac),
-        snapshotStore.observe(SnapshotKey.DEVICES, DevicesSyncSnapshot::class.java),
+        snapshotStore.observe(SnapshotKey.DEVICES, DevicesSyncSnapshot.serializer()),
     ) { entity, cached ->
         entity?.let { toView(it, cached?.updatedAt, clock.now()) }
     }
 
     suspend fun loadCache() {
-        snapshotStore.get(SnapshotKey.DEVICES, DevicesSyncSnapshot::class.java)
+        snapshotStore.get(SnapshotKey.DEVICES, DevicesSyncSnapshot.serializer())
     }
 
     suspend fun sync(merged: List<MergedClient>, now: Long = clock.now()): DeviceSyncResult {
+        val newDeviceViews = mutableListOf<KnownDeviceView>()
+        deviceDao.writeDeviceState {
+            persistSync(merged, now, newDeviceViews)
+        }
+        if (newDeviceViews.isNotEmpty()) {
+            notifier.notifyNewDevices(newDeviceViews)
+        }
+        return DeviceSyncResult(newDevices = newDeviceViews, totalKnown = deviceDao.allMacs().size)
+    }
+
+    private suspend fun persistSync(
+        merged: List<MergedClient>,
+        now: Long,
+        newDeviceViews: MutableList<KnownDeviceView>,
+    ) {
         val existingMacs = deviceDao.allMacs().toSet()
         val newMacs = merged.map { it.mac }.filter { it !in existingMacs }.toSet()
-        val newDeviceViews = mutableListOf<KnownDeviceView>()
 
         for (item in merged) {
             val prev = deviceDao.get(item.mac)
@@ -105,11 +119,6 @@ class DeviceRepository @Inject constructor(
 
         observationDao.deleteOlderThan(now - OBSERVATION_RETENTION_MS)
         snapshotStore.put(SnapshotKey.DEVICES, DevicesSyncSnapshot(merged.size), now)
-
-        if (newDeviceViews.isNotEmpty()) {
-            notifier.notifyNewDevices(newDeviceViews)
-        }
-        return DeviceSyncResult(newDevices = newDeviceViews, totalKnown = deviceDao.allMacs().size)
     }
 
     suspend fun updateMetadata(mac: String, customName: String?, category: String?, icon: String?) {
@@ -121,7 +130,7 @@ class DeviceRepository @Inject constructor(
         )
     }
 
-    suspend fun clear() {
+    suspend fun clear() = deviceDao.writeDeviceState {
         deviceDao.clear()
         observationDao.clear()
         snapshotStore.put(SnapshotKey.DEVICES, DevicesSyncSnapshot(0), clock.now())

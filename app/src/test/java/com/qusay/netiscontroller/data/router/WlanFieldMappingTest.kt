@@ -3,16 +3,19 @@ package com.qusay.netiscontroller.data.router
 import com.qusay.netiscontroller.data.operations.Feature
 import com.qusay.netiscontroller.data.operations.snapshot
 import com.qusay.netiscontroller.data.operations.wirelessFields
-import com.google.gson.JsonParser
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.*
 import org.junit.Test
 
 class WlanFieldMappingTest {
+    private fun obj(raw: String) = Json.parseToJsonElement(raw).jsonObject
+
     @Test fun flagsUseTheDocumentedPolarityAndMissingFlagsStayUnknown() {
-        val json = JsonParser.parseString("""{"wl2g_idx":0,"wlan":[
+        val json = obj("""{"wl2g_idx":0,"wlan":[
             {"wlanEnabled":1,"broadSSID":0,"wscEnabled":1},
             {"wlanEnabled":"0","broadSSID":"1","wscEnabled":"0"},
-            {"wlanEnabled":false,"wscEnabled":true}, {}, {}, {"wlanMode":1}]}""").asJsonObject
+            {"wlanEnabled":false,"wscEnabled":true}, {}, {}, {"wlanMode":1}]}""")
         val wlan = json.toWlanData()
         assertEquals(false, wlan.mainSlot?.hiddenState)
         assertEquals(true, wlan.mainSlot?.wscEnabled)
@@ -25,9 +28,9 @@ class WlanFieldMappingTest {
     }
 
     @Test fun guestPreviewPreservesWireArrayIndexWhenAnEarlierEntryIsMissing() {
-        val json = JsonParser.parseString("""{"wl2g_idx":0,"wlan":[{}, null,
+        val json = obj("""{"wl2g_idx":0,"wlan":[{}, null,
             {"ssid":"R3Vlc3Q=","wlanEnabled":true,"broadSSID":0},
-            {"ssid":"T3RoZXI="}]}""").asJsonObject
+            {"ssid":"T3RoZXI="}]}""")
         val fields = snapshot(Feature.GUEST, json).values
         assertEquals("Guest", fields["ssid"])
         assertEquals("1", fields["wlanEnabled"])
@@ -35,15 +38,15 @@ class WlanFieldMappingTest {
     }
 
     @Test fun guestPageDoesNotShowOtherFirmwareSlotsWhenItsSlotIsMissing() {
-        val json = JsonParser.parseString("""{"wl2g_idx":0,"wlan":[{}, {"ssid":"T3RoZXI="}, null]}""").asJsonObject
+        val json = obj("""{"wl2g_idx":0,"wlan":[{}, {"ssid":"T3RoZXI="}, null]}""")
         assertNull(json.toWlanData().webGuestSlot)
         assertTrue(snapshot(Feature.GUEST, json).values.isEmpty())
     }
 
     @Test fun polledAndExplicitWirelessReadsUseTheSameFlagsAndSettings() {
-        val json = JsonParser.parseString("""{"wl2g_idx":1,"upnpEnabled":true,"wlan":[
+        val json = obj("""{"wl2g_idx":1,"upnpEnabled":true,"wlan":[
             {"wscEnabled":1}, {"wscEnabled":"0","wscConfigured":1,"regDomain":"11","aggregation":false},
-            null, {"ssid":"R3Vlc3Q=","wlanEnabled":0,"broadSSID":1,"encrypt":4}]}""").asJsonObject
+            null, {"ssid":"R3Vlc3Q=","wlanEnabled":0,"broadSSID":1,"encrypt":4}]}""")
         val wlan = json.toWlanData()
         assertEquals(3, wlan.webGuestSlot?.index)
         assertEquals(false, wlan.mainSlot?.wscEnabled)
@@ -58,22 +61,22 @@ class WlanFieldMappingTest {
     }
 
     @Test fun missingRadioAndClientListAreNotAnEmptyLiveClientList() {
-        val missing = JsonParser.parseString("""{"wlanInfo":[null,{"st_channel":13}]}""").asJsonObject
+        val missing = obj("""{"wlanInfo":[null,{"st_channel":13}]}""")
         assertNull(missing.toWlanData().radio)
-        val partial = JsonParser.parseString("""{"wlanInfo":[{"st_channel":3}]}""").asJsonObject
+        val partial = obj("""{"wlanInfo":[{"st_channel":3}]}""")
         assertEquals(3, partial.toWlanData().radio?.actualChannel)
         assertEquals(false, partial.toWlanData().radio?.clientsReported)
     }
 
     @Test fun repeaterReadsItsOwnSlotAndDoesNotCarryItsPassword() {
-        val json = JsonParser.parseString("""{"wl2g_idx":0,"dhcpEnabled":2,"wlan":[{"ssid":"TWFpbg=="},
-            null, null, null, null, {"ssid":"VXBsaW5r","encrypt":4,"wpaPskType":2,"wpaPsk":"masked-fixture"}]}""").asJsonObject
+        val json = obj("""{"wl2g_idx":0,"dhcpEnabled":2,"wlan":[{"ssid":"TWFpbg=="},
+            null, null, null, null, {"ssid":"VXBsaW5r","encrypt":4,"wpaPskType":2,"wpaPsk":"masked-fixture"}]}""")
         val fields = snapshot(Feature.EXTENDER, json).values
         assertEquals(mapOf("radio" to "0", "dhcpEnabled" to "2", "ssid" to "Uplink", "encrypt" to "4", "wpaPskType" to "2"), fields)
     }
 
     @Test fun applicationFlagsKeepUnknownValuesAbsent() {
-        val json = JsonParser.parseString("""{"igmpProxyEnabled":false,"igmpSnoopEnabled":"unknown"}""").asJsonObject
+        val json = obj("""{"igmpProxyEnabled":false,"igmpSnoopEnabled":"unknown"}""")
         assertEquals(mapOf("igmpProxyEnabled" to "0"), snapshot(Feature.IGMP, json).values)
     }
 }

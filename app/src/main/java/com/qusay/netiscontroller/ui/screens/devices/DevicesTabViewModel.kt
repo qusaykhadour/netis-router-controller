@@ -17,10 +17,16 @@ import com.qusay.netiscontroller.domain.usage.BillingCycle
 import com.qusay.netiscontroller.domain.usage.UsageSummary
 import com.qusay.netiscontroller.util.Clock
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -37,29 +43,43 @@ class DevicesTabViewModel @Inject constructor(
     private val operationExecutor: OperationExecutor,
 ) : ViewModel() {
     val devices: StateFlow<List<KnownDeviceView>> =
-        deviceRepo.devices.stateIn(viewModelScope, SharingStarted.Eagerly, deviceRepo.devices.value)
+        deviceRepo.devices.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), deviceRepo.devices.value)
 
     val routerState: StateFlow<RouterRepositoryState> = routerRepo.state
 
-    val todayUsage: StateFlow<UsageSummary?> = usageRepo
-        .observeSummary(BillingCycle.lastDaysRange(clock.now(), 1, zone))
-        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    // One timer and query for all live consumers. Re-read wall time on restart and wake.
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val todayUsage: StateFlow<UsageSummary?> = flow {
+        while (true) {
+            val today = BillingCycle.lastDaysRange(clock.now(), 1, zone)
+            emit(today)
+            delay((today.endExclusive - clock.now()).coerceAtLeast(1L))
+        }
+    }.distinctUntilChanged().flatMapLatest { today ->
+        flow<UsageSummary?> {
+            emit(null) // Never label the previous day's total as today's while Room loads.
+            emitAll(usageRepo.observeSummary(today))
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), null)
 
     val lastSampleAt: StateFlow<Long?> = usageRepo.lastSample
         .map { it?.at }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, usageRepo.lastSample.value?.at)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), usageRepo.lastSample.value?.at)
 
     private val _macFilterActionRunning = MutableStateFlow(false)
     val macFilterActionRunning: StateFlow<Boolean> = _macFilterActionRunning.asStateFlow()
 
     fun updateMetadata(mac: String, customName: String?, category: String?, icon: String?) {
-        viewModelScope.launch { deviceRepo.updateMetadata(mac, customName, category, icon) }
+        val active = routerRepo.activeSession ?: return
+        viewModelScope.launch {
+            routerRepo.forActiveSession(active) { deviceRepo.updateMetadata(mac, customName, category, icon) }
+        }
     }
 
     fun toggleMacFilter(device: KnownDeviceView) {
-        if (_macFilterActionRunning.value) return
+        val active = routerRepo.activeSession ?: return
         viewModelScope.launch {
-            _macFilterActionRunning.value = true
+            if (routerRepo.activeSession !== active || !_macFilterActionRunning.compareAndSet(false, true)) return@launch
             try {
                 val filter = routerRepo.state.value.filter
                 val normalized = DeviceMerger.normalizeMac(device.mac) ?: return@launch
@@ -79,7 +99,7 @@ class DevicesTabViewModel @Inject constructor(
                 }
                 if (plan is BlockPlanResult.Ready) {
                     if (operationExecutor.run(plan.request) is OperationResult.Success) {
-                        routerRepo.refreshFilter()
+                        routerRepo.forActiveSession(active) { routerRepo.refreshFilter() }
                     }
                 }
             } finally {

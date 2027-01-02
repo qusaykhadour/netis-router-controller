@@ -1,5 +1,8 @@
 package com.qusay.netiscontroller.data.router
 
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
@@ -75,6 +78,7 @@ class GatewayDiscovery @Inject constructor(
     private val client: NetisCgiClient,
     private val api: RouterApi,
     private val prefs: RouterPreferences,
+    private val capabilities: RouterCapabilityRegistry = RouterCapabilityRegistry.Default,
 ) {
     suspend fun discover(manualHost: String? = null): ApiResult<DiscoveredRouter> {
         val targets = LinkedHashSet<RouterCandidate>()
@@ -103,14 +107,17 @@ class GatewayDiscovery @Inject constructor(
         client.clearCookies()
         var lastFailure: ApiFailure = ApiFailure.InvalidResponse
         for (candidate in targets) {
+            currentCoroutineContext().ensureActive()
             if (!client.setEndpoint(candidate.host, candidate.port)) {
                 lastFailure = ApiFailure.RejectedHost
                 continue
             }
-            when (val result = api.readBase()) {
+            val result = api.readBase()
+            currentCoroutineContext().ensureActive() // A cancelled adapter may still deliver its last result.
+            when (result) {
                 is ApiResult.Success -> {
                     val identity = result.value.identity
-                    if (identity.vender == "NETIS" && identity.model == "WF2409E") {
+                    if (capabilities.isRecognizedModel(identity)) {
                         prefs.setPreferredHost(candidate.host)
                         return ApiResult.Success(DiscoveredRouter(candidate, result.value))
                     }

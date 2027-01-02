@@ -4,10 +4,17 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface DeviceDao {
+    // The observation and snapshot DAOs share this DAO's AppDatabase.
+    @Transaction
+    suspend fun writeDeviceState(block: suspend () -> Unit) {
+        block()
+    }
+
     @Query("SELECT * FROM devices ORDER BY LOWER(COALESCE(customName, lastHostname, mac)) ASC")
     fun observeAll(): Flow<List<DeviceEntity>>
 

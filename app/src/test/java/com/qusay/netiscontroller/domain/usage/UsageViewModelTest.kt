@@ -1,29 +1,39 @@
 package com.qusay.netiscontroller.domain.usage
 
+import androidx.lifecycle.viewModelScope
 import com.qusay.netiscontroller.data.local.UsageBucketEntity
 import com.qusay.netiscontroller.data.prefs.RouterPreferences
 import com.qusay.netiscontroller.data.repository.FakeUsageStore
 import com.qusay.netiscontroller.data.repository.UsageRepository
 import com.qusay.netiscontroller.testutil.InMemoryPreferencesDataStore
+import com.qusay.netiscontroller.ui.screens.usage.CustomDateDraft
+import com.qusay.netiscontroller.ui.screens.usage.UsageDisplay
 import com.qusay.netiscontroller.ui.screens.usage.UsageRangeOption
 import com.qusay.netiscontroller.ui.screens.usage.UsageUiState
 import com.qusay.netiscontroller.ui.screens.usage.UsageViewModel
+import com.qusay.netiscontroller.ui.screens.usage.pickerEpochDay
 import com.qusay.netiscontroller.util.Clock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.ZoneOffset
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -31,6 +41,9 @@ class UsageViewModelTest {
 
     private val utc = ZoneOffset.UTC
     private val fixedNow = Instant.parse("2026-01-15T12:00:00Z").toEpochMilli()
+    private var now = fixedNow
+    private val clock = Clock { now }
+    private val dispatcher = UnconfinedTestDispatcher()
     private lateinit var store: FakeUsageStore
     private lateinit var prefs: RouterPreferences
     private lateinit var repo: UsageRepository
@@ -38,16 +51,16 @@ class UsageViewModelTest {
 
     @Before
     fun setUp() {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
+        Dispatchers.setMain(dispatcher)
         store = FakeUsageStore()
         prefs = RouterPreferences(InMemoryPreferencesDataStore())
-        val clock = Clock { fixedNow }
         repo = UsageRepository(store, clock, utc, prefs)
         viewModel = UsageViewModel(repo, prefs, clock, utc)
     }
 
     @After
     fun tearDown() {
+        viewModel.viewModelScope.cancel()
         Dispatchers.resetMain()
     }
 
@@ -56,6 +69,140 @@ class UsageViewModelTest {
 
     private suspend fun await(predicate: (UsageUiState) -> Boolean): UsageUiState =
         withTimeout(2_000) { viewModel.uiState.first(predicate) }
+
+    private fun advanceClock(millis: Long) {
+        now += millis
+        dispatcher.scheduler.advanceTimeBy(millis)
+        dispatcher.scheduler.runCurrent()
+    }
+
+    @Test
+    fun retainedRelativeQueriesRollAtMidnightWithMatchingSummaryAndExport() {
+        viewModel.viewModelScope.launch { viewModel.refreshWhileResumed() }
+        for ((option, count) in listOf(UsageRangeOption.LAST_7 to 7, UsageRangeOption.LAST_30 to 30, UsageRangeOption.LAST_60 to 60)) {
+            viewModel.select(option)
+            val midnight = viewModel.uiState.value.range.endExclusive
+            advanceClock(midnight - now)
+            val state = viewModel.uiState.value
+            assertEquals(midnight + 86_400_000L, state.range.endExclusive)
+            assertEquals(midnight - (count - 1) * 86_400_000L, state.range.startInclusive)
+            assertEquals(count, state.daily.size)
+            assertEquals(state.range, state.exportRange)
+            assertEquals(state.range.startInclusive, state.summary!!.startInclusive)
+            assertEquals(state.range.endExclusive, state.summary!!.endExclusive)
+        }
+    }
+
+    @Test
+    fun billingRollsWhileVisibleAndCatchesUpAfterPauseWithoutMovingCustom() {
+        viewModel.setBillingCycleStartDay(16)
+        viewModel.select(UsageRangeOption.CURRENT_CYCLE)
+        val visible = viewModel.viewModelScope.launch { viewModel.refreshWhileResumed() }
+        advanceClock(dayStart("2026-01-16") - now)
+        assertEquals(dayStart("2026-01-16"), viewModel.uiState.value.range.startInclusive)
+        visible.cancel()
+        now = dayStart("2026-03-17")
+        viewModel.viewModelScope.launch { viewModel.refreshWhileResumed() }
+        assertEquals(dayStart("2026-03-16"), viewModel.uiState.value.range.startInclusive)
+        assertEquals(dayStart("2026-04-16"), viewModel.uiState.value.exportRange?.endExclusive)
+        viewModel.setCustomRange(10L, 12L)
+        val custom = viewModel.uiState.value
+        advanceClock(86_400_000L)
+        assertEquals(custom, viewModel.uiState.value)
+    }
+
+    @Test
+    fun localMidnightUsesShortAndLongDstDaysRatherThanFixedTimers() {
+        val zone = ZoneId.of("America/New_York")
+        for ((date, hours) in listOf("2026-03-08" to 23, "2026-11-01" to 25)) {
+            val today = LocalDate.parse(date)
+            now = today.atStartOfDay(zone).toInstant().toEpochMilli()
+            val vm = UsageViewModel(repo, prefs, clock, zone)
+            try {
+                vm.viewModelScope.launch { vm.refreshWhileResumed() }
+                advanceClock(hours * 3_600_000L - 1)
+                assertEquals(today, vm.uiState.value.daily.last().date)
+                advanceClock(1)
+                assertEquals(today.plusDays(1), vm.uiState.value.daily.last().date)
+                vm.setCustomRange(today.toEpochDay(), today.toEpochDay())
+                val range = requireNotNull(vm.uiState.value.exportRange)
+                assertEquals(hours * 3_600_000L, range.endExclusive - range.startInclusive)
+            } finally { vm.viewModelScope.cancel() }
+        }
+    }
+
+    @Test
+    fun cancellingEitherStageAndRestoredDraftNeverChangesSevenDaySelection() {
+        viewModel.select(UsageRangeOption.LAST_7)
+        val before = viewModel.uiState.value
+        viewModel.select(UsageRangeOption.CUSTOM)
+        val draft = CustomDateDraft()
+        draft.begin()
+        draft.dismiss()
+        assertFalse(draft.open)
+        assertEquals(before, viewModel.uiState.value)
+        draft.begin()
+        draft.pickStart(42L)
+        val restored = CustomDateDraft(draft.open, draft.start, draft.invalid)
+        assertEquals(42L, restored.start)
+        restored.dismiss()
+        restored.pickEnd(43L, viewModel::setCustomRange)
+        assertNull(restored.start)
+        assertEquals(before, viewModel.uiState.value)
+    }
+
+    @Test
+    fun invertedPairKeepsPriorCustomAndValidSameDayRetryCommitsOnce() {
+        viewModel.setCustomRange(100L, 105L)
+        val before = viewModel.uiState.value
+        val draft = CustomDateDraft()
+        draft.begin()
+        draft.pickStart(130L)
+        draft.pickEnd(129L, viewModel::setCustomRange)
+        assertTrue(draft.invalid)
+        assertNull(draft.start)
+        assertEquals(before, viewModel.uiState.value)
+        draft.begin()
+        assertFalse(draft.invalid)
+        draft.pickStart(140L)
+        var commits = 0
+        repeat(2) {
+            draft.pickEnd(140L) { start, end ->
+                commits++
+                viewModel.setCustomRange(start, end)
+            }
+        }
+        assertEquals(1, commits)
+        assertEquals(DateRange(140L * 86_400_000L, 141L * 86_400_000L), viewModel.uiState.value.exportRange)
+        assertFalse(draft.open)
+    }
+
+    @Test
+    fun delayedInitialAndReentryQueriesCannotExportUntilEmptyOrPopulated() {
+        viewModel.viewModelScope.cancel()
+        Dispatchers.setMain(StandardTestDispatcher(dispatcher.scheduler))
+        repeat(2) { visit ->
+            viewModel = UsageViewModel(repo, prefs, clock, utc)
+            val pending = viewModel.uiState.value
+            assertEquals(UsageDisplay.LOADING, pending.display)
+            assertNull(pending.exportRange)
+            dispatcher.scheduler.runCurrent()
+            val resolved = viewModel.uiState.value
+            assertEquals(if (visit == 0) UsageDisplay.EMPTY else UsageDisplay.DATA, resolved.display)
+            assertEquals(resolved.range, resolved.exportRange)
+            viewModel.viewModelScope.cancel()
+            dispatcher.scheduler.runCurrent()
+            store.buckets.value = listOf(UsageBucketEntity(fixedNow, 100L, 256L, 2))
+        }
+    }
+
+    @Test
+    fun emptyOrInvalidPickerResultHasNoConfirmationAndValidDateUsesUtc() {
+        assertNull(pickerEpochDay(null))
+        assertEquals(-1L, pickerEpochDay(-86_400_000L))
+        assertEquals(0L, pickerEpochDay(0L))
+        assertEquals(LocalDate.parse("2026-03-08").toEpochDay(), pickerEpochDay(dayStart("2026-03-08")))
+    }
 
     @Test
     fun `default selection is last 30 days including today`() = runBlocking {

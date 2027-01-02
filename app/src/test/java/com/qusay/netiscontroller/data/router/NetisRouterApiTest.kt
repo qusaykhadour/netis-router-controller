@@ -199,6 +199,26 @@ class NetisRouterApiTest {
     }
 
     @Test
+    fun `empty and truncated state responses are not session expiry`() = runBlocking {
+        for (body in listOf("", "  ", "{", "{}", "{\"uptime\":")) {
+            enqueue(body)
+            assertEquals(ApiResult.Failure(ApiFailure.InvalidResponse), api.readRouterState())
+        }
+        enqueue("<!DOCTYPE html><html>login</html>")
+        assertEquals(ApiResult.Failure(ApiFailure.SessionExpired), api.readRouterState())
+    }
+
+    @Test
+    fun `unexpected password field is never copied into the public identity`() = runBlocking {
+        enqueue("""{"passwd":"not-a-flag","cpu":null,"mem":{},"conn_speed":""}""")
+        val info = (api.readRouterInfo() as ApiResult.Success).value
+        assertNull(info.identity.passwdRaw)
+        assertNull(info.cpuPercent)
+        assertNull(info.memPercent)
+        assertNull(info.connSpeedBytesPerSec)
+    }
+
+    @Test
     fun `missing fields produce nulls without exceptions`() = runBlocking {
         enqueue("{\"vender\":\"NETIS\"}")
         val result = api.readRouterInfo()

@@ -7,7 +7,6 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
@@ -38,9 +37,7 @@ internal class AppUpdateNotifier @Inject constructor(
         if (!hasUpdateNotificationPermission(context)) return false
         val manager = context.getSystemService(NotificationManager::class.java) ?: return false
         if (!manager.areNotificationsEnabled()) return false
-        val configuration = context.resources.configuration
-        val locale = prefs.settings.first().appearance.resourceLocale(configuration.locales[0])
-        val res = context.createConfigurationContext(Configuration(configuration).apply { setLocale(locale) }).resources
+        val res = NotificationChannels.localizedResources(context, prefs.settings.first().appearance)
         manager.createNotificationChannel(NotificationChannel(CHANNEL, res.getString(R.string.app_update_channel),
             NotificationManager.IMPORTANCE_DEFAULT).apply {
             description = res.getString(R.string.app_update_channel_description)
@@ -69,7 +66,7 @@ internal class AppUpdateNotifier @Inject constructor(
     fun dismiss() { context.getSystemService(NotificationManager::class.java)?.cancel(NOTIFICATION_ID) }
 
     private companion object {
-        const val CHANNEL = "app_releases"
+        const val CHANNEL = NotificationChannels.CHANNEL_APP_RELEASES
         const val NOTIFICATION_ID = 1003
     }
 }

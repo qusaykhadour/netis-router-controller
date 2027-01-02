@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_usage_today">Today</string>
+    <string name="demo_usage_notice">Sample usage only. Export is unavailable in demo mode.</string>
+    <string name="demo_speed_notice">Demo only · No speed test was run.</string>
+    <string name="demo_banner">Demo mode · Sample data only</string>
+    <string name="demo_exit">Exit</string>
+    <string name="demo_read_only">Read-only preview. Sign in to your router to change settings.</string>
+    <string name="demo_device_notice">Sample device. Editing and blocking are unavailable in demo mode.</string>
+    <string name="demo_blocked">Blocked</string>
+    <string name="demo_tools_notice">Diagnostics, password changes and restarts require a real router. You can still explore the sample router information.</string>
+    <string name="demo_settings_notice">Monitoring, exports and external links are unavailable in demo mode. Your settings stay unchanged.</string>
+</resources>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_update_check">البحث عن تحديثات</string>
+    <string name="app_update_checking">جارٍ البحث عن تحديثات…</string>
+    <string name="app_update_current">أنت تستخدم أحدث إصدار.</string>
+    <string name="app_update_failed">تعذّر التحقق من GitHub. تحقّق من الاتصال وجرّب لاحقاً.</string>
+    <string name="app_update_available">تحديث متاح: %1$s</string>
+    <string name="app_update_notes">ملاحظات الإصدار</string>
+    <string name="app_update_no_notes">ما نُشرت ملاحظات لهالإصدار.</string>
+    <string name="app_update_more_notes">عرض المزيد من الملاحظات</string>
+    <string name="app_update_less_notes">عرض ملاحظات أقلّ</string>
+    <string name="app_update_open_release">فتح صفحة الإصدار بالمتصفح</string>
+    <string name="app_update_permission_explanation">اسمح بالإشعارات لحتى يوصلك تنبيه لما ينزل إصدار جديد. فيك تبحث عن التحديثات يدوياً بدونها.</string>
+    <string name="app_update_permission_action">السماح بالإشعارات</string>
+    <string name="app_update_channel">تحديثات التطبيق</string>
+    <string name="app_update_channel_description">تنبيهات عند نشر إصدارات مستقرة جديدة على GitHub</string>
+    <string name="app_update_notification_title">إصدار جديد من التطبيق متاح</string>
+    <string name="app_update_notification_body">الإصدار %1$s متاح. اضغط لفتح صفحة إصداره على GitHub.</string>
+    <string name="app_update_settings_badge">الإعدادات · تحديث للتطبيق متاح</string>
+</resources>

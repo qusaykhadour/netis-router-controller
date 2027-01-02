@@ -1,6 +1,5 @@
 package com.qusay.netiscontroller.data.repository
 
-import com.google.gson.Gson
 import com.qusay.netiscontroller.data.prefs.RouterPreferences
 import com.qusay.netiscontroller.data.router.FakeCredentialStore
 import com.qusay.netiscontroller.data.router.GatewayCandidateSource
@@ -50,8 +49,7 @@ class RouterRepositoryDevicesTest {
         val source = GatewayCandidateSource { listOf(RouterCandidate("127.0.0.1", server.port)) }
         val discovery = GatewayDiscovery(source, client, api, prefs)
         session = SessionManager(client, api, FakeCredentialStore(), prefs, discovery)
-        val gson = Gson()
-        val store = RouterSnapshotStore(FakeRouterSnapshotDao(), gson)
+        val store = RouterSnapshotStore(FakeRouterSnapshotDao())
         scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
         deviceDao = FakeDeviceDao()
         notifier = FakeDeviceEventNotifier()
@@ -72,6 +70,7 @@ class RouterRepositoryDevicesTest {
         repository = RouterRepository(
             session, api, store, deviceRepository, usageRepository, Clock { 1_000L }, scope,
         )
+        runBlocking { session.loginForPolling(server) }
     }
 
     @After
@@ -154,7 +153,8 @@ class RouterRepositoryDevicesTest {
         assertTrue(deviceDao.all().isEmpty())
         assertTrue(notifier.calls.isEmpty())
 
-        enqueue(fixture("routerState"))
+        session.loginForPolling(server)
+        enqueueAll()
         repository.refreshTick(now = 2_000L)
         assertEquals(1, notifier.calls.size)
         val before = deviceDao.all().associate { it.mac to it.lastSeen }

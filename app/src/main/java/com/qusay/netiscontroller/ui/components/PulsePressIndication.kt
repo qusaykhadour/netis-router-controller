@@ -2,44 +2,57 @@ package com.qusay.netiscontroller.ui.components
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Indication
-import androidx.compose.foundation.IndicationInstance
+import androidx.compose.foundation.IndicationNodeFactory
+import androidx.compose.foundation.interaction.FocusInteraction
+import androidx.compose.foundation.interaction.HoverInteraction
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
+import androidx.compose.ui.node.DelegatableNode
+import androidx.compose.ui.node.DrawModifierNode
+import androidx.compose.ui.node.currentValueOf
+import androidx.compose.ui.node.invalidateDraw
+import com.qusay.netiscontroller.ui.theme.LocalPulseColors
+import com.qusay.netiscontroller.ui.theme.netisColorScheme
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
 /** Fills the whole hit area at once. The ancestor's glass outline clips the corners. */
-internal object PulsePressIndication : Indication {
-    @Composable
-    override fun rememberUpdatedInstance(interactionSource: InteractionSource): IndicationInstance {
-        val tint = rememberUpdatedState(MaterialTheme.colorScheme.primary)
-        val focused = interactionSource.collectIsFocusedAsState()
-        val hovered = interactionSource.collectIsHoveredAsState()
-        val pressAlpha = remember(interactionSource) { Animatable(0f) }
+internal object PulsePressIndication : IndicationNodeFactory {
+    override fun create(interactionSource: InteractionSource): DelegatableNode =
+        PulsePressNode(interactionSource)
 
-        LaunchedEffect(interactionSource) {
-            val active = mutableSetOf<PressInteraction.Press>()
+    override fun equals(other: Any?): Boolean = other === this
+
+    override fun hashCode(): Int = -1
+}
+
+private class PulsePressNode(
+    private val interactionSource: InteractionSource,
+) : Modifier.Node(), DrawModifierNode, CompositionLocalConsumerModifierNode {
+    private val pressAlpha = Animatable(0f)
+    private var isFocused = false
+    private var isHovered = false
+
+    override fun onAttach() {
+        coroutineScope.launch {
+            val activePresses = mutableSetOf<PressInteraction.Press>()
+            val activeFocuses = mutableSetOf<FocusInteraction.Focus>()
+            val activeHovers = mutableSetOf<HoverInteraction.Enter>()
             var fade: Job? = null
             interactionSource.interactions.collect { interaction ->
                 when (interaction) {
                     is PressInteraction.Press -> {
-                        active += interaction
+                        activePresses += interaction
                         fade?.cancel()
                         pressAlpha.snapTo(.20f)
+                        invalidateDraw()
                     }
                     is PressInteraction.Release -> {
-                        if (active.remove(interaction.press) && active.isEmpty()) {
+                        if (activePresses.remove(interaction.press) && activePresses.isEmpty()) {
                             fade = launch {
                                 // A quick tap in a scrollable container may emit press and release together.
                                 delay(55)
@@ -48,25 +61,57 @@ internal object PulsePressIndication : Indication {
                         }
                     }
                     is PressInteraction.Cancel -> {
-                        if (active.remove(interaction.press) && active.isEmpty()) pressAlpha.snapTo(0f)
+                        if (activePresses.remove(interaction.press) && activePresses.isEmpty()) {
+                            pressAlpha.snapTo(0f)
+                            invalidateDraw()
+                        }
                     }
-                    else -> Unit
+                    is FocusInteraction.Focus -> {
+                        activeFocuses += interaction
+                        if (!isFocused) {
+                            isFocused = true
+                            invalidateDraw()
+                        }
+                    }
+                    is FocusInteraction.Unfocus -> {
+                        activeFocuses.remove(interaction.focus)
+                        val nowFocused = activeFocuses.isNotEmpty()
+                        if (isFocused != nowFocused) {
+                            isFocused = nowFocused
+                            invalidateDraw()
+                        }
+                    }
+                    is HoverInteraction.Enter -> {
+                        activeHovers += interaction
+                        if (!isHovered) {
+                            isHovered = true
+                            invalidateDraw()
+                        }
+                    }
+                    is HoverInteraction.Exit -> {
+                        activeHovers.remove(interaction.enter)
+                        val nowHovered = activeHovers.isNotEmpty()
+                        if (isHovered != nowHovered) {
+                            isHovered = nowHovered
+                            invalidateDraw()
+                        }
+                    }
                 }
             }
         }
-        return remember(pressAlpha, focused, hovered) {
-            object : IndicationInstance {
-                override fun ContentDrawScope.drawIndication() {
-                    val restingAlpha = when {
-                        focused.value -> .15f
-                        hovered.value -> .08f
-                        else -> 0f
-                    }
-                    val alpha = maxOf(pressAlpha.value, restingAlpha)
-                    if (alpha > 0f) drawRect(tint.value.copy(alpha = alpha))
-                    drawContent()
-                }
-            }
+    }
+
+    override fun ContentDrawScope.draw() {
+        val restingAlpha = when {
+            isFocused -> .15f
+            isHovered -> .08f
+            else -> 0f
         }
+        val alpha = maxOf(pressAlpha.value, restingAlpha)
+        if (alpha > 0f) {
+            val tint = netisColorScheme(currentValueOf(LocalPulseColors).isDark).primary
+            drawRect(tint.copy(alpha = alpha))
+        }
+        drawContent()
     }
 }

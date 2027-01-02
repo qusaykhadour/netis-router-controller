@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_usage_today">اليوم</string>
+    <string name="demo_usage_notice">بيانات الاستهلاك تجريبية. التصدير غير متاح في وضع العرض.</string>
+    <string name="demo_speed_notice">للعرض التجريبي فقط · لم يُجرَ أي اختبار للسرعة.</string>
+    <string name="demo_banner">الوضع التجريبي · بيانات وهمية فقط</string>
+    <string name="demo_exit">إنهاء</string>
+    <string name="demo_read_only">للمعاينة فقط. سجّل الدخول إلى الراوتر لتغيير الإعدادات.</string>
+    <string name="demo_device_notice">هذا جهاز تجريبي. لا يمكن تعديل بياناته أو حظره في الوضع التجريبي.</string>
+    <string name="demo_blocked">محظور</string>
+    <string name="demo_tools_notice">يتطلّب التشخيص وتغيير كلمة المرور وإعادة التشغيل راوتر حقيقياً. يمكنك استعراض معلومات الراوتر التجريبي.</string>
+    <string name="demo_settings_notice">المراقبة والتصدير والروابط الخارجية غير متاحة في الوضع التجريبي. لن تتغيّر إعداداتك.</string>
+</resources>

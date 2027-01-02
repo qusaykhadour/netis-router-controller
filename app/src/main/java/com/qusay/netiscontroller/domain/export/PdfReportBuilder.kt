@@ -1,6 +1,5 @@
 package com.qusay.netiscontroller.domain.export
 
-import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
@@ -8,7 +7,9 @@ import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextDirectionHeuristics
 import android.text.TextPaint
+import com.qusay.netiscontroller.domain.devices.DeviceStatus
 import java.io.ByteArrayOutputStream
+import java.io.Closeable
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -50,9 +51,9 @@ object PdfReportBuilder {
             "Generated at: $generatedAt"
         }
         lines += if (isArabic) {
-            "المجال: $rangeStart – $rangeEnd"
+            "فترة الاستهلاك: $rangeStart – $rangeEnd"
         } else {
-            "Range: $rangeStart – $rangeEnd"
+            "Usage period: $rangeStart – $rangeEnd"
         }
         lines += if (isArabic) {
             "ملخص الاستهلاك التقديري:"
@@ -93,17 +94,22 @@ object PdfReportBuilder {
             }
         }
         lines += ""
-        lines += if (isArabic) "الأجهزة:" else "Devices:"
+        lines += if (isArabic) "الأجهزة (لقطة حالية):" else "Devices (current snapshot):"
         if (data.devices.isEmpty()) {
             lines += if (isArabic) "لا توجد أجهزة" else "No devices"
         } else {
             for (device in data.devices) {
                 val name = device.displayName ?: device.customName ?: device.routerHostname ?: unavailable
-                lines += "${name} | ${device.mac} | ${device.ip ?: unavailable} | ${device.status.name}"
+                val status = when (device.status) {
+                    DeviceStatus.ONLINE -> if (isArabic) "متصل" else "Online"
+                    DeviceStatus.OFFLINE -> if (isArabic) "غير متصل" else "Offline"
+                    DeviceStatus.STALE -> if (isArabic) "قديم" else "Stale"
+                }
+                lines += "$name | ${device.mac} | ${device.ip ?: unavailable} | $status"
             }
         }
         lines += ""
-        lines += if (isArabic) "سجل العمليات:" else "Operations:"
+        lines += if (isArabic) "سجل العمليات (كل التواريخ):" else "Operations (all dates):"
         if (data.operations.isEmpty()) {
             lines += if (isArabic) "لا توجد عمليات" else "No operations"
         } else {
@@ -128,10 +134,25 @@ object PdfReportBuilder {
         return String.format(Locale.US, "%.1f %s", scaled, units[index])
     }
 
+    // Only successfully started pages are owned. Nested use keeps cleanup failures secondary.
+    internal fun <P> renderPages(
+        document: Closeable,
+        startPage: (Int) -> P,
+        finishPage: (P) -> Unit,
+        write: () -> ByteArray,
+        drawPage: (P) -> Boolean,
+    ): ByteArray = document.use {
+        var number = 1
+        do {
+            val page = startPage(number++)
+            val more = Closeable { finishPage(page) }.use { drawPage(page) }
+        } while (more)
+        write()
+    }
+
     fun build(data: ExportData, zone: ZoneId, locale: Locale): ByteArray {
         val isArabic = locale.language == "ar"
         val lines = reportLines(data, zone, locale)
-        val document = PdfDocument()
         val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = 11f
             color = android.graphics.Color.BLACK
@@ -145,43 +166,48 @@ object PdfReportBuilder {
         val alignment = if (isArabic) Layout.Alignment.ALIGN_OPPOSITE else Layout.Alignment.ALIGN_NORMAL
         val contentWidth = PAGE_WIDTH - MARGIN * 2
 
-        var pageNumber = 1
-        var page = document.startPage(PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, pageNumber).create())
-        var canvas: Canvas = page.canvas
-        var y = MARGIN.toFloat()
         val pageBottom = PAGE_HEIGHT - MARGIN
-
-        fun startNewPage() {
-            document.finishPage(page)
-            pageNumber++
-            page = document.startPage(PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, pageNumber).create())
-            canvas = page.canvas
-            y = MARGIN.toFloat()
-        }
-
-        lines.forEachIndexed { index, line ->
+        fun layoutLine(index: Int): StaticLayout {
+            val line = lines[index]
             val paint = if (index == 0) titlePaint else textPaint
-            val layout = StaticLayout.Builder
+            return StaticLayout.Builder
                 .obtain(line, 0, line.length, paint, contentWidth)
                 .setAlignment(alignment)
                 .setTextDirection(direction)
                 .setIncludePad(false)
                 .setLineSpacing(2f, 1f)
                 .build()
-            if (y + layout.height > pageBottom) {
-                startNewPage()
-            }
-            canvas.save()
-            canvas.translate(MARGIN.toFloat(), y)
-            layout.draw(canvas)
-            canvas.restore()
-            y += layout.height + 6f
         }
-        document.finishPage(page)
 
-        val out = ByteArrayOutputStream()
-        document.writeTo(out)
-        document.close()
-        return out.toByteArray()
+        var index = 0
+        val document = PdfDocument()
+        return renderPages(
+            document = Closeable { document.close() },
+            startPage = { number ->
+                document.startPage(PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, number).create())
+            },
+            finishPage = document::finishPage,
+            write = {
+                val out = ByteArrayOutputStream()
+                document.writeTo(out)
+                out.toByteArray()
+            },
+        ) { page ->
+            val canvas = page.canvas
+            var y = MARGIN.toFloat()
+            while (index < lines.size) {
+                val layout = layoutLine(index)
+                // Leave the first non-fitting line for the next page, but always make progress.
+                if (y > MARGIN && y + layout.height > pageBottom) break
+                canvas.save()
+                Closeable { canvas.restore() }.use {
+                    canvas.translate(MARGIN.toFloat(), y)
+                    layout.draw(canvas)
+                }
+                y += layout.height + 6f
+                index++
+            }
+            index < lines.size
+        }
     }
 }

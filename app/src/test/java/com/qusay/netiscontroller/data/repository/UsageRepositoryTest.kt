@@ -10,11 +10,15 @@ import com.qusay.netiscontroller.domain.usage.DateRange
 import com.qusay.netiscontroller.domain.usage.SpeedSample
 import com.qusay.netiscontroller.testutil.InMemoryPreferencesDataStore
 import com.qusay.netiscontroller.util.Clock
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -60,6 +64,33 @@ class FakeUsageStore : UsageStore {
         sample = null
         buckets.value = emptyList()
     }
+}
+
+private class BlockingUsageStore : UsageStore {
+    private val delegate = FakeUsageStore()
+    val applyStarted = CompletableDeferred<Unit>()
+    val releaseApply = CompletableDeferred<Unit>()
+
+    override suspend fun sample(): UsageSampleEntity? = delegate.sample()
+
+    override suspend fun clearSample() {
+        delegate.clearSample()
+    }
+
+    override suspend fun applyIntegration(deltas: List<BucketDelta>, newSample: UsageSampleEntity) {
+        applyStarted.complete(Unit)
+        releaseApply.await()
+        delegate.applyIntegration(deltas, newSample)
+    }
+
+    override fun observeBuckets(fromInclusive: Long, toExclusive: Long): Flow<List<UsageBucketEntity>> =
+        delegate.observeBuckets(fromInclusive, toExclusive)
+
+    override suspend fun clearAll() {
+        delegate.clearAll()
+    }
+
+    fun sampleValue(): UsageSampleEntity? = delegate.sample
 }
 
 class UsageRepositoryTest {
@@ -209,5 +240,25 @@ class UsageRepositoryTest {
         assertNull(store.sample)
         assertTrue(store.buckets.value.isEmpty())
         assertNull(repo.lastSample.value)
+    }
+
+    @Test
+    fun `logout break cannot be overwritten by an in-flight speed sample`() = runBlocking {
+        val blockingStore = BlockingUsageStore()
+        val repo = UsageRepository(blockingStore, Clock { now }, utc, prefs())
+
+        withTimeout(5_000L) {
+            val recording = launch { repo.recordSpeedReading(100L, 1_000L) }
+            blockingStore.applyStarted.await()
+            // Queue the break behind the writer, but keep this coroutine free to release it.
+            val breaking = launch(start = CoroutineStart.UNDISPATCHED) { repo.breakSession() }
+            assertTrue(breaking.isActive)
+            blockingStore.releaseApply.complete(Unit)
+            recording.join()
+            breaking.join()
+        }
+
+        assertNull("an in-flight sample was written after breakSession", repo.lastSample.value)
+        assertNull(blockingStore.sampleValue())
     }
 }

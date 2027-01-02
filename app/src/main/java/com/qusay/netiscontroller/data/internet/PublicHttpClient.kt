@@ -3,6 +3,7 @@ package com.qusay.netiscontroller.data.internet
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Call
 import okhttp3.Callback
+import okhttp3.ConnectionSpec
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -15,6 +16,14 @@ import javax.inject.Singleton
 @Singleton
 internal class PublicHttpClient @Inject constructor() {
     val client: OkHttpClient = OkHttpClient.Builder()
+        .connectionSpecs(listOf(ConnectionSpec.MODERN_TLS))
+        .addNetworkInterceptor { chain ->
+            val request = chain.request()
+            if (!request.url.isHttps) {
+                throw IOException("Public HTTP client requires HTTPS")
+            }
+            chain.proceed(request)
+        }
         .followRedirects(false)
         .followSslRedirects(false)
         .retryOnConnectionFailure(false)

@@ -57,6 +57,14 @@ class SecurityManagerInstrumentedTest {
     }
 
     @Test
+    fun wrongPreferenceTypeDoesNotCrashOrEraseTheRecord() {
+        val prefs = context.getSharedPreferences("secure_router_prefs", Context.MODE_PRIVATE)
+        prefs.edit().putInt("enc_router_password_v2", 42).commit()
+        assertNull(manager.loadRouterPassword(target))
+        assertEquals(42, prefs.getInt("enc_router_password_v2", 0))
+    }
+
+    @Test
     fun clearAllRemovesStoredPassword() {
         manager.saveRouterPassword(target, "secret-pw")
         manager.clearAll()

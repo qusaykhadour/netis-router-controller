@@ -1,6 +1,7 @@
 package com.qusay.netiscontroller.data.operations
 
 import com.qusay.netiscontroller.data.router.Base64Codec
+import com.qusay.netiscontroller.data.router.RouterCapabilityRegistry
 import com.qusay.netiscontroller.data.router.WlanData
 import com.qusay.netiscontroller.data.router.webGuestIndex
 import com.qusay.netiscontroller.domain.devices.DeviceMerger
@@ -79,9 +80,13 @@ data class WifiSettings(
         }
 
     companion object {
-        fun from(wlan: WlanData, slotIndex: Int): WifiSettings? {
-            if (wlan.wlanNum != 1 || wlan.identity.model != "WF2409E" ||
-                wlan.identity.version != "WF2409E-V4.0.1.4296") return null
+        fun from(
+            wlan: WlanData,
+            slotIndex: Int,
+            capabilities: RouterCapabilityRegistry = RouterCapabilityRegistry.Default,
+        ): WifiSettings? {
+            val profile = capabilities.resolve(wlan.identity)
+            if (!profile.supportsWifiWrite || wlan.wlanNum != profile.expectedWlanNum) return null
             val radioIndex = wlan.wl2gIdx ?: return null
             val slot = wlan.slots.singleOrNull { it.index == slotIndex } ?: return null
             if (!slot.writeFlagsKnown || (slotIndex != radioIndex && slot.access != 0)) return null

@@ -15,8 +15,11 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Encrypts the router password with an AES-256-GCM key held in the Android Keystore.
- * The expected router is authenticated as associated data, not stored in plaintext.
+ * Legacy non-biometric Keystore [CredentialStore] using AES-256-GCM bound to [RouterCredentialTarget]
+ * via associated data. Active UI logins always pass `remember = false` and persist credentials
+ * exclusively through [BiometricCredentialStore] and Android Credential Manager; this store is
+ * retained so upgrades continue scrubbing legacy `secure_router_prefs` keys and clearing any
+ * previously saved password on login/logout.
  */
 @Singleton
 class SecurityManager @Inject constructor(
@@ -63,8 +66,13 @@ class SecurityManager @Inject constructor(
         cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
         cipher.updateAAD(target.associatedData())
         val iv = cipher.iv
-        val encrypted = cipher.doFinal(plainText.toByteArray(Charsets.UTF_8))
-        return Base64.encodeToString(iv + encrypted, Base64.NO_WRAP)
+        require(iv.size == GCM_IV_LENGTH)
+        val plaintextBytes = plainText.toByteArray(Charsets.UTF_8)
+        return try {
+            Base64.encodeToString(iv + cipher.doFinal(plaintextBytes), Base64.NO_WRAP)
+        } finally {
+            plaintextBytes.fill(0)
+        }
     }
 
     private fun decrypt(encryptedText: String, target: RouterCredentialTarget): String? {
@@ -76,7 +84,12 @@ class SecurityManager @Inject constructor(
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(GCM_TAG_LENGTH, iv))
         cipher.updateAAD(target.associatedData())
-        return String(cipher.doFinal(encrypted), Charsets.UTF_8)
+        val plaintextBytes = cipher.doFinal(encrypted)
+        return try {
+            String(plaintextBytes, Charsets.UTF_8)
+        } finally {
+            plaintextBytes.fill(0)
+        }
     }
 
     override fun saveRouterPassword(target: RouterCredentialTarget, password: String): Boolean = try {
@@ -87,8 +100,8 @@ class SecurityManager @Inject constructor(
     }
 
     override fun loadRouterPassword(target: RouterCredentialTarget): String? {
-        val stored = prefs.getString(KEY_ROUTER_PASSWORD, null) ?: return null
         return try {
+            val stored = prefs.getString(KEY_ROUTER_PASSWORD, null) ?: return null
             decrypt(stored, target)
         } catch (_: Exception) {
             null

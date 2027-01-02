@@ -31,9 +31,10 @@ class MonitoringWorker @AssistedInject constructor(
     private val network: NetworkUtils,
     private val clock: Clock,
     private val notifier: AndroidDeviceNotifier,
+    private val workGate: LiveWorkGate,
 ) : CoroutineWorker(context, params) {
-    override suspend fun doWork(): Result {
-        val active = session.authState.value as? AuthState.LoggedIn ?: return Result.success()
+    override suspend fun doWork(): Result = workGate.whileLive(Result.success()) {
+        val active = session.authState.value as? AuthState.LoggedIn ?: return@whileLive Result.success()
         runMonitoringCheck(
             settings = prefs.settings.first(),
             loggedIn = true,
@@ -56,6 +57,6 @@ class MonitoringWorker @AssistedInject constructor(
                 }
             },
         )
-        return Result.success()
+        Result.success()
     }
 }

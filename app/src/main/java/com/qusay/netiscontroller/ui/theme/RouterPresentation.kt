@@ -51,7 +51,7 @@ internal fun RouterPresentation(appearance: AppAppearance, content: @Composable 
         LocalConfiguration provides localizedConfiguration,
         LocalLayoutDirection provides if (language.isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
     ) {
-        NetisRouterTheme(darkTheme = dark) {
+        NetisRouterTheme(darkTheme = dark, isRtl = language.isRtl) {
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background, content = content)
         }
     }

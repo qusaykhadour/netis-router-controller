@@ -18,7 +18,10 @@
     <string name="pulse_now">Now</string>
     <string name="pulse_uptime">Uptime</string>
     <string name="pulse_clients">Connected clients</string>
-    <string name="pulse_count">%1$d online</string>
+    <plurals name="pulse_count">
+        <item quantity="one">%1$d online</item>
+        <item quantity="other">%1$d online</item>
+    </plurals>
     <string name="pulse_wifi">Wi-Fi settings</string>
     <string name="pulse_lan">LAN</string>
     <string name="pulse_wan">Internet</string>

@@ -25,13 +25,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.qusay.netiscontroller.R
@@ -40,6 +40,7 @@ import com.qusay.netiscontroller.data.internet.SpeedPhase
 import com.qusay.netiscontroller.data.internet.SpeedProgress
 import com.qusay.netiscontroller.data.internet.SpeedResult
 import com.qusay.netiscontroller.ui.components.PulseHeroCard
+import com.qusay.netiscontroller.ui.theme.TabularMetricStyle
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -209,6 +210,6 @@ private fun SpeedMetric(label: Int, format: Int, reading: Double?, modifier: Mod
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(stringResource(label), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
         Text(reading?.let { stringResource(format, it) } ?: stringResource(R.string.speed_test_no_value),
-            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.Center)
+            style = TabularMetricStyle, color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.Center)
     }
 }

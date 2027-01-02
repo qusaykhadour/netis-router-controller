@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -25,6 +26,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.qusay.netiscontroller.R
 
+private const val PrivacyPolicyUrl = "https://qusaykhadour.github.io/netis-router-controller/privacy.html"
+
 private enum class DeveloperProfile(val label: Int, val icon: Int, val url: String) {
     FACEBOOK(R.string.developer_facebook, R.drawable.ic_facebook, "https://www.facebook.com/QUSAY.KHADOUR"),
     GITHUB(R.string.developer_github, R.drawable.ic_github, "https://github.com/qusaykhadour"),
@@ -36,7 +39,7 @@ internal fun DeveloperSocialButtons(enabled: Boolean) {
         val name = stringResource(R.string.developer_name)
         val color = MaterialTheme.colorScheme.secondary
         DeveloperProfile.entries.forEach { profile ->
-            val open = openDeveloperProfile(profile)
+            val open = openBrowserLink(profile.url)
             Box(
                 modifier = Modifier.size(48.dp).pulseGlassSurface(14.dp).clickable(
                     enabled = enabled,
@@ -58,43 +61,59 @@ internal fun DeveloperSocialButtons(enabled: Boolean) {
     }
 }
 
+// Keep all About links together so demo mode can omit the entire group.
 @Composable
 internal fun DeveloperSocialRows() {
+    AboutLinkRow(stringResource(R.string.settings_privacy_policy), PrivacyPolicyUrl) {
+        Icon(Icons.Outlined.Lock, null, Modifier.size(20.dp), MaterialTheme.colorScheme.secondary)
+    }
     val name = stringResource(R.string.developer_name)
     DeveloperProfile.entries.forEach { profile ->
-        PulseSettingsRow(
-            title = name,
-            detail = stringResource(profile.label),
-            modifier = Modifier.clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = PulsePressIndication,
-                role = Role.Button,
-                onClick = openDeveloperProfile(profile),
-            ),
-            leading = {
-                Icon(painterResource(profile.icon), null, Modifier.size(20.dp), MaterialTheme.colorScheme.secondary)
-            },
-            trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
-        )
+        AboutLinkRow(name, profile.url, stringResource(profile.label)) {
+            Icon(painterResource(profile.icon), null, Modifier.size(20.dp), MaterialTheme.colorScheme.secondary)
+        }
     }
 }
 
 @Composable
-private fun openDeveloperProfile(profile: DeveloperProfile): () -> Unit {
+private fun AboutLinkRow(title: String, url: String, detail: String? = null, leading: @Composable () -> Unit) {
+    PulseSettingsRow(
+        title = title,
+        detail = detail,
+        modifier = Modifier.clickable(
+            interactionSource = remember { MutableInteractionSource() },
+            indication = PulsePressIndication,
+            role = Role.Button,
+            onClick = openBrowserLink(url),
+        ),
+        leading = leading,
+        trailing = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+    )
+}
+
+@Composable
+private fun openBrowserLink(url: String): () -> Unit {
     val context = LocalContext.current
     val unavailable = stringResource(R.string.developer_browser_unavailable)
     return {
         // Match a generic HTTPS handler instead of a Facebook or GitHub app-link handler.
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(profile.url)).apply {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
             addCategory(Intent.CATEGORY_BROWSABLE)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             selector = Intent(Intent.ACTION_VIEW, Uri.parse("https:"))
                 .addCategory(Intent.CATEGORY_BROWSABLE)
         }
-        try {
-            context.startActivity(intent)
-        } catch (_: ActivityNotFoundException) {
+        if (!tryOpenBrowser { context.startActivity(intent) }) {
             Toast.makeText(context, unavailable, Toast.LENGTH_SHORT).show()
         }
     }
+}
+
+internal fun tryOpenBrowser(launch: () -> Unit): Boolean = try {
+    launch()
+    true
+} catch (_: ActivityNotFoundException) {
+    false
+} catch (_: SecurityException) {
+    false
 }

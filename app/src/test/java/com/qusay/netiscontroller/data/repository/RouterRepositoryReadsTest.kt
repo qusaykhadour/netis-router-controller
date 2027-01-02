@@ -1,6 +1,5 @@
 package com.qusay.netiscontroller.data.repository
 
-import com.google.gson.Gson
 import com.qusay.netiscontroller.data.prefs.RouterPreferences
 import com.qusay.netiscontroller.data.router.ApiFailure
 import com.qusay.netiscontroller.data.router.ApiResult
@@ -36,13 +35,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.time.ZoneOffset
+import java.util.concurrent.TimeUnit
 
 class RouterRepositoryReadsTest {
 
     private lateinit var server: MockWebServer
     private lateinit var session: SessionManager
     private lateinit var dao: FakeRouterSnapshotDao
-    private lateinit var gson: Gson
     private lateinit var store: RouterSnapshotStore
     private lateinit var api: NetisRouterApi
     private lateinit var scope: CoroutineScope
@@ -60,8 +59,7 @@ class RouterRepositoryReadsTest {
         val discovery = GatewayDiscovery(source, client, api, RouterPreferences(InMemoryPreferencesDataStore()))
         session = SessionManager(client, api, FakeCredentialStore(), RouterPreferences(InMemoryPreferencesDataStore()), discovery)
         dao = FakeRouterSnapshotDao()
-        gson = Gson()
-        store = RouterSnapshotStore(dao, gson)
+        store = RouterSnapshotStore(dao)
         scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
         deviceRepository = DeviceRepository(
             FakeDeviceDao(), FakeDeviceObservationDao(), store, Clock { 0L }, FakeDeviceEventNotifier(), scope,
@@ -72,6 +70,8 @@ class RouterRepositoryReadsTest {
             ZoneOffset.UTC,
             RouterPreferences(InMemoryPreferencesDataStore()),
         )
+        runBlocking { session.loginForPolling(server) }
+        repeat(2) { assertNotNull(server.takeRequest(2, TimeUnit.SECONDS)) }
     }
 
     @After
@@ -103,18 +103,21 @@ class RouterRepositoryReadsTest {
     private fun appOf(request: okhttp3.mockwebserver.RecordedRequest): String =
         request.body.readUtf8().substringAfter("app=")
 
-    private fun takeApps(count: Int): List<String> = List(count) { appOf(server.takeRequest()) }
+    private fun takeApps(count: Int): List<String> = List(count) {
+        appOf(checkNotNull(server.takeRequest(2, TimeUnit.SECONDS)) { "Missing poll request ${it + 1} of $count" })
+    }
 
     @Test
     fun `cached snapshots for every key appear immediately without network`() = runBlocking {
         val repository = newRepository { 1_000L }
+        val initialRequests = server.requestCount
         enqueueAll()
         assertTrue(repository.refreshTick(now = 1_000L) is RefreshResult.Updated)
         assertEquals(listOf("routerState", "routerInfo", "wlan", "filter", "wan_lan", "time"), takeApps(6))
 
         val reloaded = newRepository { 1_000L }
         val state = reloaded.state.value
-        assertEquals(6, server.requestCount)
+        assertEquals(initialRequests + 6, server.requestCount)
         assertEquals("WF2409E", state.dashboard?.model)
         assertEquals(1_000L, state.dashboardUpdatedAt)
         assertEquals(14, state.info?.cpuPercent)

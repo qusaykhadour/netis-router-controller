@@ -36,9 +36,9 @@ class ExportRepository @Inject constructor(
                 verifiedReadBack = record.verifiedReadBack,
             )
         }
-        val dashboard = snapshotStore.get(SnapshotKey.DASHBOARD, DashboardSnapshot::class.java)?.value
+        val dashboard = snapshotStore.get(SnapshotKey.DASHBOARD, DashboardSnapshot.serializer())?.value
         val infoIdentity = if (dashboard?.model == null || dashboard.version == null) {
-            snapshotStore.get(SnapshotKey.INFO, com.qusay.netiscontroller.data.router.RouterInfo::class.java)
+            snapshotStore.get(SnapshotKey.INFO, com.qusay.netiscontroller.data.router.RouterInfo.serializer())
                 ?.value?.identity
         } else {
             null

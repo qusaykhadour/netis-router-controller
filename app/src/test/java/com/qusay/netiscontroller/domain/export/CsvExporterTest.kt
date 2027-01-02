@@ -161,4 +161,67 @@ class CsvExporterTest {
         val csv = CsvExporter.usageCsv(emptyList(), utc, Locale.ENGLISH)
         assertEquals("\uFEFFdate,estimated_bytes,seconds_covered,coverage_percent\r\n", csv)
     }
+
+    @Test
+    fun `devices csv neutralizes formula prefixes in free text while preserving negative numeric rssi`() {
+        val devices = listOf(
+            device(
+                customName = "=CMD|' /C calc'!A0",
+                routerHostname = "+1+1",
+                ssid = "@SUM(1+1)",
+            ),
+            device(
+                mac = "AA:BB:CC:DD:EE:02",
+                customName = "  =HYPERLINK(\"http://evil\",\"click\")",
+                routerHostname = "-2+3",
+                ssid = "\tGuest",
+            ),
+            device(
+                mac = "AA:BB:CC:DD:EE:03",
+                customName = "\r=1+1",
+                routerHostname = "My-Router",
+                ssid = " \n+cmd",
+            ),
+        )
+
+        val csv = CsvExporter.devicesCsv(devices, utc, Locale.ENGLISH)
+        val rows = lines(csv)
+
+        assertTrue(
+            rows[1].startsWith(
+                "AA:BB:CC:DD:EE:01,'=CMD|' /C calc'!A0,'+1+1,192.168.1.105,Wi-Fi,'@SUM(1+1),-55,",
+            ),
+        )
+        assertTrue(
+            rows[2].startsWith(
+                "AA:BB:CC:DD:EE:02,\"'  =HYPERLINK(\"\"http://evil\"\",\"\"click\"\")\",'-2+3,192.168.1.105,Wi-Fi,'\tGuest,-55,",
+            ),
+        )
+        // Row 3 has embedded \r and \n inside quoted cells, so verify directly on the raw CSV payload.
+        assertTrue(csv.contains("AA:BB:CC:DD:EE:03,\"'\r=1+1\",My-Router,192.168.1.105,Wi-Fi,\"' \n+cmd\",-55,"))
+    }
+
+    @Test
+    fun `operations csv neutralizes formula prefixes across text columns`() {
+        val ops = CsvExporter.operationsCsv(
+            listOf(
+                ExportOperationRow(
+                    requestedAt = 1_767_261_600_000L, // 2026-01-01T10:00:00Z
+                    type = "=WIFI_EDIT",
+                    target = "+wlan0,guest",
+                    maskedNewValue = "-secret",
+                    result = "@ERR",
+                    verifiedReadBack = "  =IMPORTXML(\"http://evil\",\"//a\")",
+                ),
+            ),
+            ZoneOffset.UTC,
+            Locale.ENGLISH,
+        )
+        val rows = lines(ops)
+
+        assertEquals(
+            "2026-01-01T10:00:00Z,'=WIFI_EDIT,\"'+wlan0,guest\",'-secret,'@ERR,\"'  =IMPORTXML(\"\"http://evil\"\",\"\"//a\"\")\"",
+            rows[1],
+        )
+    }
 }

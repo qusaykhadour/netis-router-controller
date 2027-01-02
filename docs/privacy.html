@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; form-action 'none'; object-src 'none'; base-uri 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>Privacy policy · سياسة الخصوصية — Netis Router Controller</title>
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="site.css?v=2026-12-31">
+  <script src="privacy.js" defer></script>
+</head>
+<body class="policy">
+  <header class="mast">
+    <div class="wrap bar">
+      <a class="brand" href="index.html" dir="ltr" lang="en" aria-label="Netis Router Controller"><img src="assets/logo.svg" width="43" height="43" alt="">Netis <span>Router Controller</span></a>
+      <div class="utilities">
+        <button type="button" id="language" class="lang" lang="ar" dir="rtl" hidden>العربية</button>
+        <button type="button" id="theme" class="secondary" hidden>Light mode</button>
+        <noscript><a href="#en" lang="en">English</a> · <a href="#ar" lang="ar">العربية</a></noscript>
+      </div>
+    </div>
+  </header>
+  <main class="wrap">
+    <article id="en" lang="en" dir="ltr">
+      <header>
+        <p class="eyebrow"><i class="led"></i><span>Effective <time datetime="2026-12-31">31 December 2026</time></span><span>Last updated <time datetime="2027-01-01">1 January 2027</time></span></p>
+        <h1>Privacy policy</h1>
+        <p>Netis Router Controller for Android manages your router directly. This policy covers the Direct APK and Google Play editions. The app has no analytics, ads, tracking or developer backend. It does not sell your data. You sign in to your router, not to an account with the developer.</p>
+      </header>
+
+      <section id="en-router">
+        <h2>Connecting to your router</h2>
+        <p>Router discovery can start automatically <strong>before sign-in</strong>, even before you choose demo mode. It can repeat when your network changes or you retry. The app checks candidate addresses from network routes, a saved address or a fallback. You can enter an address yourself. <code>StaticHostPolicy</code> limits these requests to numeric private, loopback, link-local or shared carrier addresses. This does not prove who controls the endpoint.</p>
+        <p>Each contacted candidate endpoint can see the request and its source IP address, even on an unintended network where the destination address may belong to a different device. A router may return its identity and WAN MAC address in response. Discovery does not require your admin password.</p>
+        <p><strong>Router traffic uses unencrypted HTTP.</strong> Someone on the network could read or change requests and responses, including the admin password, session cookies and settings. Base64 encoding is not encryption. Use a trusted local network (LAN) and check the address before signing in. The app keeps session cookies in memory.</p>
+        <p>After sign-in the app polls the router while in use to show status, connected devices and traffic estimates. It reads model, firmware, network addresses, Wi-Fi names, access rules and counters. Editors can read the current Wi-Fi password into memory and send changes to the router. Tools can show logs or ask the router to contact a diagnostic target you select.</p>
+        <p>On supported routers, saving IPv4 WAN settings sends the WAN MAC address to the router even for non-PPP connections. Wi-Fi changes can send Wi-Fi network names and passwords to the router. Depending on the connection type, the app can send ISP usernames and passwords for PPP or tunnel connections, with separate IPv6 credentials only when IPv6 uses PPP and the session is not shared. Saving Dynamic DNS settings can send the username, password and domain to the router.</p>
+        <p>Unencrypted HTTP exposes these settings to anyone able to observe the traffic. These are configuration changes, not part of every sign-in. The app does not create a developer account or use these details for ads or tracking. The router may retain settings and contact configured services; their subsequent handling is not verified here.</p>
+        <p>When you change access rules, speed limits or address reservations, the app can send MAC and IP addresses, device names and rule comments to the router, depending on the operation. Even deleting a single reservation sends its name, IP address and MAC address. A local profile label is separate from text sent in a rule.</p>
+      </section>
+
+      <section id="en-password">
+        <h2>Saving your password is optional</h2>
+        <p>After a verified sign-in on a supported phone, you can save the password in the app’s local vault. Each use of the hardware-backed, per-router <code>AndroidKeyStore</code> key requires strong biometric authentication. The vault uses AES-256-GCM. Android checks your identity; the app receives no fingerprint or face template. Changing biometric enrollment can invalidate the key.</p>
+        <p>The app builds a router-specific account ID that includes the router address and a short code derived from the address, port and WAN MAC address. The same inputs produce the same ID. This identifies a router for password matching, not an account with the developer.</p>
+        <p>Your first tap on an empty, unfocused password field can start a vault fill or a lookup through Android Credential Manager. The lookup request supplies the account ID, not your password. The app checks the returned ID before filling. You can dismiss the prompt and type instead. Filling does not sign you in.</p>
+        <p>After a verified sign-in, if the vault is unavailable, the app may send Android Credential Manager a create request containing the account ID and password <strong>before you decide whether to save</strong>. Cancelling a biometric prompt does not trigger this fallback.</p>
+        <p>What a provider can see and when depend on the system and provider. A request does not mean a password was saved. Dismissing the prompt can prevent saving but does not undo prior processing. The selected provider controls retention of saved credentials and may sync them off the device. This is separate from the local vault.</p>
+      </section>
+
+      <section id="en-storage">
+        <h2>Local history and backups</h2>
+        <p>Room stores router snapshots, device profiles and observations, including names, MAC and IP addresses, network names, signal, counters and times seen. It also stores usage estimates from traffic samples and records of supported operations, such as the target, time and result. DataStore keeps the preferred router address, appearance, language, billing day, limits and alert settings.</p>
+        <p>Router-reported MAC addresses may include this phone’s network address and those of other devices. These addresses can change. The app does not use Android APIs to read the phone’s factory MAC address. For some rule changes, the app matches the phone’s local IPv4 addresses against the router’s ARP table to identify the managing phone’s MAC address and help prevent lockout. This match happens on the phone and does not by itself send that address back to the router.</p>
+        <p>Device sync removes detailed observations older than seven days. This is not a timer or a seven-day limit on other records. Profiles, usage history, logs and preferences can remain until replaced or cleared.</p>
+        <p>Android Auto Backup and device transfer rules exclude the app’s databases, DataStore, legacy password preferences and biometric vault. These rules do not cover every transfer method. Android may back up and restore separate preferences for the last saved speed result and time, and, in Direct, the last update check, version, notes and alert status.</p>
+      </section>
+
+      <section id="en-alerts">
+        <h2>Monitoring and notifications</h2>
+        <p>New-device alerts are on by default. Background monitoring is separate and <strong>off by default</strong>. If enabled, Android schedules checks about every 15 minutes, subject to system delays. They require a live session: you must still be signed in. New-device checks also require alerts and a direct connection to the same gateway without a VPN. Daily limit checks use local usage estimates.</p>
+        <p>Notifications may show device names or usage limits on the lock screen. Android 13 and later require notification permission. Denying it stops ordinary alerts, not the checks themselves. Turn off background monitoring separately in the app’s settings.</p>
+      </section>
+
+      <section id="en-demo">
+        <h2>Try Demo Mode</h2>
+        <p>The Android preview uses sample data in memory without signing in. Exploring it does not initiate router calls, speed tests, exports, update checks or password saves. Exit or demo Logout discards the preview without deleting saved passwords. Discovery may already have started before entry. Existing observers and previously scheduled work are separate from demo actions.</p>
+      </section>
+
+      <section id="en-speed">
+        <h2>When you tap GO</h2>
+        <p>Only tapping GO in the live app starts a <a href="https://speed.cloudflare.com/">Cloudflare Speed Test</a> over HTTPS. You can skip or cancel it. Uploads use random bytes, not your files, credentials, device list or saved results. One full test requests up to 48.25 MiB down and 16.25 MiB up: 64.5 MiB, about <strong>65 MiB</strong> of test data. Latency requests, protocol overhead, retransmissions and repeated tests can increase actual data use.</p>
+        <p>Cloudflare receives your public IP address and request headers. The app does not read Android location or request an Android location permission. A public IP can suggest approximate location to a service, but this policy does not claim that the app derives or stores a location estimate; provider-side treatment is not verified here. See <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare’s privacy policy</a>. The app does not control how long Cloudflare keeps request data or how it shares it.</p>
+      </section>
+
+      <section id="en-updates">
+        <h2>Updates and links</h2>
+        <p><strong>Google Play edition:</strong> Google Play handles updates. This edition has no GitHub self-update check.</p>
+        <p><strong>Direct APK:</strong> After a real router sign-in, the app checks for releases in the foreground and schedules background checks about every 24 hours with a network connection. Scheduled checks can run after logout. Automatic checks for the same app version have a one-hour cooldown. You can also check manually in About. Notification permission controls alerts, not checks. Installation is your choice.</p>
+        <p>Direct contacts the <a href="https://api.github.com/repos/qusaykhadour/netis-router-controller/releases/latest">GitHub Releases API</a> over HTTPS. GitHub receives your public IP and request headers, including the app version, not your router credentials or device list.</p>
+        <p>Opening this policy, a profile or a release in a browser sends a request to the selected site, such as GitHub Pages, GitHub or Facebook. The browser and site may keep history, cookies, IP addresses and headers under their own policies. The app does not add router details to these links.</p>
+      </section>
+
+      <section id="en-exports">
+        <h2>Reports you export</h2>
+        <p>When you export a CSV or PDF, you choose a destination in Android’s file picker. Depending on the report, it may include device names, MAC and IP addresses, Wi-Fi names, router model, usage or operations. A cloud provider may upload or sync the file. Cancel the picker to skip saving. Protect the file and delete it at the destination; it can survive uninstall.</p>
+      </section>
+
+      <section id="en-deletion">
+        <h2>How to delete your data</h2>
+        <p><strong>Logout does not delete saved passwords or history.</strong> It ends the app session and clears its cookies and current usage sample.</p>
+        <p>In Android Settings, select Apps → Netis Router Controller → Storage → Clear storage (labels vary), or uninstall the app to remove local records, preferences and the vault. Eligible backups may restore some preferences on reinstall.</p>
+        <p>Delete any separately saved password with your credential provider. Manage backups, exported files and browser data separately. Clearing the app does not undo router settings or erase records held by external services.</p>
+      </section>
+
+      <section id="en-contact">
+        <h2>Privacy questions and policy changes</h2>
+        <p>For general privacy questions to the developer, <a href="https://github.com/qusaykhadour">Qusay Khadour</a>, open a new issue in <a href="https://github.com/qusaykhadour/netis-router-controller/issues">the project’s GitHub Issues</a>. Posting requires a GitHub account and is <strong>public</strong>. Never post personal information, passwords, addresses, screenshots or reports.</p>
+        <p>Changes to this policy will appear here with a revised “Last updated” date.</p>
+        <a href="index.html">Back to Netis Router Controller</a>
+      </section>
+    </article>
+
+    <article id="ar" lang="ar" dir="rtl">
+      <header>
+        <p class="eyebrow"><i class="led"></i><span>سارية من <time datetime="2026-12-31">31 كانون الأول 2026</time></span><span>آخر تحديث: <time datetime="2027-01-01">1 كانون الثاني 2027</time></span></p>
+        <h1>سياسة الخصوصية</h1>
+        <p>يدير تطبيق <bdi>Netis Router Controller</bdi> لأندرويد الراوتر مباشرةً. تشمل هذه السياسة النسخة المباشرة ونسخة <bdi>Google Play</bdi>. لا يستخدم التطبيق أدوات تحليل أو إعلانات أو تقنيات تتبّع، ولا يتصل بخادم تابع للمطوّر. لا يبيع بياناتك. تسجّل الدخول إلى الراوتر، ولا تحتاج إلى حساب لدى المطوّر.</p>
+      </header>
+
+      <section id="ar-router">
+        <h2>الاتصال بالراوتر</h2>
+        <p>قد يبدأ اكتشاف الراوتر تلقائياً <strong>قبل تسجيل الدخول</strong>، حتى قبل اختيار الوضع التجريبي. وقد يتكرّر عند تغيّر الشبكة أو إعادة المحاولة. يفحص التطبيق عناوين محتملة من مسارات الشبكة أو عنواناً محفوظاً أو بديلاً. يمكنك إدخال العنوان بنفسك. تقصر سياسة <code>StaticHostPolicy</code> الطلبات على عناوين رقمية خاصة أو محلية أو عناوين الجهاز نفسه أو النطاق المشترك لدى مزوّد الخدمة. لا يثبت ذلك هوية الجهة التي تتحكّم بالعنوان.</p>
+        <p>عند الاتصال، تستطيع الوجهة المحتملة رؤية الطلب وعنوان <bdi>IP</bdi> المصدر، حتى على شبكة لم تقصد استخدامها وقد يخصّ فيها عنوان الوجهة جهازاً آخر. قد يردّ الراوتر ببيانات هويته وعنوان <bdi>WAN MAC</bdi>. لا يتطلّب الاكتشاف كلمة مرور الإدارة.</p>
+        <p><strong>يتّصل التطبيق بالراوتر عبر <bdi>HTTP</bdi> من دون تشفير.</strong> قد يتمكّن طرف على الشبكة من قراءة الطلبات والردود أو تعديلها، بما فيها كلمة مرور الإدارة وملفات تعريف الارتباط للجلسة والإعدادات. الترميز بـ<bdi>Base64</bdi> ليس تشفيراً. استخدم شبكة محلية موثوقة <bdi>(LAN)</bdi> وتحقّق من العنوان قبل الدخول. يحتفظ التطبيق بملفات تعريف الارتباط في الذاكرة.</p>
+        <p>بعد الدخول، يستعلم التطبيق دورياً من الراوتر أثناء الاستخدام لعرض الحالة والأجهزة وتقدير الاستهلاك. يقرأ الطراز وإصدار البرنامج الثابت وعناوين الشبكة وأسماء شبكات الواي فاي وقواعد الوصول والعدّادات. قد تقرأ شاشة الإعدادات كلمة مرور الواي فاي الحالية إلى الذاكرة وترسل التغييرات إلى الراوتر. يمكن لأدوات التشخيص عرض السجل أو طلب اتصال الراوتر بوجهة تختارها.</p>
+        <p>في الطرازات المدعومة، عند حفظ إعدادات <bdi>IPv4</bdi> للشبكة الخارجية يرسل التطبيق عنوان <bdi>WAN MAC</bdi> إلى الراوتر حتى للاتصالات التي لا تستخدم <bdi>PPP</bdi>. وقد يتطلّب تغيير إعدادات الواي فاي إرسال أسماء شبكات الواي فاي وكلمات مرورها إلى الراوتر. بحسب نوع الاتصال، قد يرسل التطبيق أسماء مستخدمي مزوّد الإنترنت وكلمات مرورهم لاتصالات <bdi>PPP</bdi> أو الأنفاق، ولا يرسل بيانات دخول منفصلة لاتصال <bdi>IPv6</bdi> إلا إذا كان يستخدم جلسة <bdi>PPP</bdi> غير مشتركة. عند حفظ إعدادات <bdi>DNS</bdi> الديناميكي قد يرسل اسم المستخدم وكلمة المرور واسم النطاق إلى الراوتر.</p>
+        <p>استخدام <bdi>HTTP</bdi> من دون تشفير يعرّض هذه الإعدادات لأيّ شخص يستطيع مراقبة الاتصال. ترتبط هذه البيانات بتغيير الإعدادات ولا تُرسَل عند كل تسجيل دخول. لا ينشئ التطبيق حساباً لدى المطوّر ولا يستخدم هذه البيانات لأغراض الإعلانات أو التتبّع. قد يحتفظ الراوتر بالإعدادات ويتصل بالخدمات المحدّدة فيها، ولم نتحقّق من المعالجة اللاحقة.</p>
+        <p>عند تعديل القواعد أو الحدود المفروضة على السرعة أو الحجوزات، قد يرسل التطبيق بحسب العملية عناوين <bdi>MAC</bdi> و<bdi>IP</bdi> وأسماء الأجهزة وتعليقات القواعد إلى الراوتر. حتى حذف حجز واحد يرسل الاسم وعنوانَي <bdi>IP</bdi> و<bdi>MAC</bdi>. تختلف التسمية المحلية في ملف الجهاز عن النص المرسَل ضمن قاعدة.</p>
+      </section>
+
+      <section id="ar-password">
+        <h2>حفظ كلمة المرور اختياري</h2>
+        <p>بعد نجاح الدخول على هاتف مدعوم، يمكنك حفظ كلمة المرور في خزنة التطبيق المحلية. تستخدم الخزنة تشفير <bdi>AES-256-GCM</bdi> بمفتاح خاص بكل راوتر يحميه عتاد الهاتف في <code>AndroidKeyStore</code>. يتطلّب كل استخدام للمفتاح مصادقة بيومترية قوية. يتحقّق أندرويد من هويّتك ولا يتلقّى التطبيق بصمتك أو قالب وجهك. قد يؤدي تغيير البصمات المسجّلة إلى إبطال المفتاح.</p>
+        <p>ينشئ التطبيق معرّف حساب خاصاً بكل راوتر يتضمّن عنوان الراوتر ورمزاً مختصراً مشتقاً من العنوان والمنفذ وعنوان <bdi>WAN MAC</bdi>. تُنتج المدخلات نفسها المعرّف نفسه. يُستخدم لمطابقة كلمة المرور مع الراوتر وليس لحساب لدى المطوّر.</p>
+        <p>عند لمس حقل كلمة المرور الفارغ لأول مرة قبل وضع المؤشّر فيه، قد يبدأ التطبيق التعبئة من الخزنة أو البحث عبر <bdi>Android Credential Manager</bdi>. يتضمّن طلب البحث معرّف الحساب لا كلمة المرور. يتحقّق التطبيق من المعرّف المُعاد قبل التعبئة. يمكنك إغلاق الطلب والكتابة يدوياً. تعبئة الحقل لا تسجّل دخولك تلقائياً.</p>
+        <p>بعد التحقّق من نجاح تسجيل الدخول، إذا لم تتوفّر الخزنة، قد يرسل التطبيق إلى <bdi>Android Credential Manager</bdi> طلب إنشاء يتضمّن معرّف الحساب وكلمة المرور <strong>قبل أن تقرّر ما إذا كنت تريد الحفظ</strong>. إلغاء المصادقة البيومترية لا يؤدّي إلى إرسال هذا الطلب البديل.</p>
+        <p>يختلف ما يراه المزوّد وتوقيت ذلك بحسب النظام والمزوّد. لا يعني إرسال الطلب أن كلمة المرور حُفظت. قد يمنع إغلاق النافذة الحفظ لكنه لا يلغي أيّ معالجة سابقة. يتحكّم المزوّد المختار بمدّة الاحتفاظ ببيانات الدخول المحفوظة وقد يزامنها خارج الجهاز. وهذا منفصل عن الخزنة المحلية.</p>
+      </section>
+
+      <section id="ar-storage">
+        <h2>السجلات المحلية والنسخ الاحتياطي</h2>
+        <p>تحفظ قاعدة <bdi>Room</bdi> لقطات من حالة الراوتر وملفات الأجهزة وقراءاتها، ومنها الأسماء وعناوين <bdi>MAC</bdi> و<bdi>IP</bdi> وأسماء الشبكات والإشارة والعدّادات وأوقات الظهور. وتحفظ تقديرات الاستهلاك من عيّنات حركة البيانات وسجلات بعض العمليات، مثل الهدف والوقت والنتيجة. يحفظ <bdi>DataStore</bdi> عنوان الراوتر المفضّل والمظهر واللغة ويوم الفوترة والحدود وإعدادات التنبيه.</p>
+        <p>قد تشمل عناوين <bdi>MAC</bdi> التي يبلّغ عنها الراوتر عنوان هذا الهاتف على الشبكة وعناوين أجهزة أخرى. وقد تتغيّر هذه العناوين. لا يستخدم التطبيق واجهات أندرويد لقراءة عنوان <bdi>MAC</bdi> المصنعي للهاتف. عند تعديل بعض القواعد، يطابق التطبيق على الهاتف عناوين <bdi>IPv4</bdi> المحلية للهاتف مع جدول <bdi>ARP</bdi> في الراوتر لتحديد عنوان <bdi>MAC</bdi> لهاتف الإدارة والمساعدة في تجنّب فقدان الوصول. لا تؤدّي المطابقة وحدها إلى إعادة إرسال هذا العنوان إلى الراوتر.</p>
+        <p>عند مزامنة الأجهزة، يحذف التطبيق القراءات التفصيلية التي مضى عليها أكثر من سبعة أيام. لا يحدث ذلك بمؤقّت ولا تنطبق المهلة على باقي السجلات. قد تبقى ملفات الأجهزة وسجلّات الاستهلاك والعمليات والتفضيلات حتى تُستبدل أو تُمسح.</p>
+        <p>تستثني قواعد النسخ الاحتياطي التلقائي لأندرويد والنقل بين الأجهزة قواعد بيانات التطبيق و<bdi>DataStore</bdi> وتفضيلات كلمات المرور القديمة والخزنة البيومترية. لا تشمل القواعد كل طرق النقل. قد ينسخ أندرويد تفضيلات منفصلة ويتيح استعادتها، منها آخر نتيجة سرعة محفوظة ووقتها، وفي النسخة المباشرة أيضاً آخر فحص للتحديث والإصدار وملاحظاته وحالة التنبيه.</p>
+      </section>
+
+      <section id="ar-alerts">
+        <h2>المراقبة والإشعارات</h2>
+        <p>تنبيهات الأجهزة الجديدة مفعّلة افتراضياً. المراقبة في الخلفية منفصلة عنها و<strong>معطّلة افتراضياً</strong>. عند تفعيلها يجدول أندرويد الفحص كل 15 دقيقة تقريباً وقد يؤخّره النظام. يتطلّب الفحص جلسة دخول نشطة. ويتطلّب فحص الأجهزة الجديدة أيضاً تفعيل التنبيهات والاتصال المباشر بالبوابة نفسها من دون <bdi>VPN</bdi>. يعتمد فحص الحدّ اليومي على تقديرات الاستهلاك المحلية.</p>
+        <p>قد تُظهر الإشعارات أسماء الأجهزة أو حدود الاستهلاك على شاشة القفل. بدءاً من أندرويد 13 يتطلّب عرض الإشعارات إذناً. رفض الإذن يمنع التنبيهات العادية ولا يوقف الفحوص نفسها. لإيقاف المراقبة في الخلفية، عطّلها من إعدادات التطبيق.</p>
+      </section>
+
+      <section id="ar-demo">
+        <h2>جرّب الوضع التجريبي</h2>
+        <p>يعرض تطبيق أندرويد بيانات تجريبية في الذاكرة دون تسجيل الدخول. تصفّح هذا الوضع لا يبدأ اتصالاً بالراوتر أو اختبار سرعة أو تصديراً أو فحص تحديثات أو حفظاً لكلمة مرور. ينهي زر «إنهاء» أو تسجيل الخروج التجريبي المعاينة دون حذف كلمات المرور المحفوظة. قد يكون الاكتشاف بدأ قبل دخول هذا الوضع، وتبقى مراقبة التغييرات والأعمال المجدولة سابقاً منفصلة عن إجراءات المعاينة.</p>
+      </section>
+
+      <section id="ar-speed">
+        <h2>عندما تضغط «ابدأ القياس» <bdi>(GO)</bdi></h2>
+        <p>لا يبدأ <a href="https://speed.cloudflare.com/">اختبار السرعة من <bdi>Cloudflare</bdi></a> عبر <bdi>HTTPS</bdi> إلا عند الضغط على زر القياس في الوضع الحقيقي. يمكنك تخطّيه أو إلغاؤه. يرفع التطبيق بيانات عشوائية لا ملفاتك أو بيانات الدخول أو قائمة الأجهزة أو النتائج المحفوظة. يطلب الاختبار الكامل تنزيل ما يصل إلى <bdi>48.25 MiB</bdi> ورفع <bdi>16.25 MiB</bdi>، أي <bdi>64.5 MiB</bdi> أو نحو <strong><bdi>65 MiB</bdi></strong> من بيانات القياس. قد تستهلك طلبات قياس زمن الاستجابة وبروتوكولات الاتصال وإعادة الإرسال وتكرار الاختبار بيانات إضافية.</p>
+        <p>تتلقّى <bdi>Cloudflare</bdi> عنوان <bdi>IP</bdi> العام وترويسات الطلب. لا يقرأ التطبيق موقع أندرويد ولا يطلب إذن الموقع. قد يشير عنوان <bdi>IP</bdi> العام إلى موقع تقريبي لدى خدمة ما، لكن هذه السياسة لا تقول إن التطبيق يستنتج موقعاً أو يخزّن تقديراً له؛ ومعالجة المزوّد من جهة الموقع غير متحقّق منها هنا. راجع <a href="https://www.cloudflare.com/privacypolicy/">سياسة خصوصية <bdi>Cloudflare</bdi></a>. لا يتحكّم التطبيق في مدة احتفاظ الشركة ببيانات الطلب أو طريقة مشاركتها.</p>
+      </section>
+
+      <section id="ar-updates">
+        <h2>التحديثات والروابط</h2>
+        <p><strong>نسخة <bdi>Google Play</bdi>:</strong> يدير المتجر التحديثات. لا تفحص هذه النسخة تحديثات التطبيق عبر <bdi>GitHub</bdi>.</p>
+        <p><strong>نسخة <bdi>APK</bdi> المباشرة:</strong> بعد تسجيل الدخول الحقيقي إلى الراوتر، يفحص التطبيق الإصدارات أثناء الاستخدام ويجدول فحصاً في الخلفية كل 24 ساعة تقريباً عند توفّر الاتصال. قد يستمر الفحص المجدول بعد تسجيل الخروج. يفصل بين الفحوص التلقائية للإصدار نفسه ساعة على الأقل. يمكنك الفحص يدوياً من «حول التطبيق». إذن الإشعارات يتحكّم بالتنبيه لا بالفحص، وتثبيت التحديث قرارك.</p>
+        <p>تتّصل النسخة المباشرة <a href="https://api.github.com/repos/qusaykhadour/netis-router-controller/releases/latest">بواجهة إصدارات <bdi>GitHub</bdi></a> عبر <bdi>HTTPS</bdi>. يتلقّى <bdi>GitHub</bdi> عنوان <bdi>IP</bdi> العام وترويسات الطلب، بما فيها إصدار التطبيق، لا بيانات دخول الراوتر أو قائمة الأجهزة.</p>
+        <p>عند فتح السياسة أو ملف شخصي أو صفحة إصدار، يرسل متصفّحك طلباً إلى الموقع المختار مثل <bdi>GitHub Pages</bdi> أو <bdi>GitHub</bdi> أو فيسبوك. قد يحتفظ المتصفّح والموقع بسجل الزيارة وملفات تعريف الارتباط وعنوان <bdi>IP</bdi> والترويسات وفق سياساتهما. لا يضيف التطبيق بيانات الراوتر إلى الروابط.</p>
+      </section>
+
+      <section id="ar-exports">
+        <h2>التقارير التي تصدّرها</h2>
+        <p>عند تصدير ملف <bdi>CSV</bdi> أو <bdi>PDF</bdi>، تختار الوجهة في منتقي ملفات أندرويد. بحسب نوع التقرير، قد يشمل أسماء الأجهزة وعناوين <bdi>MAC</bdi> و<bdi>IP</bdi> وأسماء شبكات الواي فاي وطراز الراوتر والاستهلاك أو العمليات. قد ترفع خدمة تخزين سحابية الملف أو تزامنه. ألغِ الاختيار لتخطّي الحفظ. احمِ الملف واحذفه من الوجهة نفسها، فقد يبقى بعد إزالة التطبيق.</p>
+      </section>
+
+      <section id="ar-deletion">
+        <h2>كيف تحذف بياناتك؟</h2>
+        <p><strong>تسجيل الخروج لا يحذف كلمات المرور المحفوظة أو السجلات.</strong> ينهي جلسة التطبيق ويمسح ملفات تعريف الارتباط الخاصة بها وعيّنة الاستهلاك الحالية.</p>
+        <p>من إعدادات أندرويد اختر التطبيقات ← <bdi>Netis Router Controller</bdi> ← التخزين ← مسح مساحة التخزين (قد تختلف التسمية)، أو أزِل التطبيق لحذف السجلات المحلية والتفضيلات والخزنة. قد تعود بعض التفضيلات من النسخ الاحتياطية عند إعادة التثبيت.</p>
+        <p>احذف كلمة المرور المحفوظة لدى المزوّد من خلاله. أدِر النسخ الاحتياطية والملفات المصدّرة وبيانات المتصفّح كلّاً على حدة. مسح بيانات التطبيق لا يلغي تغييرات إعدادات الراوتر ولا يمحو سجلات الخدمات الخارجية.</p>
+      </section>
+
+      <section id="ar-contact">
+        <h2>الاستفسارات وتغييرات السياسة</h2>
+        <p>لطرح سؤال عام عن الخصوصية على المطوّر <a href="https://github.com/qusaykhadour">قصي خضور</a>، افتح طلباً جديداً في <a href="https://github.com/qusaykhadour/netis-router-controller/issues">صفحة المشروع على <bdi>GitHub Issues</bdi></a>. النشر <strong>علني</strong> ويتطلّب حساب <bdi>GitHub</bdi>. لا تنشر معلومات شخصية أو كلمات مرور أو عناوين أو لقطات شاشة أو تقارير.</p>
+        <p>ستظهر تغييرات هذه السياسة هنا مع تعديل تاريخ «آخر تحديث».</p>
+        <a href="index.html">العودة إلى <bdi>Netis Router Controller</bdi></a>
+      </section>
+    </article>
+  </main>
+</body>
+</html>

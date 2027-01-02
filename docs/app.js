@@ -10,6 +10,14 @@ let arabic = navigator.language.toLowerCase().startsWith('ar');
 let light = false;
 let paused = motion.matches;
 const t = (en, ar) => arabic ? ar : en;
+const htmlEscapes = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, ch => htmlEscapes[ch]);
+}
+function safeHref(url) {
+  const value = String(url ?? '').trim();
+  return /^https?:\/\//i.test(value) ? value : '#';
+}
 const appVersion = 'v2.1.0';
 const demoUpdateVersion = 'v2.2.0'; // Fictional; never used as a release link.
 const demoMeasurements = ['18', '94.2', '22.7'];
@@ -50,7 +58,14 @@ const paths = {
   download: 'M12 3V15M7 10l5 5 5-5M3 16v3q0 2 2 2h14q2 0 2-2v-3',
   pause: 'M8 5V19M16 5V19', play: 'M6 4 20 12 6 20Z'
 };
-const icon = (name, cls = '') => `<svg class="icon ${cls}" viewBox="0 0 24 24" ${brandPaths[name] ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"'} aria-hidden="true"><path d="${brandPaths[name] || paths[name]}"/></svg>`;
+function icon(name, cls = '') {
+  const isBrand = Object.hasOwn(brandPaths, name);
+  const pathData = isBrand ? brandPaths[name] : (Object.hasOwn(paths, name) ? paths[name] : '');
+  const attrs = isBrand
+    ? 'fill="currentColor"'
+    : 'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"';
+  return `<svg class="icon ${escapeHtml(cls)}" viewBox="0 0 24 24" ${attrs} aria-hidden="true"><path d="${escapeHtml(pathData)}"/></svg>`;
+}
 document.querySelectorAll('[data-icon]').forEach(el => { el.innerHTML = icon(el.dataset.icon); });
 $('#waves').innerHTML = `<svg viewBox="0 0 1200 420" preserveAspectRatio="none" aria-hidden="true">
   <defs><linearGradient id="wave"><stop stop-color="#1461ed"/><stop offset=".54" stop-color="#40dfff"/><stop offset="1" stop-color="#3477ff"/></linearGradient></defs>
@@ -96,6 +111,8 @@ function appearance() {
   root.dataset.theme = light ? 'light' : 'dark';
   $('meta[name="theme-color"]').content = light ? '#f2f8fc' : '#060e19';
   for (const [el, en] of translations) el.textContent = t(en, el.dataset.ar);
+  const privacyLink = $('#privacy-link');
+  if (privacyLink) privacyLink.href = `privacy.html?lang=${root.lang}`;
   $('.lang').setAttribute('aria-label', t('Switch to Arabic','التبديل إلى الإنجليزية'));
   $('.links').setAttribute('aria-label', t('Menu','القائمة'));
   $('#demo').setAttribute('aria-label', t('Interactive app simulator','محاكي التطبيق التفاعلي'));
@@ -106,37 +123,39 @@ function appearance() {
   tool($('[data-act="motion"]'), paused ? 'play':'pause', paused ? t('Resume graph','تشغيل المخطط') : t('Pause graph','إيقاف المخطط مؤقتاً'));
 }
 
-// Templates interpolate only fixed strings, bounded selections and synthetic numbers.
+// Escape all text and attribute interpolations before rendering into HTML templates.
 const tile = glyph => `<span class="tile">${icon(glyph)}</span>`;
 const card = (html, pad = true) => `<div class="ph-card${pad ? ' pad':''}">${html}</div>`;
-const row = (go, glyph, name, value = '') => `<button class="row" data-go="${go}">${tile(glyph)}<span class="grow">${name}</span><small><bdi>${value}</bdi></small>${icon('next','chev')}</button>`;
-const pair = (name, value) => `<div class="choice"><span>${name}</span><bdi>${value}</bdi></div>`;
-const toggle = (key, title, enabled) => `<button role="switch" class="choice" data-act="${key}" aria-checked="${enabled}">${title}<span class="track"></span></button>`;
-const select = (key, title, options, index) => `<label class="choice">${title}<select dir="ltr" data-field="${key}">${options.map((name,i) => `<option${i===index ? ' selected':''}>${name}</option>`).join('')}</select></label>`;
-const button = (act, text, alt = false) => `<button class="ph-btn${alt ? ' alt':''}" data-act="${act}">${text}</button>`;
+const row = (go, glyph, name, value = '') => `<button class="row" data-go="${escapeHtml(go)}">${tile(glyph)}<span class="grow">${escapeHtml(name)}</span><small><bdi>${escapeHtml(value)}</bdi></small>${icon('next','chev')}</button>`;
+const pair = (name, value) => `<div class="choice"><span>${escapeHtml(name)}</span><bdi>${escapeHtml(value)}</bdi></div>`;
+const toggle = (key, title, enabled) => `<button role="switch" class="choice" data-act="${escapeHtml(key)}" aria-checked="${Boolean(enabled)}">${escapeHtml(title)}<span class="track"></span></button>`;
+const select = (key, title, options, index) => `<label class="choice">${escapeHtml(title)}<select dir="ltr" data-field="${escapeHtml(key)}">${options.map((name,i) => `<option${i===index ? ' selected':''}>${escapeHtml(name)}</option>`).join('')}</select></label>`;
+const button = (act, text, alt = false, glyph = '') => `<button class="ph-btn${alt ? ' alt':''}" data-act="${escapeHtml(act)}">${glyph ? icon(glyph) : ''}${escapeHtml(text)}</button>`;
 const confirmButtons = (key, text) => `<div class="ph-actions">${button('cancel',t('Cancel','إلغاء'),true)}${button(key,text)}</div>`;
-const header = (glyph, title, back = 'home') => `<div class="ph-head">${tile(glyph)}<div><h2>${title}</h2></div><button class="round back" data-go="${back}" aria-label="${t('Back','رجوع')}">${icon('back')}</button></div>`;
+const header = (glyph, title, back = 'home') => `<div class="ph-head">${tile(glyph)}<div><h2>${escapeHtml(title)}</h2></div><button class="round back" data-go="${escapeHtml(back)}" aria-label="${escapeHtml(t('Back','رجوع'))}">${icon('back')}</button></div>`;
 const count = () => clients.length - state.blocked.size;
 const uptime = () => state.rebooted ? '0h 01m' : '4d 16h 14m';
 const wifiTitle = () => t('Wi-Fi settings','إعدادات الواي فاي');
 const toolsTitle = () => t('System tools','أدوات النظام');
 const infoTitle = () => t('Router information','معلومات الراوتر');
 const speedTitle = () => t('Speed limits','حدود السرعة');
-const quick = (route, glyph, text) => `<button data-go="${route}">${icon(glyph)}${text}</button>`;
+const quick = (route, glyph, text) => `<button data-go="${escapeHtml(route)}">${icon(glyph)}${escapeHtml(text)}</button>`;
 const developerName = () => t('QUSAY KHADOUR','قصي خضور');
 function developerLink([glyph, url, en, ar], showName = false) {
   const platform = t(en, ar);
   const name = developerName();
-  return `<a class="${showName ? 'row' : 'round'}" href="${url}" target="_blank" rel="noopener noreferrer"
-    aria-label="${t(`${name} on ${platform}`, `${name} على ${platform}`)}">${showName
-    ? `${tile(glyph)}<span class="grow">${name}<small>${platform}</small></span>${icon('next','chev')}` : icon(glyph)}</a>`;
+  const ariaLabel = t(`${name} on ${platform}`, `${name} على ${platform}`);
+  return `<a class="${showName ? 'row' : 'round'}" href="${escapeHtml(safeHref(url))}" target="_blank" rel="noopener noreferrer"
+    aria-label="${escapeHtml(ariaLabel)}">${showName
+    ? `${tile(glyph)}<span class="grow">${escapeHtml(name)}<small>${escapeHtml(platform)}</small></span>${icon('next','chev')}` : icon(glyph)}</a>`;
 }
 
 function graph() {
   let y = 0;
   const curve = state.speeds.map((speed, i) => {
     const previous = y;
-    y = Math.round(88 - speed * 13);
+    const numeric = Number(speed);
+    y = Math.round(88 - (Number.isFinite(numeric) ? numeric : 0) * 13);
     return i ? `C${i*20-10} ${previous} ${i*20-10} ${y} ${i*20} ${y}` : `M0 ${y}`;
   }).join(' ');
   return `<svg class="chart" aria-hidden="true" viewBox="0 0 320 94" preserveAspectRatio="none">
@@ -148,32 +167,33 @@ function graph() {
 }
 function login() {
   return `<div class="login"><div class="login-top"><img src="assets/logo.svg" alt="">Netis
-    <button data-act="lang">${t('العربية','English')}</button><button data-act="theme"></button></div>
+    <button data-act="lang">${escapeHtml(t('العربية','English'))}</button><button data-act="theme"></button></div>
     <img class="art" src="assets/router.svg" width="412" height="280" alt="Netis WF2409E">
-    <h2>${t('Welcome back','أهلاً بعودتك')}</h2><bdi dir="ltr">Netis WF2409E · 192.168.1.1</bdi>
-    <small>${t('Demo only. No password or biometric data needed.','تجربة فقط. لا حاجة لكلمة مرور أو بصمة حقيقية.')}</small>
-    <button type="button" class="demo-password" data-act="fingerprint" aria-label="${t('Simulate fingerprint autofill','محاكاة تعبئة كلمة المرور بالبصمة')}">
-      ${icon('fingerprint')}<span>${state.filled ? '••••••••' : t('Admin password','كلمة مرور الإدارة')}</span>
+    <h2>${escapeHtml(t('Welcome back','أهلاً بعودتك'))}</h2><bdi dir="ltr">Netis WF2409E · 192.168.1.1</bdi>
+    <small>${escapeHtml(t('Demo only. No password or biometric data needed.','تجربة فقط. لا حاجة لكلمة مرور أو بصمة حقيقية.'))}</small>
+    <button type="button" class="demo-password" data-act="fingerprint" aria-label="${escapeHtml(t('Simulate fingerprint autofill','محاكاة تعبئة كلمة المرور بالبصمة'))}">
+      ${icon('fingerprint')}<span>${escapeHtml(state.filled ? '••••••••' : t('Admin password','كلمة مرور الإدارة'))}</span>
     </button>
-    <button type="button" class="ph-btn" data-act="signin"${state.filled ? '' : ' disabled'}>${t('Sign in to demo','تسجيل الدخول التجريبي')}</button>
+    <button type="button" class="ph-btn" data-act="signin"${state.filled ? '' : ' disabled'}>${escapeHtml(t('Sign in to demo','تسجيل الدخول التجريبي'))}</button>
     <div class="login-socials">${developerProfiles.map(profile => developerLink(profile)).join('')}</div></div>`;
 }
 function traffic() {
-  return `<div class="ph-card speed"><div class="speed-head">${t('Router traffic (sample)','ترافيك الراوتر (تجريبي)')}</div>
-    <div dir="ltr" class="rate"><span id="rate">${state.speeds.at(-1).toFixed(2)}</span>MB/s</div>
-    <small>${t('Estimated total upload and download','تقدير إجمالي للرفع والتنزيل')}</small>
-    <div id="graph">${graph()}</div><div class="ph-meta" dir="ltr"><span>${t('1 min ago','قبل دقيقة')}</span><span>${t('30 s','٣٠ ث')}</span><span>${t('Now','الآن')}</span></div></div>`;
+  const latest = Number(state.speeds.at(-1));
+  return `<div class="ph-card speed"><div class="speed-head">${escapeHtml(t('Router traffic (sample)','ترافيك الراوتر (تجريبي)'))}</div>
+    <div dir="ltr" class="rate"><span id="rate">${escapeHtml((Number.isFinite(latest) ? latest : 0).toFixed(2))}</span>MB/s</div>
+    <small>${escapeHtml(t('Estimated total upload and download','تقدير إجمالي للرفع والتنزيل'))}</small>
+    <div id="graph">${graph()}</div><div class="ph-meta" dir="ltr"><span>${escapeHtml(t('1 min ago','قبل دقيقة'))}</span><span>${escapeHtml(t('30 s','٣٠ ث'))}</span><span>${escapeHtml(t('Now','الآن'))}</span></div></div>`;
 }
 function speedTest() {
   const phase = state.speedPhase;
   const captions = [t('Simulating ping…','محاكاة زمن الاستجابة…'), t('Simulating download…','محاكاة التنزيل…'), t('Simulating upload…','محاكاة الرفع…')];
   const metrics = [[t('Ping','زمن الاستجابة'),t('ms','مللي ثانية')], [t('Download','التنزيل'),t('Mbps','ميغابت/ث')], [t('Upload','الرفع'),t('Mbps','ميغابت/ث')]];
   return `<section class="ph-card speed" aria-labelledby="speed-test-title">
-    <h3 id="speed-test-title">${t('Internet speed test','اختبار سرعة الإنترنت')}</h3>
-    <small>${t('Demo only · Android measures via Cloudflare','محاكاة فقط · القياس الفعلي بتطبيق أندرويد عبر Cloudflare')}</small>
-    <button type="button" class="ph-btn speed-go" data-act="speed-toggle">${phase === null ? t('GO','ابدأ القياس') : t('Cancel','إلغاء')}</button>
-    <div class="speed-metrics">${metrics.map(([label,unit],i) => `<div><small>${label}</small><bdi>${(phase === null ? state.speedResult : i < phase) ? `${demoMeasurements[i]} ${unit}` : '—'}</bdi></div>`).join('')}</div>
-    <p class="demo-feedback" role="status">${phase === null ? (state.speedResult ? t('Sample result only','نتيجة تجريبية فقط') : '') : captions[phase]}</p></section>`;
+    <h3 id="speed-test-title">${escapeHtml(t('Internet speed test','اختبار سرعة الإنترنت'))}</h3>
+    <small>${escapeHtml(t('Demo only · Android measures via Cloudflare','محاكاة فقط · القياس الفعلي بتطبيق أندرويد عبر Cloudflare'))}</small>
+    <button type="button" class="ph-btn speed-go" data-act="speed-toggle">${escapeHtml(phase === null ? t('GO','ابدأ القياس') : t('Cancel','إلغاء'))}</button>
+    <div class="speed-metrics">${metrics.map(([metricLabel,unit],i) => `<div><small>${escapeHtml(metricLabel)}</small><bdi>${escapeHtml((phase === null ? state.speedResult : i < phase) ? `${demoMeasurements[i]} ${unit}` : '—')}</bdi></div>`).join('')}</div>
+    <p class="demo-feedback" role="status">${escapeHtml(phase === null ? (state.speedResult ? t('Sample result only','نتيجة تجريبية فقط') : '') : captions[phase])}</p></section>`;
 }
 function stopSpeedTest() {
   clearTimeout(speedTimer);
@@ -191,17 +211,17 @@ function advanceSpeedTest() {
 }
 function home() {
   const settingsLabel = state.updateAvailable ? t('Settings · Sample update available','الإعدادات · تحديث تجريبي متاح') : t('Settings','الإعدادات');
-  return `<div class="ph-head">${tile('router')}<div><h2>${t('My network','شبكتي')}</h2><small dir="ltr">Netis WF2409E</small></div>
-    <button data-go="system" class="round${state.updateAvailable ? ' update-badge' : ''}" aria-label="${settingsLabel}">${icon('gear')}</button></div>
+  return `<div class="ph-head">${tile('router')}<div><h2>${escapeHtml(t('My network','شبكتي'))}</h2><small dir="ltr">Netis WF2409E</small></div>
+    <button data-go="system" class="round${state.updateAvailable ? ' update-badge' : ''}" aria-label="${escapeHtml(settingsLabel)}">${icon('gear')}</button></div>
     ${speedTest()}
-    <div class="uptime">${icon('clock')}${t('Uptime','مدة التشغيل')}<bdi>${uptime()}</bdi></div>` +
+    <div class="uptime">${icon('clock')}${escapeHtml(t('Uptime','مدة التشغيل'))}<bdi>${escapeHtml(uptime())}</bdi></div>` +
     card(row('devices','devices',t('Connected clients','الأجهزة المتصلة'),String(count())) + row('wifi','wifi',wifiTitle(),'2.4 GHz') +
       row('lan','lan',t('LAN','الشبكة المحلية'),'192.168.1.1') + row('wan','globe',t('Internet','الإنترنت'),'DHCP'),false) +
-    `<h3>${t('Quick access','وصول سريع')}</h3><div class="quick">${quick('wifi','guest',t('Guests','الضيوف'))}${quick('limits','speed',speedTitle())}${quick('devices','ban',t('Blocking','الحظر'))}${quick('tools','reset',t('Restart','إعادة التشغيل'))}</div>`;
+    `<h3>${escapeHtml(t('Quick access','وصول سريع'))}</h3><div class="quick">${quick('wifi','guest',t('Guests','الضيوف'))}${quick('limits','speed',speedTitle())}${quick('devices','ban',t('Blocking','الحظر'))}${quick('tools','reset',t('Restart','إعادة التشغيل'))}</div>`;
 }
 function wifi() {
   const d = state.draft;
-  return header('wifi',wifiTitle()) + card(`<h3>${t('Main network','الشبكة الرئيسية')} · 2.4 GHz</h3>` +
+  return header('wifi',wifiTitle()) + card(`<h3>${escapeHtml(t('Main network','الشبكة الرئيسية'))} · 2.4 GHz</h3>` +
     select('ssid',t('Network name','اسم الشبكة'),names,d.ssid) + pair(t('Security','الحماية'),'WPA2-PSK') +
     select('channel',t('Channel','القناة'),channels,d.channel) + toggle('hidden',t('Hide network','إخفاء الشبكة'),d.hidden)) +
     card(toggle('guest',t('Guest network','شبكة الضيوف'),d.guest) + (d.guest ? pair('SSID','Pulse Guest') : '')) +
@@ -212,12 +232,12 @@ function review() {
   return header('wifi',t('Review changes','مراجعة التغييرات'),'wifi') + card(
     pair('SSID',names[d.ssid]) + pair(t('Channel','القناة'),channels[d.channel]) +
     pair(t('Hidden','الإخفاء'),onOff(d.hidden)) + pair(t('Guests','الضيوف'),onOff(d.guest)) +
-    `<p>${t('Only this demo will change. Your router is not connected.','ستتغيّر بيانات المحاكي فقط. لا يوجد اتصال براوترك.')}</p>` + confirmButtons('save',t('Apply','تطبيق')));
+    `<p>${escapeHtml(t('Only this demo will change. Your router is not connected.','ستتغيّر بيانات المحاكي فقط. لا يوجد اتصال براوترك.'))}</p>` + confirmButtons('save',t('Apply','تطبيق')));
 }
 function devices() {
   const list = clients.map(([name,glyph],i) => `<button data-act="device" data-id="${i}" class="device">${tile(glyph)}
-    <span class="grow"><bdi>${name}</bdi><small><bdi>192.168.1.${11+i} · ${i===1?'LAN':'Wi-Fi'}</bdi></small></span>
-    ${state.blocked.has(i) ? t('Blocked','محظور') : `<span class="online">${t('Online','متصل')}</span>`}${icon('next','chev')}</button>`);
+    <span class="grow"><bdi>${escapeHtml(name)}</bdi><small><bdi>192.168.1.${11+i} · ${i===1?'LAN':'Wi-Fi'}</bdi></small></span>
+    ${state.blocked.has(i) ? escapeHtml(t('Blocked','محظور')) : `<span class="online">${escapeHtml(t('Online','متصل'))}</span>`}${icon('next','chev')}</button>`);
   return header('devices',t('Connected clients','الأجهزة المتصلة')) + card(list.join(''),false) + card(row('limits','speed',speedTitle(),'QoS'),false);
 }
 function device(confirming) {
@@ -226,29 +246,29 @@ function device(confirming) {
   const verb = state.blocked.has(i) ? t('Unblock','فك الحظر') : t('Block','حظر');
   return header(glyph,name,confirming?'device':'devices') + card(pair('IP',`192.168.1.${11+i}`) + pair('MAC',`02:00:00:00:00:0${i+1}`) +
     pair(t('Connection','الاتصال'),i===1?'LAN':'2.4 GHz') + (i===1?'':pair('RSSI',`−${41+i*4} dBm`)) +
-    (confirming ? `<p>${t('Change access for this simulated device only?','تغيير وصول هذا الجهاز التجريبي فقط؟')}</p>` + confirmButtons('confirm-block',verb)
-      : button('block',icon('ban')+verb,true)));
+    (confirming ? `<p>${escapeHtml(t('Change access for this simulated device only?','تغيير وصول هذا الجهاز التجريبي فقط؟'))}</p>` + confirmButtons('confirm-block',verb)
+      : button('block',verb,true,'ban')));
 }
 function tools() {
   const trace = state.trace;
   const result = trace ? '1 · 192.168.1.1 · 4 ms' : '4 ms';
-  return header('tools',toolsTitle(),'system') + card(`<h3>${t('Diagnostics','التشخيص')}</h3>
-    <div class="tabs"><button data-act="method" aria-pressed="${!trace}">Ping</button><button data-act="method" data-trace="1" aria-pressed="${trace}">Traceroute</button></div>` +
+  return header('tools',toolsTitle(),'system') + card(`<h3>${escapeHtml(t('Diagnostics','التشخيص'))}</h3>
+    <div class="tabs"><button data-act="method" aria-pressed="${!trace}">Ping</button><button data-act="method" data-trace="1" aria-pressed="${Boolean(trace)}">Traceroute</button></div>` +
     pair(t('Destination','الوجهة'),'192.168.1.1') + button('ping', t('Run demo test','بدء اختبار تجريبي')) +
-    (state.result ? `<div id="result" role="status">${t('Sample result','نتيجة تجريبية')}: <bdi>${result}</bdi></div>` : '')) +
-    card(`<button class="row" data-act="reboot">${tile('reset')}${t('Restart router','إعادة تشغيل الراوتر')}</button>` + row('info','router',infoTitle()),false);
+    (state.result ? `<div id="result" role="status">${escapeHtml(t('Sample result','نتيجة تجريبية'))}: <bdi>${escapeHtml(result)}</bdi></div>` : '')) +
+    card(`<button class="row" data-act="reboot">${tile('reset')}${escapeHtml(t('Restart router','إعادة تشغيل الراوتر'))}</button>` + row('info','router',infoTitle()),false);
 }
 function info() {
   return header('router',infoTitle(),'system') + card(pair(t('Model','الطراز'),'Netis WF2409E') + pair(t('Firmware','البرنامج الثابت'),'V4.0.1.4296') +
     pair(t('Uptime','مدة التشغيل'),uptime()) + pair('CPU','16%') + pair('RAM','56%') + pair('LAN','192.168.1.1') + pair('WAN','192.0.2.5'));
 }
 function aboutApp() {
-  return card(`<div class="about-meta"><h3>${t('About app','حول التطبيق')}</h3><small><bdi dir="ltr">${appVersion}</bdi></small></div>` +
+  return card(`<div class="about-meta"><h3>${escapeHtml(t('About app','حول التطبيق'))}</h3><small><bdi dir="ltr">${escapeHtml(appVersion)}</bdi></small></div>` +
     developerProfiles.map(profile => developerLink(profile, true)).join('') +
-    `<div class="pad demo-updates"><h3>${t('GitHub Releases updates','تحديثات GitHub Releases')}</h3>
-      <p>${t('Sample only. Android checks automatically and can notify you when permission is granted.','محاكاة فقط. تطبيق أندرويد بيفحص تلقائياً وبينبّهك إذا سمحت بالإشعارات.')}</p>
-      <button type="button" class="ph-btn alt" data-act="update-check">${t('Check for updates','البحث عن تحديثات')}</button>
-      <p class="demo-feedback" role="status">${state.updateAvailable ? `${t('Sample update available:','تحديث تجريبي متاح:')} <bdi dir="ltr">${demoUpdateVersion}</bdi><br>${t('Sample release notes: small fixes and improvements.','ملاحظات الإصدار التجريبية: إصلاحات وتحسينات صغيرة.')}` : ''}</p>
+    `<div class="pad demo-updates"><h3>${escapeHtml(t('GitHub Releases updates','تحديثات GitHub Releases'))}</h3>
+      <p>${escapeHtml(t('Sample only. The Direct APK checks GitHub for updates. Google Play handles updates for its edition.','محاكاة فقط. النسخة المباشرة بتفحص التحديثات عبر GitHub، وGoogle Play بيدير تحديثات نسخته.'))}</p>
+      <button type="button" class="ph-btn alt" data-act="update-check">${escapeHtml(t('Check for updates','البحث عن تحديثات'))}</button>
+      <p class="demo-feedback" role="status">${state.updateAvailable ? `${escapeHtml(t('Sample update available:','تحديث تجريبي متاح:'))} <bdi dir="ltr">${escapeHtml(demoUpdateVersion)}</bdi><br>${escapeHtml(t('Sample release notes: small fixes and improvements.','ملاحظات الإصدار التجريبية: إصلاحات وتحسينات صغيرة.'))}` : ''}</p>
       ${toggle('update-alerts',t('Simulate notification permission','محاكاة إذن الإشعارات'),state.updateAlerts)}
       ${state.updateAvailable && state.updateAlerts ? button('update-preview',t('Preview update notification','معاينة إشعار التحديث'),true) : ''}</div>`, false);
 }
@@ -258,10 +278,10 @@ function otherPages() {
     case 'lan': return header('lan','LAN','network') + card(pair('IP','192.168.1.1') + pair(t('Subnet mask','قناع الشبكة'),'255.255.255.0') + pair('DHCP','192.168.1.10 – 192.168.1.99'));
     case 'wan': return header('globe','WAN','network') + card(pair(t('Connection','الاتصال'),'DHCP') + pair('IP','192.0.2.5') + pair(t('Gateway','البوابة'),'192.0.2.1') + pair('DNS','192.0.2.2'));
     case 'apps': return header('apps',t('Applications','التطبيقات')) + card(row('limits','speed',speedTitle(),'QoS') + row('devices','ban',t('Access control','التحكم بالوصول')) + row('usage','clock',t('Usage','الاستهلاك')),false);
-    case 'usage': return header('clock',t('Estimated usage','الاستهلاك التقديري'),'apps') + traffic() + card(pair(t('Today','اليوم'),'1.42 GiB') + pair(t('Past week','آخر أسبوع'),'8.15 GiB') + `<p>${t('Estimates cover sampled periods only.','يغطي التقدير الفترات التي تتوفر فيها عينات فقط.')}</p>`);
-    case 'limits': return header('speed',speedTitle(),'apps') + card(toggle('qos',t('Quality of service','جودة الخدمة'),state.qos) + (state.qos ? select('limit',t('Download limit','حد التنزيل'),['1 MB/s','2 MB/s','4 MB/s'],state.limit) : '') + `<p>${t('Demo settings only. No actual traffic is limited.','إعدادات تجريبية لا تؤثر في سرعة شبكتك.')}</p>`);
+    case 'usage': return header('clock',t('Estimated usage','الاستهلاك التقديري'),'apps') + traffic() + card(pair(t('Today','اليوم'),'1.42 GiB') + pair(t('Past week','آخر أسبوع'),'8.15 GiB') + `<p>${escapeHtml(t('Estimates cover sampled periods only.','يغطي التقدير الفترات التي تتوفر فيها عينات فقط.'))}</p>`);
+    case 'limits': return header('speed',speedTitle(),'apps') + card(toggle('qos',t('Quality of service','جودة الخدمة'),state.qos) + (state.qos ? select('limit',t('Download limit','حد التنزيل'),['1 MB/s','2 MB/s','4 MB/s'],state.limit) : '') + `<p>${escapeHtml(t('Demo settings only. No actual traffic is limited.','إعدادات تجريبية لا تؤثر في سرعة شبكتك.'))}</p>`);
     case 'system': return header('system',label('system')) + card(row('tools','tools',toolsTitle()) + row('info','router',infoTitle()),false) + card(toggle('lang',t('Arabic interface','واجهة عربية'),arabic) + toggle('light',t('Light mode','الوضع الفاتح'),light)) + aboutApp() + card(row('login','login',t('Sign out','تسجيل الخروج')),false);
-    case 'reboot': return header('reset',t('Restart router?','إعادة تشغيل الراوتر؟'),'tools') + card(`<p>${t('This resets the simulated uptime. A real restart would temporarily disconnect Wi-Fi.','ستُصفّر مدة تشغيل المحاكي فقط. إعادة تشغيل الراوتر الحقيقي تقطع الاتصال مؤقتاً.')}</p>` + confirmButtons('confirm-reboot',t('Restart','إعادة التشغيل')));
+    case 'reboot': return header('reset',t('Restart router?','إعادة تشغيل الراوتر؟'),'tools') + card(`<p>${escapeHtml(t('This resets the simulated uptime. A real restart would temporarily disconnect Wi-Fi.','ستُصفّر مدة تشغيل المحاكي فقط. إعادة تشغيل الراوتر الحقيقي تقطع الاتصال مؤقتاً.'))}</p>` + confirmButtons('confirm-reboot',t('Restart','إعادة التشغيل')));
   }
 }
 const screens = {home, login, wifi, review, devices, device:() => device(false), block:() => device(true), tools, info};
@@ -273,14 +293,17 @@ function render(keepPosition = false) {
   const section = sections[page] || page;
   const selected = tabNames.includes(section) ? section : 'home';
   screenEl.dataset.page = page;
-  screenEl.innerHTML = (screens[page] || otherPages)();
+  screenEl.innerHTML = (Object.hasOwn(screens, page) ? screens[page]() : otherPages()) || '';
   screenEl.setAttribute('aria-label',screenEl.querySelector('h2').textContent);
   screenEl.scrollTop = scroll;
   tabs.hidden = page === 'login';
-  tabs.innerHTML = tabs.hidden ? '' : tabNames.map(key => `<button data-go="${key}" ${key===selected?'aria-current="page"':''}>${icon(key)}${label(key)}</button>`).join('');
-  $('#shortcuts').innerHTML = shortcuts.map(key => `<button data-go="${key}" aria-pressed="${key===page || (!shortcuts.includes(page) && key===section)}">${icon(key)}${label(key)}</button>`).join('');
+  tabs.innerHTML = tabs.hidden ? '' : tabNames.map(key => `<button data-go="${escapeHtml(key)}" ${key===selected?'aria-current="page"':''}>${icon(key)}${escapeHtml(label(key))}</button>`).join('');
+  $('#shortcuts').innerHTML = shortcuts.map(key => `<button data-go="${escapeHtml(key)}" aria-pressed="${key===page || (!shortcuts.includes(page) && key===section)}">${icon(key)}${escapeHtml(label(key))}</button>`).join('');
   appearance();
-  if (focusKey) screenEl.querySelector(`[data-act="${focusKey}"]`)?.focus({preventScroll:true});
+  if (focusKey) {
+    const escapedFocusKey = typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(focusKey) : focusKey.replace(/["\\]/g, '\\$&');
+    screenEl.querySelector(`[data-act="${escapedFocusKey}"]`)?.focus({preventScroll:true});
+  }
 }
 function go(page) {
   notify();

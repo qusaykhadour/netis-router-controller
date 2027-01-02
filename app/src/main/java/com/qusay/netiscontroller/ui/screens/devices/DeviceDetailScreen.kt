@@ -31,6 +31,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -78,15 +79,15 @@ fun DeviceDetailContent(
     device: KnownDeviceView?,
     routerState: RouterRepositoryState,
     onBack: () -> Unit,
-    onSaveMetadata: (String?, String?, String?) -> Unit,
+    onSaveMetadata: ((String?, String?, String?) -> Unit)?,
+    modifier: Modifier = Modifier,
     onBlockDevice: (String) -> Unit = {},
     onUnblockDevice: (String) -> Unit = {},
-    modifier: Modifier = Modifier,
 ) {
     var showDialog by rememberSaveable { mutableStateOf(false) }
     var showBlockConfirmation by rememberSaveable { mutableStateOf(false) }
     val isBlocked = device?.let { MacFilterInspector.isBlocked(it.mac, routerState.filter) } == true
-    val canManageMac = MacFilterInspector.mode(routerState.filter) == MacFilterMode.BLACKLIST
+    val canManageMac = onSaveMetadata != null && MacFilterInspector.mode(routerState.filter) == MacFilterMode.BLACKLIST
     val title = device?.displayName ?: stringResource(R.string.device_unnamed)
     Column(modifier = modifier.fillMaxSize()) {
         ScreenHeader(title = title, onBack = onBack)
@@ -103,6 +104,10 @@ fun DeviceDetailContent(
                     .padding(start = 16.dp, end = 16.dp, top = 22.dp, bottom = PulseScrollBottomPadding),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                if (onSaveMetadata == null) {
+                    Text(stringResource(R.string.demo_device_notice), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (isBlocked) Text(stringResource(R.string.demo_blocked), color = MaterialTheme.colorScheme.secondary)
+                }
                 InfoCard(title = stringResource(R.string.devices), icon = Icons.Outlined.Devices) {
                     Spacer(Modifier.height(8.dp))
                     InfoRow(
@@ -131,11 +136,11 @@ fun DeviceDetailContent(
                     InfoRow(stringResource(R.string.signal_strength), device.rssi?.toString())
                     InfoRow(
                         stringResource(R.string.label_tx_packets),
-                        device.txPackets?.let { stringResource(R.string.value_packets, it) },
+                        device.txPackets?.let { pluralStringResource(R.plurals.value_packets, pluralQuantity(it), it) },
                     )
                     InfoRow(
                         stringResource(R.string.label_rx_packets),
-                        device.rxPackets?.let { stringResource(R.string.value_packets, it) },
+                        device.rxPackets?.let { pluralStringResource(R.plurals.value_packets, pluralQuantity(it), it) },
                     )
                     InfoRow(stringResource(R.string.label_first_seen), formatTimestamp(device.firstSeen))
                     InfoRow(stringResource(R.string.label_last_seen), formatTimestamp(device.lastSeen))
@@ -168,7 +173,7 @@ fun DeviceDetailContent(
                     }
                 }
 
-                OutlinedButton(
+                if (onSaveMetadata != null) OutlinedButton(
                     onClick = { showDialog = true },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -186,7 +191,7 @@ fun DeviceDetailContent(
         }
     }
 
-    if (showBlockConfirmation && device != null) {
+    if (canManageMac && showBlockConfirmation && device != null) {
         PulseGlassDialog(
             onDismissRequest = { showBlockConfirmation = false },
             title = { Text(stringResource(R.string.block_device_confirm_title)) },
@@ -215,7 +220,7 @@ fun DeviceDetailContent(
         )
     }
 
-    if (showDialog && device != null) {
+    if (onSaveMetadata != null && showDialog && device != null) {
         EditDeviceDialog(
             device = device,
             onDismiss = { showDialog = false },
@@ -312,3 +317,6 @@ private fun iconLabel(icon: DeviceIcon): String = when (icon) {
 @Composable
 private fun formatTimestamp(timestamp: Long): String =
     SimpleDateFormat("yyyy-MM-dd HH:mm", LocalConfiguration.current.locales[0]).format(Date(timestamp))
+
+private fun pluralQuantity(count: Long): Int =
+    if (count in 0L..Int.MAX_VALUE.toLong()) count.toInt() else (100L + count.mod(100L)).toInt()

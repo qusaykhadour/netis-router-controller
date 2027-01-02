@@ -1,6 +1,7 @@
 package com.qusay.netiscontroller.data.operations
 
-import com.google.gson.JsonParser
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import com.qusay.netiscontroller.R
 import com.qusay.netiscontroller.data.operations.Feature.*
 import com.qusay.netiscontroller.data.router.Base64Codec
@@ -111,11 +112,11 @@ class ApplicationPreviewTest {
         bad(IPV6, f + ("prefix" to "129"), "add"); bad(IPV6, f + ("address" to "example.org"), "add")
     }
     @Test fun noRawCredentialsInSnapshots() {
-        val raw = JsonParser.parseString("""{"ddnsPassword":"never-copy","ddnsUsername":"private","ddnsEnabled":1,"ddnsInfo":"connected","unknown":"hidden"}""").asJsonObject
+        val raw = Json.parseToJsonElement("""{"ddnsPassword":"never-copy","ddnsUsername":"private","ddnsEnabled":1,"ddnsInfo":"connected","unknown":"hidden"}""").jsonObject
         assertEquals(mapOf("ddnsEnabled" to "1", "ddnsInfo" to "connected"), snapshot(DDNS, raw).values)
     }
     @Test fun storedRowsAreEditableWithoutReencodingText() {
-        val raw = JsonParser.parseString("""{"portFwList":[{"comment":"ZGVzaw==","id":1,"extPort":"82-83","intPort":"80-81","ipAddr":"192.0.2.1","proto":1}]}""").asJsonObject
+        val raw = Json.parseToJsonElement("""{"portFwList":[{"comment":"ZGVzaw==","id":1,"extPort":"82-83","intPort":"80-81","ipAddr":"192.0.2.1","proto":1}]}""").jsonObject
         val row = snapshot(PORT, raw).rows.single()
         assertEquals("desk", row["comment"]); assertEquals("82-83", review(PORT, row, "mod").steps.single()["extPort"])
     }

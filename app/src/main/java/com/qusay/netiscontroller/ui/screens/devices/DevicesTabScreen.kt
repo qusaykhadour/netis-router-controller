@@ -46,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.qusay.netiscontroller.domain.devices.DeviceConnection
 import com.qusay.netiscontroller.domain.devices.DeviceStatus
@@ -74,7 +75,7 @@ fun DevicesTabScreen(
 ) {
     val devices by viewModel.devices.collectAsStateWithLifecycle()
     val routerState by viewModel.routerState.collectAsStateWithLifecycle()
-    val todayUsage by viewModel.todayUsage.collectAsStateWithLifecycle()
+    val todayUsage by viewModel.todayUsage.collectAsStateWithLifecycle(minActiveState = Lifecycle.State.RESUMED)
     val lastSampleAt by viewModel.lastSampleAt.collectAsStateWithLifecycle()
     val macFilterActionRunning by viewModel.macFilterActionRunning.collectAsStateWithLifecycle()
     DevicesTabContent(
@@ -94,13 +95,13 @@ fun DevicesTabContent(
     devices: List<KnownDeviceView>,
     routerState: RouterRepositoryState,
     onOpenDevice: (String) -> Unit,
-    onRefresh: () -> Unit,
+    onRefresh: (() -> Unit)?,
     modifier: Modifier = Modifier,
     todayUsage: UsageSummary? = null,
     lastSampleAt: Long? = null,
     onBack: (() -> Unit)? = null,
     onOpenLimits: (() -> Unit)? = null,
-    onToggleMacFilter: (KnownDeviceView) -> Unit = {},
+    onToggleMacFilter: ((KnownDeviceView) -> Unit)? = {},
     macFilterActionRunning: Boolean = false,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
@@ -161,7 +162,7 @@ fun DevicesTabContent(
             }
         } else {
             items(filtered, key = { it.mac }) { device ->
-                val canManageMac = MacFilterInspector.mode(routerState.filter) == MacFilterMode.BLACKLIST
+                val canManageMac = onToggleMacFilter != null && MacFilterInspector.mode(routerState.filter) == MacFilterMode.BLACKLIST
                 DeviceRow(
                     device = device,
                     isBlocked = MacFilterInspector.isBlocked(device.mac, routerState.filter),
@@ -175,7 +176,7 @@ fun DevicesTabContent(
     }
 
     val pendingDevice = devices.firstOrNull { it.mac == pendingMacFilterMac }
-    if (pendingDevice != null) {
+    if (pendingDevice != null && onToggleMacFilter != null) {
         val isBlocked = MacFilterInspector.isBlocked(pendingDevice.mac, routerState.filter)
         PulseGlassDialog(
             onDismissRequest = { pendingMacFilterMac = null },
@@ -264,6 +265,9 @@ private fun DeviceRow(
                 }
                 Text(device.ip ?: stringResource(R.string.unavailable), style = MaterialTheme.typography.bodyMedium)
                 Text(device.mac, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (isBlocked && !canManageMac) {
+                    Text(stringResource(R.string.demo_blocked), style = MaterialTheme.typography.labelMedium, color = warningAccent)
+                }
                 if (device.isRandomMac) {
                     Text(stringResource(R.string.random_mac_badge), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
                 }

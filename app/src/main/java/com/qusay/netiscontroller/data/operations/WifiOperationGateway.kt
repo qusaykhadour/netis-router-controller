@@ -1,10 +1,13 @@
 package com.qusay.netiscontroller.data.operations
 
-import com.google.gson.JsonObject
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import com.qusay.netiscontroller.data.router.Base64Codec
 import com.qusay.netiscontroller.data.router.CgiOutcome
 import com.qusay.netiscontroller.data.router.LenientJson
 import com.qusay.netiscontroller.data.router.NetisPaths
+import com.qusay.netiscontroller.data.router.RouterCapabilityRegistry
 import com.qusay.netiscontroller.data.router.RouterWriteTransport
 import com.qusay.netiscontroller.data.router.toWlanData
 import kotlinx.coroutines.delay
@@ -17,6 +20,7 @@ internal class WifiOperationGateway(
     private val writeGate: RouterWriteGate,
     private val pollDelayMs: Long = 1_000L,
     private val guestWriteVerified: Boolean = false,
+    private val capabilities: RouterCapabilityRegistry = RouterCapabilityRegistry.Default,
 ) : RouterOperationGateway {
     override suspend fun execute(request: OperationRequest): OperationResult {
         val safeRecord = OperationRequest(OperationType.Wifi, emptyMap())
@@ -45,7 +49,7 @@ internal class WifiOperationGateway(
             return fail(OperationFailure.Rejected(), "INVALID_WIFI_REQUEST")
         }
 
-        val current = readWlan()?.toWlanData()?.let { WifiSettings.from(it, baseline.slotIndex) }
+        val current = readWlan()?.toWlanData()?.let { WifiSettings.from(it, baseline.slotIndex, capabilities) }
         if (current != baseline) return fail(OperationFailure.VerificationFailed, "WIFI_BASELINE_UNCONFIRMED")
 
         var status = transport.postForm(NetisPaths.SKK_SET, planned.fields).token()
@@ -58,7 +62,7 @@ internal class WifiOperationGateway(
         if (status != "SUCCESS") return fail(OperationFailure.VerificationFailed, "WIFI_ACK_UNCONFIRMED")
 
         val readback = readWlan()
-        val actual = readback?.toWlanData()?.let { WifiSettings.from(it, baseline.slotIndex) }
+        val actual = readback?.toWlanData()?.let { WifiSettings.from(it, baseline.slotIndex, capabilities) }
         val expected = baseline.editedSettings(edit)
         // Compare only the expected PSK, in-place; do not decode, return, or cache the router's secret.
         if (actual != expected || (expected.secured && readback?.pskAt(baseline.slotIndex) != fields["wpaPsk"])) {
@@ -72,12 +76,12 @@ internal class WifiOperationGateway(
         transport.postForm(NetisPaths.SKK_GET, mapOf("mode_name" to "skk_get", "wl_link" to "0", "app" to "wlan"))
             .successfulBody()?.let(LenientJson::parseObject)
 
-    private fun JsonObject.pskAt(index: Int): String? = get("wlan")?.takeIf { it.isJsonArray }?.asJsonArray
-        ?.takeIf { index in 0 until it.size() }?.get(index)?.takeIf { it.isJsonObject }?.asJsonObject
-        ?.get("wpaPsk")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString
+    private fun JsonObject.pskAt(index: Int): String? =
+        ((get("wlan") as? JsonArray)?.getOrNull(index) as? JsonObject)
+            ?.get("wpaPsk")?.let { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }
 
     private fun CgiOutcome.successfulBody(): String? = (this as? CgiOutcome.Http)?.takeIf { it.code in 200..299 }?.body
 
     private fun CgiOutcome.token(): String? = successfulBody()?.let(LenientJson::parseArray)?.firstOrNull()
-        ?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString
+        ?.let { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }
 }

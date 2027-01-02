@@ -12,6 +12,7 @@ import java.util.Locale
 object CsvExporter {
     private const val BOM = "\uFEFF"
     private const val CRLF = "\r\n"
+    private val FORMULA_PREFIXES = setOf('=', '+', '-', '@', '\t', '\r')
 
     fun devicesCsv(
         devices: List<KnownDeviceView>,
@@ -27,20 +28,20 @@ object CsvExporter {
         val formatter = DateTimeFormatter.ISO_OFFSET_DATE_TIME
         val rows = devices.map { device ->
             listOf(
-                device.mac,
-                device.displayName ?: device.customName ?: device.routerHostname,
-                device.routerHostname,
-                device.ip,
-                device.connection?.let { if (it == DeviceConnection.WIFI) "Wi-Fi" else "Wired / other" },
-                device.ssid,
-                device.rssi?.toString(),
-                device.txPackets?.toString(),
-                device.rxPackets?.toString(),
-                device.isRandomMac.toString(),
-                device.status.name.lowercase().replaceFirstChar { it.uppercase() },
-                Instant.ofEpochMilli(device.firstSeen).atZone(zone).format(formatter),
-                Instant.ofEpochMilli(device.lastSeen).atZone(zone).format(formatter),
-            ).joinToString(",") { escape(it) }
+                escapeText(device.mac),
+                escapeText(device.displayName ?: device.customName ?: device.routerHostname),
+                escapeText(device.routerHostname),
+                escapeText(device.ip),
+                escapeRaw(device.connection?.let { if (it == DeviceConnection.WIFI) "Wi-Fi" else "Wired / other" }),
+                escapeText(device.ssid),
+                escapeRaw(device.rssi?.toString()),
+                escapeRaw(device.txPackets?.toString()),
+                escapeRaw(device.rxPackets?.toString()),
+                escapeRaw(device.isRandomMac.toString()),
+                escapeRaw(device.status.name.lowercase().replaceFirstChar { it.uppercase() }),
+                escapeRaw(Instant.ofEpochMilli(device.firstSeen).atZone(zone).format(formatter)),
+                escapeRaw(Instant.ofEpochMilli(device.lastSeen).atZone(zone).format(formatter)),
+            ).joinToString(",")
         }
         return buildCsv(listOf(header) + rows)
     }
@@ -58,11 +59,11 @@ object CsvExporter {
         }
         val rows = daily.map { day ->
             listOf(
-                day.date.toString(),
-                day.estimatedBytes?.toString() ?: "",
-                day.secondsCovered.toString(),
-                formatPercent(day.coverageRatio),
-            ).joinToString(",") { escape(it) }
+                escapeRaw(day.date.toString()),
+                escapeRaw(day.estimatedBytes?.toString() ?: ""),
+                escapeRaw(day.secondsCovered.toString()),
+                escapeRaw(formatPercent(day.coverageRatio)),
+            ).joinToString(",")
         }
         return buildCsv(listOf(header) + rows)
     }
@@ -81,13 +82,13 @@ object CsvExporter {
         val formatter = DateTimeFormatter.ISO_OFFSET_DATE_TIME
         val lines = rows.map { row ->
             listOf(
-                Instant.ofEpochMilli(row.requestedAt).atZone(zone).format(formatter),
-                row.type,
-                row.target,
-                row.maskedNewValue,
-                row.result,
-                row.verifiedReadBack,
-            ).joinToString(",") { escape(it) }
+                escapeRaw(Instant.ofEpochMilli(row.requestedAt).atZone(zone).format(formatter)),
+                escapeText(row.type),
+                escapeText(row.target),
+                escapeText(row.maskedNewValue),
+                escapeText(row.result),
+                escapeText(row.verifiedReadBack),
+            ).joinToString(",")
         }
         return buildCsv(listOf(header) + lines)
     }
@@ -98,7 +99,19 @@ object CsvExporter {
     private fun buildCsv(lines: List<String>): String =
         BOM + lines.joinToString(CRLF) + CRLF
 
-    private fun escape(value: String?): String {
+    private fun escapeText(value: String?): String =
+        if (value == null) "" else escapeRaw(neutralizeFormula(value))
+
+    private fun neutralizeFormula(value: String): String {
+        if (value.isEmpty()) return value
+        val first = value[0]
+        val firstNonWhitespace = value.firstOrNull { !it.isWhitespace() }
+        val needsPrefix = first in FORMULA_PREFIXES ||
+            (firstNonWhitespace != null && firstNonWhitespace in FORMULA_PREFIXES)
+        return if (needsPrefix) "'$value" else value
+    }
+
+    private fun escapeRaw(value: String?): String {
         if (value == null) return ""
         val needsQuotes = value.any { it == ',' || it == '"' || it == '\r' || it == '\n' }
         return if (needsQuotes) "\"" + value.replace("\"", "\"\"") + "\"" else value
