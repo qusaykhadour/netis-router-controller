@@ -18,7 +18,7 @@ function safeHref(url) {
   const value = String(url ?? '').trim();
   return /^https?:\/\//i.test(value) ? value : '#';
 }
-const appVersion = 'v2.1.0';
+const appVersion = 'v2.1.1';
 const demoUpdateVersion = 'v2.2.0'; // Fictional; never used as a release link.
 const demoMeasurements = ['18', '94.2', '22.7'];
 const developerProfiles = [
