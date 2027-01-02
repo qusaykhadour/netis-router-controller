@@ -67,6 +67,7 @@ function parseManifest(xml, label) {
   if (!root) throw new Error(`${label}: manifest root is missing`);
   const sdk = commentless.match(/<uses-sdk\b([^>]*)\/>/);
   const permissions = [...commentless.matchAll(/<uses-permission\b([^>]*)\/>/g)]
+    .filter(match => attribute(match[1], 'tools:node') !== 'remove')
     .map(match => attribute(match[1], 'android:name'));
   const declaredPermissions = [...commentless.matchAll(/<permission\b([^>]*)\/>/g)]
     .map(match => ({
