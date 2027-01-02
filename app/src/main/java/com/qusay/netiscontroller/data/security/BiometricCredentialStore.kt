@@ -63,17 +63,13 @@ internal class BiometricCredentialStore(context: Context) {
         null
     }
 
-    fun save(account: String, cipher: Cipher, password: String): Boolean = try {
-        val plaintext = password.toByteArray(Charsets.UTF_8)
-        try {
-            cipher.updateAAD(associatedData(account))
-            val iv = cipher.iv
-            iv.size == BiometricPasswordEnvelope.IV_BYTES && prefs.edit().putString(
-                account, BiometricPasswordEnvelope(iv, cipher.doFinal(plaintext)).encode(),
-            ).commit()
-        } finally {
-            plaintext.fill(0)
-        }
+    /** The caller owns and wipes plaintext only after the synchronous commit returns. */
+    fun save(account: String, cipher: Cipher, plaintext: ByteArray): Boolean = try {
+        cipher.updateAAD(associatedData(account))
+        val iv = cipher.iv
+        iv.size == BiometricPasswordEnvelope.IV_BYTES && prefs.edit().putString(
+            account, BiometricPasswordEnvelope(iv, cipher.doFinal(plaintext)).encode(),
+        ).commit()
     } catch (_: Exception) {
         false
     }

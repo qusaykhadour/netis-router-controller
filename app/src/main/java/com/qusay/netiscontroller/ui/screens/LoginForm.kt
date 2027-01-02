@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.rounded.Fingerprint
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -256,11 +257,11 @@ internal fun LoginPasswordSection(
         ) {
             if (hasVaultPassword) {
                 val biometricLabel = stringResource(R.string.login_biometric_fill)
-                IconButton(
+                FilledTonalIconButton(
                     onClick = onBiometricClick,
                     enabled = canUseBiometricPicker && !lookingUpPassword,
                 ) {
-                    Icon(Icons.Rounded.Fingerprint, biometricLabel, Modifier.size(21.dp), tint = colors.onSurfaceVariant)
+                    Icon(Icons.Rounded.Fingerprint, biometricLabel, Modifier.size(28.dp))
                 }
             } else {
                 Glyph(Mark.Lock, 21, colors.onSurfaceVariant)

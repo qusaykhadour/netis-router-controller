@@ -20,6 +20,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,6 +59,7 @@ import com.qusay.netiscontroller.ui.theme.RouterPresentation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 // Keep the observer installed across preview: exiting is not another lifecycle start.
@@ -80,10 +82,12 @@ fun RouterApp(viewModel: AppViewModel = hiltViewModel()) {
     val loggedIn = live && uiState.auth is AuthState.LoggedIn
     val context = LocalContext.current
     val activity = context.credentialActivity() as? FragmentActivity
+    val pendingSave by viewModel.pendingPasswordSave.collectAsStateWithLifecycle()
     val appUpdates = if (loggedIn) rememberDistributionAppUpdates() else DistributionAppUpdates()
     if (loggedIn) {
         val notificationsEnabled by viewModel.notificationsEnabled.collectAsStateWithLifecycle()
-        NotificationPermissionEffect(enabled = notificationsEnabled)
+        // Android permission dialogs can pause the Activity and displace a biometric prompt.
+        NotificationPermissionEffect(enabled = notificationsEnabled && !uiState.isLoggingIn && pendingSave == null)
     }
 
     LanguageSyncOnStart(live, viewModel::syncAppLanguage)
@@ -109,25 +113,19 @@ fun RouterApp(viewModel: AppViewModel = hiltViewModel()) {
 
     CompositionLocalProvider(LocalPulseReader provides reader) {
         RouterPresentation(appearance) {
-            val savePrompt by rememberUpdatedState(
-                VaultPromptText(
-                    stringResource(R.string.login_biometric_save),
-                    stringResource(R.string.login_biometric_save_description),
-                    stringResource(R.string.cancel),
-                ),
-            )
-            if (live) LaunchedEffect(viewModel, activity) {
-                if (activity == null) return@LaunchedEffect
-                viewModel.passwordSaves.collect { request ->
-                    if (viewModel.canOfferPasswordSave(request)) {
-                        val vault = BiometricCredentialStore(activity)
-                        saveVerifiedRouterPassword(activity, vault, request.id, request.password, savePrompt) {
-                            viewModel.canOfferPasswordSave(request)
-                        }
+            val snackbar = remember { SnackbarHostState() }
+            val scope = rememberCoroutineScope()
+            val request = pendingSave
+            if (loggedIn && activity != null && request != null && request.session === uiState.auth) {
+                val saved = stringResource(R.string.login_biometric_saved)
+                val failed = stringResource(R.string.login_biometric_save_failed)
+                PasswordSaveDialog(activity, request, sessionIsCurrent = { viewModel.canOfferPasswordSave(request) }) { result ->
+                    viewModel.finishPasswordSave(request)
+                    if (result == PasswordSaveResult.SAVED || result == PasswordSaveResult.FAILED) {
+                        scope.launch { snackbar.showSnackbar(if (result == PasswordSaveResult.SAVED) saved else failed) }
                     }
                 }
             }
-            val snackbar = remember { SnackbarHostState() }
             val errorMessage by rememberUpdatedState(stringResource(R.string.appearance_save_failed))
             if (live) LaunchedEffect(viewModel) {
                 viewModel.appearanceSaveFailures.collect { snackbar.showSnackbar(errorMessage) }

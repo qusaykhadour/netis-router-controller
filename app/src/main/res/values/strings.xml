@@ -102,6 +102,10 @@
     <string name="login_biometric_fill_description">Unlock the password saved for this router.</string>
     <string name="login_biometric_save">Save password with biometrics</string>
     <string name="login_biometric_save_description">Use your biometric to save this router password securely on this device.</string>
+    <string name="login_biometric_saved">Password saved. Tap the fingerprint next time to fill it.</string>
+    <string name="login_biometric_save_failed">Could not save the password on this device. You are still signed in.</string>
+    <string name="login_provider_save">Save with a password manager?</string>
+    <string name="login_provider_save_description">The local biometric vault is unavailable. If you choose Save, Android Credential Manager will receive the password and your provider may sync it.</string>
     <string name="login_biometric_type_instead">Type password</string>
     <string name="login_change_router">Change router address</string>
     <string name="dialog_router_address">Router address</string>

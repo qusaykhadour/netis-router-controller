@@ -4,14 +4,17 @@ import com.qusay.netiscontroller.data.router.ApiFailure
 import com.qusay.netiscontroller.data.operations.QosSnapshot
 import com.qusay.netiscontroller.data.router.ApiResult
 import com.qusay.netiscontroller.data.router.AuthState
+import com.qusay.netiscontroller.data.router.BaseInfo
 import com.qusay.netiscontroller.data.router.DiscoveredRouter
 import com.qusay.netiscontroller.data.router.FilterData
 import com.qusay.netiscontroller.data.router.QosData
 import com.qusay.netiscontroller.data.router.RouterApi
+import com.qusay.netiscontroller.data.router.RouterCandidate
 import com.qusay.netiscontroller.data.router.RouterIdentity
 import com.qusay.netiscontroller.data.router.RouterInfo
 import com.qusay.netiscontroller.data.router.RouterState
 import com.qusay.netiscontroller.data.router.SessionManager
+import com.qusay.netiscontroller.data.router.passwordManagerId
 import com.qusay.netiscontroller.data.router.SysLogData
 import com.qusay.netiscontroller.data.router.TimeData
 import com.qusay.netiscontroller.data.router.WanLanData
@@ -417,7 +420,17 @@ class RouterRepository @Inject constructor(
         passwordManagerId: String? = null,
         onVerified: (RouterCredentialTarget, AuthState.LoggedIn) -> Unit = { _, _ -> },
     ): ApiResult<RouterIdentity> {
-        val result = session.login(password, remember, passwordManagerId, onVerified)
+        val result = session.login(password, remember, passwordManagerId) { target, verified ->
+            // A manual login can cancel discovery after the endpoint is selected. Keep the
+            // verified account for the next form; managed login still rechecks base before use.
+            if (_discovered.value?.passwordManagerId() != target.passwordManagerId()) {
+                _discovered.value = DiscoveredRouter(
+                    RouterCandidate(target.host, target.port),
+                    BaseInfo(verified.router, connected = null, wlanSlotFlags = emptyList(), wanMac = target.wanMac),
+                )
+            }
+            onVerified(target, verified)
+        }
         if (result is ApiResult.Success) {
             refreshTick()
         }

@@ -67,6 +67,13 @@ private class TapToFocusPassword(context: Context) : AppCompatEditText(context) 
 
     private fun canPickCredential(): Boolean = isEnabled && !hasFocus() && length() == 0 && onCredentialTap != null
 
+    fun endManualEntry() {
+        showKeyboardOnWindowFocus = false
+        if (!hasFocus()) return
+        context.getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(windowToken, 0)
+        clearFocus()
+    }
+
     fun startManualEntryWhenRequested(request: Int) {
         if (request == manualEntryRequest) return
         manualEntryRequest = request
@@ -144,8 +151,8 @@ internal fun RouterPasswordField(
         },
         update = { field ->
             field.onCredentialTap = onCredentialTap
+            if (promptActive || !enabled) field.endManualEntry()
             field.isEnabled = enabled && !promptActive
-            if (promptActive && field.hasFocus()) field.clearFocus()
             field.hint = label
             field.setTextColor(color)
             field.setHintTextColor(hintColor)

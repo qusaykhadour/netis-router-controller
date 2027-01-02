@@ -1,12 +1,12 @@
 <p align="center">
-  <a href="https://qusaykhadour.github.io/netis-router-controller/"><img src="docs/assets/banner.png" width="100%" alt="Netis Router Controller v2.1.1 — stability and security hardening · العربية / English"></a>
+  <a href="https://qusaykhadour.github.io/netis-router-controller/"><img src="docs/assets/banner.png" width="100%" alt="Netis Router Controller v2.1.2 — biometric password saving and autofill · العربية / English"></a>
 </p>
 <p align="center">
   <a href="https://www.facebook.com/QUSAY.KHADOUR"><img alt="Facebook — QUSAY KHADOUR" src="https://img.shields.io/badge/Facebook-QUSAY%20KHADOUR-0866FF?style=for-the-badge&amp;logo=facebook&amp;logoColor=white"></a>
   <a href="https://github.com/qusaykhadour"><img alt="GitHub — QUSAY KHADOUR" src="https://img.shields.io/badge/GitHub-QUSAY%20KHADOUR-24292F?style=for-the-badge&amp;logo=github&amp;logoColor=white"></a>
 </p>
 <p align="center">
-  <a href="https://github.com/qusaykhadour/netis-router-controller/releases/tag/v2.1.1"><img alt="Release: v2.1.1" src="https://img.shields.io/badge/Release-v2.1.1-1588bc?style=flat-square"></a>
+  <a href="https://github.com/qusaykhadour/netis-router-controller/releases/tag/v2.1.2"><img alt="Release: v2.1.2" src="https://img.shields.io/badge/Release-v2.1.2-1588bc?style=flat-square"></a>
   <a href="https://github.com/qusaykhadour/netis-router-controller/actions/workflows/build-apk.yml"><img alt="Build status on main" src="https://img.shields.io/github/actions/workflow/status/qusaykhadour/netis-router-controller/build-apk.yml?branch=main&amp;label=Build&amp;style=flat-square"></a>
   <img alt="Android 8.0+" src="https://img.shields.io/badge/Android-8.0%2B-087e65?style=flat-square&amp;logo=android&amp;logoColor=white">
   <img alt="Kotlin and Jetpack Compose" src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-3165b4?style=flat-square&amp;logo=kotlin&amp;logoColor=white">
@@ -20,7 +20,7 @@
 <p align="center">
   <b><a href="https://qusaykhadour.github.io/netis-router-controller/#demo">جرّب المحاكي · Try the live demo</a></b>
   &nbsp; · &nbsp;
-  <b><a href="https://github.com/qusaykhadour/netis-router-controller/releases/download/v2.1.1/NetisRouterController-v2.1.1-release.apk">تحميل النسخة الموقّعة · Download signed APK v2.1.1</a></b>
+  <b><a href="https://github.com/qusaykhadour/netis-router-controller/releases/download/v2.1.2/NetisRouterController-v2.1.2-release.apk">تحميل النسخة الموقّعة · Download signed APK v2.1.2</a></b>
 </p>
 
 ## جولة في التطبيق · App tour
@@ -62,15 +62,17 @@ In the web simulator, tap **GO** on Home, or try checking for an update and prev
 
 <div dir="rtl" lang="ar">
 
-1. نزّل [النسخة الموقّعة v2.1.1](https://github.com/qusaykhadour/netis-router-controller/releases/tag/v2.1.1) وافتح ملف التثبيت على هاتفك. إذا لزم إذن التثبيت من هذا المصدر، ألغِه بعد الانتهاء.
+1. نزّل [النسخة الموقّعة v2.1.2](https://github.com/qusaykhadour/netis-router-controller/releases/tag/v2.1.2) وافتح ملف التثبيت على هاتفك. إذا لزم إذن التثبيت من هذا المصدر، ألغِه بعد الانتهاء.
 2. اتصل بشبكة الراوتر الموثوقة وتحقّق من عنوان البوابة والطراز. أدخل كلمة مرور **الإدارة**، فقد تختلف عن كلمة مرور الواي فاي.
-3. راجع التغييرات قبل تأكيدها. تغيير اسم الشبكة أو كلمة المرور قد يفصل هاتفك، وقد تختلف الخيارات مع إصدار البرنامج الثابت.
+3. بعد الدخول على هاتف مدعوم، اختر «حفظ» وأكّد بالبصمة. في المرة التالية، المس أيقونة البصمة أو الحقل الفارغ لتعبئة كلمة المرور وإخفاء لوحة المفاتيح، ثم اضغط تسجيل الدخول.
+4. راجع التغييرات قبل تأكيدها. تغيير اسم الشبكة أو كلمة المرور قد يفصل هاتفك، وقد تختلف الخيارات مع إصدار البرنامج الثابت.
 
 </div>
 
-1. Open the [signed v2.1.1 release](https://github.com/qusaykhadour/netis-router-controller/releases/tag/v2.1.1) and install the APK. If Android requires a source-specific installation permission, revoke it afterwards.
+1. Open the [signed v2.1.2 release](https://github.com/qusaykhadour/netis-router-controller/releases/tag/v2.1.2) and install the APK. If Android requires a source-specific installation permission, revoke it afterwards.
 2. Join the router’s trusted local network and check the detected gateway and model. Use the **admin password**, which may differ from the Wi-Fi password.
-3. Review changes before confirming. Changing the network name or password may disconnect your phone. Available settings depend on the firmware.
+3. After signing in on a supported phone, choose **Save** and confirm with your biometric. Next time, tap the fingerprint icon or the empty field to fill the password and hide the keyboard, then tap **Sign in**.
+4. Review changes before confirming. Changing the network name or password may disconnect your phone. Available settings depend on the firmware.
 
 **SHA-256** · يُضاف بعد اكتمال artifact النسخة الموقّعة من GitHub Actions.
 

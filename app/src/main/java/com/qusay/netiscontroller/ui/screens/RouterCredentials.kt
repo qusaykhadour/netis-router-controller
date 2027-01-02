@@ -17,9 +17,11 @@ import androidx.credentials.exceptions.NoCredentialException
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import com.qusay.netiscontroller.data.security.BiometricCredentialStore
+import com.qusay.netiscontroller.ui.RouterPasswordSave
 import javax.crypto.Cipher
 import kotlin.coroutines.resume
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 
@@ -45,7 +47,7 @@ internal suspend fun getRouterPasswordCredential(activity: Activity, id: String)
     null
 }
 
-internal suspend fun offerRouterPasswordSave(activity: Activity, id: String, password: String) {
+private suspend fun offerRouterPasswordSave(activity: Activity, id: String, password: String) {
     try {
         CredentialManager.create(activity).createCredential(activity, CreatePasswordRequest(id, password))
     } catch (_: CreateCredentialException) {
@@ -56,7 +58,12 @@ internal suspend fun offerRouterPasswordSave(activity: Activity, id: String, pas
 }
 
 internal fun FragmentActivity.canUseBiometricVault(): Boolean = try {
-    BiometricManager.from(this).canAuthenticate(BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
+    // Some older Android versions cannot classify the sensor. The key and CryptoObject
+    // still require a successful strong biometric for every operation.
+    when (BiometricManager.from(this).canAuthenticate(BIOMETRIC_STRONG)) {
+        BiometricManager.BIOMETRIC_SUCCESS, BiometricManager.BIOMETRIC_STATUS_UNKNOWN -> true
+        else -> false
+    }
 } catch (_: RuntimeException) {
     false
 }
@@ -71,23 +78,36 @@ internal suspend fun readBiometricRouterPassword(
     return withContext(Dispatchers.IO) { vault.read(id, authorized, read.ciphertext) }
 }
 
+internal enum class PasswordSaveResult { SAVED, FAILED, VAULT_UNAVAILABLE, DISMISSED }
+
 internal suspend fun saveVerifiedRouterPassword(
-    activity: FragmentActivity, vault: BiometricCredentialStore, id: String, password: String,
-    text: VaultPromptText, sessionIsCurrent: () -> Boolean,
-) {
-    val cipher = withContext(Dispatchers.IO) {
-        if (activity.canUseBiometricVault()) vault.prepareSave(id) else null
+    activity: FragmentActivity, request: RouterPasswordSave, text: VaultPromptText,
+    useProvider: Boolean, sessionIsCurrent: () -> Boolean,
+): PasswordSaveResult {
+    if (!sessionIsCurrent()) return PasswordSaveResult.DISMISSED
+    if (useProvider) {
+        // Provider handoff is a separate, explicit choice, never a biometric cancellation fallback.
+        activity.awaitPromptWindow()
+        if (!sessionIsCurrent() || !activity.canShowCredentialPrompt()) return PasswordSaveResult.DISMISSED
+        val password = request.consume { it.toString(Charsets.UTF_8) } ?: return PasswordSaveResult.DISMISSED
+        offerRouterPasswordSave(activity, request.id, password)
+        return PasswordSaveResult.DISMISSED
     }
-    if (!sessionIsCurrent() || !activity.canShowCredentialPrompt()) return
-    if (cipher == null) {
-        // Optional provider fallback when the hardware vault is unavailable. Never stack two prompts.
-        offerRouterPasswordSave(activity, id, password)
-        return
+    val vault = BiometricCredentialStore(activity)
+    val cipher = withContext(Dispatchers.IO) { vault.prepareSave(request.id) }
+        ?: return PasswordSaveResult.VAULT_UNAVAILABLE
+    activity.awaitPromptWindow()
+    if (!sessionIsCurrent()) return PasswordSaveResult.DISMISSED
+    val authorized = activity.authorizeVaultCipher(cipher, text) ?: return PasswordSaveResult.DISMISSED
+    return withContext(Dispatchers.IO) {
+        if (!sessionIsCurrent()) return@withContext PasswordSaveResult.DISMISSED
+        val saved = request.consume { vault.save(request.id, authorized, it) }
+        if (saved == true) PasswordSaveResult.SAVED else PasswordSaveResult.FAILED
     }
-    val authorized = activity.authorizeVaultCipher(cipher, text) ?: return
-    withContext(Dispatchers.IO) {
-        if (sessionIsCurrent()) vault.save(id, authorized, password)
-    }
+}
+
+private suspend fun FragmentActivity.awaitPromptWindow() {
+    lifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.RESUMED) || it == Lifecycle.State.DESTROYED }
 }
 
 private fun FragmentActivity.canShowCredentialPrompt() = !isFinishing && !isDestroyed &&

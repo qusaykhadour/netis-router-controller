@@ -6,20 +6,20 @@
   <meta name="theme-color" content="#060e19">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; form-action 'none'; object-src 'none'; base-uri 'none'">
   <title>Netis Router Controller — WF2409E for Android</title>
-  <meta name="description" content="Netis Router Controller v2.1.1 for Android: stability and security hardening for the router controller. Try both in the Arabic or English demo.">
+  <meta name="description" content="Netis Router Controller v2.1.2 for Android: save and fill your router password with biometrics on supported phones. Try the Arabic or English demo.">
   <link rel="canonical" href="https://qusaykhadour.github.io/netis-router-controller/">
   <meta property="og:title" content="Netis Router Controller">
-  <meta property="og:description" content="Measure internet speed with GO and use the hardened Netis Router Controller v2.1.1 in Arabic or English.">
+  <meta property="og:description" content="Netis Router Controller v2.1.2 restores biometric password saving and autofill in Arabic and English.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://qusaykhadour.github.io/netis-router-controller/">
-  <meta property="og:image" content="https://qusaykhadour.github.io/netis-router-controller/assets/banner.png?v=2.1.1">
+  <meta property="og:image" content="https://qusaykhadour.github.io/netis-router-controller/assets/banner.png?v=2.1.2">
   <meta property="og:image:width" content="1280">
   <meta property="og:image:height" content="640">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="assets/app-icon.png">
-  <link rel="stylesheet" href="site.css?v=2.1.1">
-  <script src="app.js?v=2.1.1" defer></script>
+  <link rel="stylesheet" href="site.css?v=2.1.2">
+  <script src="app.js?v=2.1.2" defer></script>
 </head>
 <body id="top">
   <a class="skip" href="#demo" data-ar="انتقل إلى المحاكي">Skip to simulator</a>
@@ -47,10 +47,10 @@
         <h1 id="title"><span data-ar="تحكّم بشبكتك">Netis Router</span> <strong data-ar="من هاتفك">Controller</strong></h1>
         <p data-ar="قِس سرعة الإنترنت فعلياً بزر GO، واضبط الواي فاي من أندرويد، وخلّي التطبيق ينبّهك للتحديثات الجديدة على GitHub Releases.">Measure your internet speed with GO, manage Wi-Fi from Android and get notified of new versions on GitHub Releases.</p>
         <div class="actions">
-          <a class="cta primary" href="https://github.com/qusaykhadour/netis-router-controller/releases/download/v2.1.1/NetisRouterController-v2.1.1-release.apk"><span data-icon="download"></span><span data-ar="تحميل APK">Download APK</span></a>
+          <a class="cta primary" href="https://github.com/qusaykhadour/netis-router-controller/releases/download/v2.1.2/NetisRouterController-v2.1.2-release.apk"><span data-icon="download"></span><span data-ar="تحميل APK">Download APK</span></a>
           <a class="cta secondary" id="try" href="#demo" data-go="login"><span data-icon="play"></span><span data-ar="جرّب التطبيق">Try live demo</span></a>
         </div>
-        <div class="release"><span data-icon="shield"></span><a href="https://github.com/qusaykhadour/netis-router-controller/releases/tag/v2.1.1" data-ar="نسخة موقّعة v2.1.1">Signed v2.1.1</a><i></i><bdi dir="ltr">Android 8.0+</bdi></div>
+        <div class="release"><span data-icon="shield"></span><a href="https://github.com/qusaykhadour/netis-router-controller/releases/tag/v2.1.2" data-ar="نسخة موقّعة v2.1.2">Signed v2.1.2</a><i></i><bdi dir="ltr">Android 8.0+</bdi></div>
         <div id="tour" class="tour">
           <h2 class="small-title" data-ar="استكشف الشاشات">Explore screens</h2>
           <div id="shortcuts"></div>
@@ -65,7 +65,7 @@
           <nav class="tabbar" aria-label="Simulator"></nav>
           <div class="handle"></div>
           <div id="notice" role="status"></div>
-          <noscript><img src="assets/preview-light-en.svg?v=2.1.1" width="320" alt="My network — sample Internet speed test"><p>Enable JavaScript to try the demo.</p></noscript>
+          <noscript><img src="assets/preview-light-en.svg?v=2.1.2" width="320" alt="My network — sample Internet speed test"><p>Enable JavaScript to try the demo.</p></noscript>
         </div>
         <div class="caption"><i class="led"></i><span data-ar="محاكاة ببيانات تجريبية">Live demo · Sample data</span><button data-act="motion" aria-label="Pause"></button><button data-act="reset" aria-label="Reset"></button></div>
       </section>
@@ -97,7 +97,7 @@
             <p data-ar="اعرض إصدار الراوتر ومدة التشغيل والمعالج والذاكرة. راجع سجل النظام والوقت والجدولة ومراقب الاتصال، وجرّب Ping وTraceroute. إعادة التشغيل تحتاج تأكيداً منفصلاً.">Check firmware, uptime, CPU and memory. Review system logs, clock, schedules and the connection watchdog. Run Ping or Traceroute, or restart the router with a separate confirmation.</p>
           </details>
           <details><summary><span data-icon="shield"></span><span data-ar="الدخول والخصوصية">Sign-in &amp; privacy</span></summary>
-            <p data-ar="بعد أول دخول ناجح، أكّد حفظ كلمة المرور بالبصمة على جهاز يدعم المصادقة القوية. بالمرة التالية، المس حقل كلمة المرور أو أيقونة البصمة داخله لتعبئته، ثم اضغط تسجيل الدخول بنفسك. المفتاح العتادي في Android Keystore يحمي الحفظ المحلي بتشفير AES-256-GCM. يبقى Credential Manager خياراً إضافياً.">After a successful sign-in, approve saving with a strong biometric on supported devices. Next time, tap the password field or its fingerprint icon to fill it, then tap Sign in yourself. A hardware-backed Android Keystore key protects local storage with AES-256-GCM. Credential Manager remains an optional fallback.</p>
+            <p data-ar="بعد الدخول اليدوي على هاتف مدعوم، اختر «حفظ» وأكّد بالبصمة. بالمرة التالية، المس الحقل الفارغ أو أيقونة البصمة لتعبئة كلمة المرور وإخفاء الكيبورد، ثم اضغط تسجيل الدخول بنفسك. المفتاح العتادي في Android Keystore يحمي الحفظ المحلي بتشفير AES-256-GCM. إذا ما توفّرت الخزنة، فيك تختار Credential Manager بشكل منفصل.">After manual sign-in on a supported phone, choose Save and confirm with a strong biometric. Next time, tap the empty field or its fingerprint icon to fill the password and hide the keyboard, then tap Sign in yourself. A hardware-backed Android Keystore key protects local storage with AES-256-GCM. If the vault is unavailable, you can choose Credential Manager separately.</p>
           </details>
         </div>
       </div>
@@ -113,8 +113,8 @@
     </section>
     <div class="wrap download">
       <img src="assets/logo.svg" alt="" width="65" height="65">
-      <div><h2>Netis Router Controller</h2><p dir="ltr">Android 8.0+ &nbsp; · &nbsp; v2.1.1</p></div>
-      <a class="cta primary" href="https://github.com/qusaykhadour/netis-router-controller/releases/download/v2.1.1/NetisRouterController-v2.1.1-release.apk"><span data-icon="download"></span><span data-ar="تحميل APK">Download APK</span></a>
+      <div><h2>Netis Router Controller</h2><p dir="ltr">Android 8.0+ &nbsp; · &nbsp; v2.1.2</p></div>
+      <a class="cta primary" href="https://github.com/qusaykhadour/netis-router-controller/releases/download/v2.1.2/NetisRouterController-v2.1.2-release.apk"><span data-icon="download"></span><span data-ar="تحميل APK">Download APK</span></a>
     </div>
   </main>
   <footer class="wrap">

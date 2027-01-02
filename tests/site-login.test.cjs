@@ -260,7 +260,7 @@ for (const lang of ['en', 'ar']) {
     assert.doesNotMatch(article, /forget saved password|ونسيان كلمة المرور|over HTTPS on opening|عند الفتح|shares anonymized measurements|تشارك قياسات مجهولة/i);
     assert.match(text(article), /Netis Router Controller/);
     assert.match(text(article), lang === 'en' ? /no analytics, ads, tracking or developer backend/i : /تحليل.*إعلانات.*تتبّع.*المطوّر/);
-    assert.deepEqual([...article.matchAll(/<time datetime="([\d-]+)">/g)].map(t => t[1]), ['2026-12-31', '2027-01-01']);
+    assert.deepEqual([...article.matchAll(/<time datetime="([\d-]+)">/g)].map(t => t[1]), ['2026-12-31', '2027-01-02']);
     assert.ok(article.includes(`href="${project}/issues"`));
     assert.ok(article.includes('href="index.html"'));
   });
@@ -456,6 +456,7 @@ const disclosureChecks = [
   ['R5 lookup and save', 'password', [
     /app builds[^.]*router address[^.]*derived from the address, port and WAN MAC/i,
     /lookup request[^.]*account ID, not (?:your|the) password/i,
+    /only after you choose the password manager in the app/i,
     /vault is unavailable[^.]*create request[^.]*account ID and password[^.]*before you decide/i,
     /cancelling[^.]*biometric[^.]*does not trigger/i,
     /what a provider can see and when[^.]*depend/i,
@@ -464,6 +465,7 @@ const disclosureChecks = [
   ], [
     /ينشئ التطبيق[^.]*عنوان الراوتر[^.]*مشتق[^.]*العنوان والمنفذ وعنوان WAN MAC/,
     /طلب البحث[^.]*معرّف الحساب لا كلمة المرور/,
+    /إلا بعد اختيارك مدير كلمات المرور داخل التطبيق/,
     /لم تتوفّر الخزنة[^.]*طلب إنشاء[^.]*معرّف الحساب وكلمة المرور[^.]*قبل أن تقرّر/,
     /إلغاء[^.]*البيومترية لا يؤدّي/,
     /ما يراه المزوّد وتوقيت ذلك[^.]*بحسب/,

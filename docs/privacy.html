@@ -24,7 +24,7 @@
   <main class="wrap">
     <article id="en" lang="en" dir="ltr">
       <header>
-        <p class="eyebrow"><i class="led"></i><span>Effective <time datetime="2026-12-31">31 December 2026</time></span><span>Last updated <time datetime="2027-01-01">1 January 2027</time></span></p>
+        <p class="eyebrow"><i class="led"></i><span>Effective <time datetime="2026-12-31">31 December 2026</time></span><span>Last updated <time datetime="2027-01-02">2 January 2027</time></span></p>
         <h1>Privacy policy</h1>
         <p>Netis Router Controller for Android manages your router directly. This policy covers the Direct APK and Google Play editions. The app has no analytics, ads, tracking or developer backend. It does not sell your data. You sign in to your router, not to an account with the developer.</p>
       </header>
@@ -45,7 +45,7 @@
         <p>After a verified sign-in on a supported phone, you can save the password in the app’s local vault. Each use of the hardware-backed, per-router <code>AndroidKeyStore</code> key requires strong biometric authentication. The vault uses AES-256-GCM. Android checks your identity; the app receives no fingerprint or face template. Changing biometric enrollment can invalidate the key.</p>
         <p>The app builds a router-specific account ID that includes the router address and a short code derived from the address, port and WAN MAC address. The same inputs produce the same ID. This identifies a router for password matching, not an account with the developer.</p>
         <p>Your first tap on an empty, unfocused password field can start a vault fill or a lookup through Android Credential Manager. The lookup request supplies the account ID, not your password. The app checks the returned ID before filling. You can dismiss the prompt and type instead. Filling does not sign you in.</p>
-        <p>After a verified sign-in, if the vault is unavailable, the app may send Android Credential Manager a create request containing the account ID and password <strong>before you decide whether to save</strong>. Cancelling a biometric prompt does not trigger this fallback.</p>
+        <p>After verified sign-in, the app keeps the pending save request in memory for up to two minutes. If the vault is unavailable, only after you choose the password manager in the app does it send Android Credential Manager a create request containing the account ID and password, <strong>before you decide whether to save with the provider</strong>. Cancelling a biometric prompt does not trigger this fallback.</p>
         <p>What a provider can see and when depend on the system and provider. A request does not mean a password was saved. Dismissing the prompt can prevent saving but does not undo prior processing. The selected provider controls retention of saved credentials and may sync them off the device. This is separate from the local vault.</p>
       </section>
 
@@ -104,7 +104,7 @@
 
     <article id="ar" lang="ar" dir="rtl">
       <header>
-        <p class="eyebrow"><i class="led"></i><span>سارية من <time datetime="2026-12-31">31 كانون الأول 2026</time></span><span>آخر تحديث: <time datetime="2027-01-01">1 كانون الثاني 2027</time></span></p>
+        <p class="eyebrow"><i class="led"></i><span>سارية من <time datetime="2026-12-31">31 كانون الأول 2026</time></span><span>آخر تحديث: <time datetime="2027-01-02">2 كانون الثاني 2027</time></span></p>
         <h1>سياسة الخصوصية</h1>
         <p>يدير تطبيق <bdi>Netis Router Controller</bdi> لأندرويد الراوتر مباشرةً. تشمل هذه السياسة النسخة المباشرة ونسخة <bdi>Google Play</bdi>. لا يستخدم التطبيق أدوات تحليل أو إعلانات أو تقنيات تتبّع، ولا يتصل بخادم تابع للمطوّر. لا يبيع بياناتك. تسجّل الدخول إلى الراوتر، ولا تحتاج إلى حساب لدى المطوّر.</p>
       </header>
@@ -125,7 +125,7 @@
         <p>بعد نجاح الدخول على هاتف مدعوم، يمكنك حفظ كلمة المرور في خزنة التطبيق المحلية. تستخدم الخزنة تشفير <bdi>AES-256-GCM</bdi> بمفتاح خاص بكل راوتر يحميه عتاد الهاتف في <code>AndroidKeyStore</code>. يتطلّب كل استخدام للمفتاح مصادقة بيومترية قوية. يتحقّق أندرويد من هويّتك ولا يتلقّى التطبيق بصمتك أو قالب وجهك. قد يؤدي تغيير البصمات المسجّلة إلى إبطال المفتاح.</p>
         <p>ينشئ التطبيق معرّف حساب خاصاً بكل راوتر يتضمّن عنوان الراوتر ورمزاً مختصراً مشتقاً من العنوان والمنفذ وعنوان <bdi>WAN MAC</bdi>. تُنتج المدخلات نفسها المعرّف نفسه. يُستخدم لمطابقة كلمة المرور مع الراوتر وليس لحساب لدى المطوّر.</p>
         <p>عند لمس حقل كلمة المرور الفارغ لأول مرة قبل وضع المؤشّر فيه، قد يبدأ التطبيق التعبئة من الخزنة أو البحث عبر <bdi>Android Credential Manager</bdi>. يتضمّن طلب البحث معرّف الحساب لا كلمة المرور. يتحقّق التطبيق من المعرّف المُعاد قبل التعبئة. يمكنك إغلاق الطلب والكتابة يدوياً. تعبئة الحقل لا تسجّل دخولك تلقائياً.</p>
-        <p>بعد التحقّق من نجاح تسجيل الدخول، إذا لم تتوفّر الخزنة، قد يرسل التطبيق إلى <bdi>Android Credential Manager</bdi> طلب إنشاء يتضمّن معرّف الحساب وكلمة المرور <strong>قبل أن تقرّر ما إذا كنت تريد الحفظ</strong>. إلغاء المصادقة البيومترية لا يؤدّي إلى إرسال هذا الطلب البديل.</p>
+        <p>بعد التحقّق من تسجيل الدخول، يبقى طلب الحفظ المعلّق في الذاكرة لدقيقتين كحدّ أقصى. إذا لم تتوفّر الخزنة، لا يرسل التطبيق إلى <bdi>Android Credential Manager</bdi> طلب إنشاء يتضمّن معرّف الحساب وكلمة المرور إلا بعد اختيارك مدير كلمات المرور داخل التطبيق، <strong>وقبل أن تقرّر الحفظ لدى المزوّد</strong>. إلغاء المصادقة البيومترية لا يؤدّي إلى إرسال هذا الطلب البديل.</p>
         <p>يختلف ما يراه المزوّد وتوقيت ذلك بحسب النظام والمزوّد. لا يعني إرسال الطلب أن كلمة المرور حُفظت. قد يمنع إغلاق النافذة الحفظ لكنه لا يلغي أيّ معالجة سابقة. يتحكّم المزوّد المختار بمدّة الاحتفاظ ببيانات الدخول المحفوظة وقد يزامنها خارج الجهاز. وهذا منفصل عن الخزنة المحلية.</p>
       </section>
 

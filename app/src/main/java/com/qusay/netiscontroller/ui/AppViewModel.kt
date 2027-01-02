@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -44,7 +45,9 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
 
 data class AppUiState(
@@ -58,7 +61,21 @@ data class AppUiState(
     val passwordManagerId: String? = null,
 )
 
-internal class RouterPasswordSave(val session: AuthState.LoggedIn, val id: String, val password: String)
+/** One verified login, in memory only. Never put this in AppUiState or saved instance state. */
+internal class RouterPasswordSave(val session: AuthState.LoggedIn, val id: String, password: String) {
+    private val secret = AtomicReference<ByteArray?>(password.toByteArray(Charsets.UTF_8))
+
+    fun <T> consume(action: (ByteArray) -> T): T? {
+        val bytes = secret.getAndSet(null) ?: return null
+        return try {
+            action(bytes)
+        } finally {
+            bytes.fill(0)
+        }
+    }
+
+    fun clear() { secret.getAndSet(null)?.fill(0) }
+}
 
 @HiltViewModel
 class AppViewModel internal constructor(
@@ -95,8 +112,8 @@ class AppViewModel internal constructor(
     private val detectedHost = MutableStateFlow<String?>(null)
     private val appearanceSaveErrors = Channel<Unit>(Channel.CONFLATED)
     val appearanceSaveFailures = appearanceSaveErrors.receiveAsFlow()
-    private val passwordSaveRequests = Channel<RouterPasswordSave>()
-    internal val passwordSaves = passwordSaveRequests.receiveAsFlow()
+    private val passwordSave = MutableStateFlow<RouterPasswordSave?>(null)
+    internal val pendingPasswordSave = passwordSave.asStateFlow()
     private val stage = MutableStateFlow(DemoStage.LIVE)
     val demoStage = stage.asStateFlow()
     val demoActive = stage.map { it == DemoStage.ACTIVE }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
@@ -147,6 +164,14 @@ class AppViewModel internal constructor(
     )
 
     init {
+        // A stopped or recreating Activity must not lose the offer or retain it indefinitely.
+        viewModelScope.launch {
+            passwordSave.collectLatest { request ->
+                if (request == null) return@collectLatest
+                withTimeoutOrNull(120_000L) { session.authState.first { it !== request.session } }
+                finishPasswordSave(request)
+            }
+        }
         startDiscovery()
         watchNetwork()
     }
@@ -192,7 +217,10 @@ class AppViewModel internal constructor(
         if (stage.value == DemoStage.ACTIVE) restoreLiveScope()
     }
 
-    override fun onCleared() { workGate.resume(this) }
+    override fun onCleared() {
+        passwordSave.value?.let(::finishPasswordSave)
+        workGate.resume(this)
+    }
     private fun restoreLiveScope() {
         // Do not bootstrap or register a network callback until an explicit Login action.
         demoRequested = false
@@ -235,7 +263,10 @@ class AppViewModel internal constructor(
                 // Active UI logins rely on BiometricCredentialStore / Credential Manager rather than
                 // the legacy CredentialStore; passing remember = false also clears any legacy secret.
                 val result = repo.login(password, remember = false, passwordManagerId = passwordManagerId) { target, verified ->
-                    if (!fromBiometricVault) passwordSaveRequests.trySend(RouterPasswordSave(verified, target.passwordManagerId(), password))
+                    passwordSave.value?.let(::finishPasswordSave)
+                    if (!fromBiometricVault) {
+                        passwordSave.value = RouterPasswordSave(verified, target.passwordManagerId(), password)
+                    }
                 }
                 if (result is ApiResult.Failure) {
                     loginFailure.value = if (session.authState.value is AuthState.NeedsInitialPassword) {
@@ -251,7 +282,11 @@ class AppViewModel internal constructor(
     }
 
     internal fun canOfferPasswordSave(request: RouterPasswordSave): Boolean =
-        liveScope.isActive && session.authState.value === request.session
+        liveScope.isActive && passwordSave.value === request && session.authState.value === request.session
+
+    internal fun finishPasswordSave(request: RouterPasswordSave) {
+        if (passwordSave.compareAndSet(request, null)) request.clear()
+    }
 
     fun connectToHost(host: String) {
         if (!liveScope.isActive) return
@@ -303,6 +338,7 @@ class AppViewModel internal constructor(
         val active = session.authState.value as? AuthState.LoggedIn ?: return
         liveScope.launch {
             if (session.authState.value !== active) return@launch
+            passwordSave.value?.let(::finishPasswordSave)
             if (clearSavedPassword) clearVault()
             repo.logout(clearSavedPassword)
             loginFailure.value = null

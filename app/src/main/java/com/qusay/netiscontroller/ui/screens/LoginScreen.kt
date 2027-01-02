@@ -160,7 +160,9 @@ fun LoginScreen(
     val vault by remember(appContext) { lazy { BiometricCredentialStore(appContext) } }
     var hasVaultPassword by remember(lookup, draft, passwordManagerId, biometricActivity, isLoggingIn) {
         mutableStateOf(hasPasswordForm && !isLoggingIn && lookup.vaultHint(passwordManagerId) { id ->
-            biometricActivity != null && vault.hasPassword(id) && biometricActivity.canUseBiometricVault()
+            // Sensor availability can be transient. Show the saved account, then require
+            // strong authentication with the actual decryption cipher on every tap.
+            biometricActivity != null && vault.hasPassword(id)
         })
     }
     val unlockText = VaultPromptText(
@@ -181,7 +183,7 @@ fun LoginScreen(
         { useVault ->
             lookup.launch(scope) {
                 triedFirstTap = true
-                focus.clearFocus()
+                focus.clearFocus(force = true)
                 keyboard?.hide()
                 val value = if (useVault && biometricActivity != null) {
                     readBiometricRouterPassword(biometricActivity, vault, pickerId, unlockText)
@@ -194,11 +196,12 @@ fun LoginScreen(
                     if (value == null) {
                         manualEntryRequest++
                     } else {
+                        manualEntryRequest = 0
                         passwordVisible = false
                         filledAccount = pickerId
                         fromBiometricVault = useVault
                         password = value
-                        focus.clearFocus()
+                        focus.clearFocus(force = true)
                         keyboard?.hide()
                     }
                 }

@@ -102,6 +102,10 @@
     <string name="login_biometric_fill_description">افتح كلمة المرور المحفوظة لهذا الراوتر.</string>
     <string name="login_biometric_save">حفظ كلمة المرور بالبصمة</string>
     <string name="login_biometric_save_description">أكّد بالبصمة لحفظ كلمة مرور هذا الراوتر بأمان على هذا الجهاز.</string>
+    <string name="login_biometric_saved">حُفظت كلمة المرور. المس أيقونة البصمة لتعبئتها في المرة القادمة.</string>
+    <string name="login_biometric_save_failed">تعذّر حفظ كلمة المرور على هذا الجهاز. ما زلت مسجّلاً للدخول.</string>
+    <string name="login_provider_save">الحفظ في مدير كلمات المرور؟</string>
+    <string name="login_provider_save_description">خزنة البصمة المحلية غير متاحة. إذا اخترت «حفظ»، سيتلقّى مدير كلمات المرور في أندرويد كلمة المرور وقد يزامنها المزوّد.</string>
     <string name="login_biometric_type_instead">كتابة كلمة المرور</string>
     <string name="login_change_router">تغيير عنوان الراوتر</string>
     <string name="dialog_router_address">عنوان الراوتر</string>
