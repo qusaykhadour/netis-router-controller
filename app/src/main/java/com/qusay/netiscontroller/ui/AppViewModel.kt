@@ -13,6 +13,7 @@ import com.qusay.netiscontroller.data.router.SessionManager
 import com.qusay.netiscontroller.data.router.StaticHostPolicy
 import com.qusay.netiscontroller.data.router.passwordManagerId
 import com.qusay.netiscontroller.data.repository.RouterRepository
+import com.qusay.netiscontroller.data.security.BiometricRouterHintStore
 import com.qusay.netiscontroller.domain.model.RefreshResult
 import com.qusay.netiscontroller.domain.model.RouterRepositoryState
 import com.qusay.netiscontroller.platform.AppLocaleSync
@@ -82,6 +83,7 @@ class AppViewModel internal constructor(
     private val repo: RouterRepository,
     private val session: SessionManager,
     private val prefs: RouterPreferences,
+    private val biometricRouterHints: BiometricRouterHintStore,
     private val localeSync: AppLocaleSync,
     private val observeNetworkChanges: () -> Flow<Unit>,
     private val isLocalNetworkAvailable: () -> Boolean,
@@ -94,6 +96,7 @@ class AppViewModel internal constructor(
         repo: RouterRepository,
         session: SessionManager,
         prefs: RouterPreferences,
+        biometricRouterHints: BiometricRouterHintStore,
         networkUtils: NetworkUtils,
         localeSync: AppLocaleSync,
         workGate: LiveWorkGate,
@@ -101,6 +104,7 @@ class AppViewModel internal constructor(
         repo = repo,
         session = session,
         prefs = prefs,
+        biometricRouterHints = biometricRouterHints,
         localeSync = localeSync,
         observeNetworkChanges = networkUtils::observeNetworkChanges,
         isLocalNetworkAvailable = networkUtils::isLocalNetworkAvailable,
@@ -110,6 +114,8 @@ class AppViewModel internal constructor(
     private val isLoggingIn = MutableStateFlow(false)
     private val loginFailure = MutableStateFlow<LoginFailure?>(null)
     private val detectedHost = MutableStateFlow<String?>(null)
+    private val detectedModel = MutableStateFlow<String?>(null)
+    private val biometricRouterKey = MutableStateFlow<String?>(null)
     private val appearanceSaveErrors = Channel<Unit>(Channel.CONFLATED)
     val appearanceSaveFailures = appearanceSaveErrors.receiveAsFlow()
     private val passwordSave = MutableStateFlow<RouterPasswordSave?>(null)
@@ -131,13 +137,16 @@ class AppViewModel internal constructor(
         .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
+    private val localState = combine(isLoggingIn, loginFailure, detectedHost) { loggingIn, failure, host ->
+        LocalState(loggingIn, failure, host, null, null)
+    }.combine(detectedModel) { state, model -> state.copy(detectedModel = model) }
+        .combine(biometricRouterKey) { state, key -> state.copy(biometricRouterKey = key) }
+
     val uiState: StateFlow<AppUiState> = combine(
         session.authState,
         repo.state,
         repo.discovered,
-        combine(isLoggingIn, loginFailure, detectedHost) { loggingIn, failure, host ->
-            LocalState(loggingIn, failure, host)
-        },
+        localState,
     ) { auth, repository, discovered, local ->
         val host = hostFromAuth(auth) ?: discovered?.candidate?.host ?: local.detectedHost
         val identity = when (auth) {
@@ -145,15 +154,19 @@ class AppViewModel internal constructor(
             is AuthState.NeedsInitialPassword -> auth.identity
             else -> discovered?.base?.identity
         }
+        val model = identity?.model ?: local.detectedModel
+        val discoveredPasswordManagerId = discovered?.takeIf { it.candidate.host == host }?.passwordManagerId()
+        val rememberedPasswordManagerId = local.biometricRouterKey
+            ?.takeIf { local.detectedHost != null && local.detectedHost == host }
         AppUiState(
             auth = auth,
             repository = repository,
             isLoggingIn = local.isLoggingIn || auth == AuthState.LoggingIn,
             loginFailure = local.loginFailure,
             detectedHost = host,
-            detectedModel = identity?.model,
+            detectedModel = model,
             detectedVersion = identity?.version,
-            passwordManagerId = discovered?.takeIf { it.candidate.host == host }?.passwordManagerId(),
+            passwordManagerId = discoveredPasswordManagerId ?: rememberedPasswordManagerId,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, AppUiState())
 
@@ -161,9 +174,16 @@ class AppViewModel internal constructor(
         val isLoggingIn: Boolean,
         val loginFailure: LoginFailure?,
         val detectedHost: String?,
+        val detectedModel: String?,
+        val biometricRouterKey: String?,
     )
 
     init {
+        biometricRouterHints.loadLastBiometricRouter()?.let { hint ->
+            detectedHost.value = hint.lastRouterAddress
+            detectedModel.value = hint.lastRouterModel
+            biometricRouterKey.value = hint.lastBiometricRouterKey
+        }
         // A stopped or recreating Activity must not lose the offer or retain it indefinitely.
         viewModelScope.launch {
             passwordSave.collectLatest { request ->
@@ -295,6 +315,8 @@ class AppViewModel internal constructor(
             loginFailure.value = LoginFailure.INVALID_HOST
             return
         }
+        detectedHost.value = normalized
+        detectedModel.value = null
         watchNetwork()
         discoveryJob?.cancel()
         liveScope.launch {
@@ -302,7 +324,10 @@ class AppViewModel internal constructor(
             val result = repo.connect(normalized)
             ensureActive()
             when (result) {
-                is ApiResult.Success -> detectedHost.value = result.value.candidate.host
+                is ApiResult.Success -> {
+                    detectedHost.value = result.value.candidate.host
+                    detectedModel.value = result.value.base.identity.model
+                }
                 is ApiResult.Failure -> loginFailure.value = mapFailure(result.failure)
             }
         }

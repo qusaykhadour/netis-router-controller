@@ -5,6 +5,9 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import okhttp3.Call
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -29,6 +32,9 @@ internal data class SpeedTestLimits(
     val minimumBytesPerStream: Int = 64 * 1024,
     val maxDownloadBytesPerStream: Int = 12 * 1024 * 1024,
     val maxUploadBytesPerStream: Int = 4 * 1024 * 1024,
+    val retryBackoffMillis: Long = 300L,
+    val phaseTimeoutMillis: Long = 15_000L,
+    val maxTotalBytes: Long = 65L * 1024 * 1024,
 )
 
 internal fun measurementMbps(bytes: Long, nanos: Long): Double =
@@ -39,8 +45,14 @@ internal fun medianPingMs(samples: List<Double>): Double = samples.sorted().let 
     if (it.size % 2 == 0) (it[middle - 1] + it[middle]) / 2 else it[middle]
 }
 
-internal fun recommendedStreamBytes(mbps: Double, streams: Int, minimum: Int, maximum: Int): Int =
-    (mbps * 1_000_000 / 8 * 4 / streams).coerceIn(minimum.toDouble(), maximum.toDouble()).toInt()
+internal fun recommendedStreamBytes(
+    mbps: Double,
+    streams: Int,
+    minimum: Int,
+    maximum: Int,
+    sampleSeconds: Int = 4,
+): Int = (mbps * 1_000_000 / 8 * sampleSeconds / streams)
+    .coerceIn(minimum.toDouble(), maximum.toDouble()).toInt()
 
 /** Idle HTTPS latency and parallel payload throughput to a Cloudflare edge, not router counters. */
 internal class CloudflareSpeedTest(
@@ -53,13 +65,46 @@ internal class CloudflareSpeedTest(
     // Generated data only: no user content, credentials or results are sent in these requests.
     private val payload = ByteArray(32 * 1024).also { Random().nextBytes(it) }
 
+    private data class PhasePlan(
+        val streams: Int,
+        val sampleSeconds: Int,
+        val probeBytes: Int,
+        val minimumBytesPerStream: Int,
+        val maximumBytesPerStream: Int,
+    )
+
+    /** Counts payload bytes across all phases and retries, not HTTP headers. */
+    private class TransferBudget(private val maximum: Long) {
+        private val used = AtomicLong()
+
+        fun reserve(requested: Int): Int {
+            if (requested <= 0) return 0
+            while (true) {
+                val current = used.get()
+                val remaining = (maximum - current).coerceAtLeast(0L)
+                val grant = minOf(requested.toLong(), remaining).toInt()
+                if (grant <= 0) return 0
+                if (used.compareAndSet(current, current + grant)) return grant
+            }
+        }
+
+        fun refund(bytes: Int) {
+            if (bytes > 0) used.addAndGet(-bytes.toLong())
+        }
+    }
+
     suspend fun measure(onProgress: (SpeedProgress) -> Unit): SpeedResult {
+        val budget = TransferBudget(limits.maxTotalBytes)
         onProgress(SpeedProgress(SpeedPhase.Ping))
         ping() // Warm DNS/TLS before timing the idle round trips.
         val pingMs = medianPingMs(List(3) { ping() })
         onProgress(SpeedProgress(SpeedPhase.Ping, 1f, pingMs))
-        val download = measurePhase(SpeedPhase.Download, limits.maxDownloadBytesPerStream, onProgress, ::download)
-        val upload = measurePhase(SpeedPhase.Upload, limits.maxUploadBytesPerStream, onProgress, ::upload)
+        val download = measurePhaseWithFallback(
+            SpeedPhase.Download, limits.maxDownloadBytesPerStream, onProgress, budget, ::download,
+        )
+        val upload = measurePhaseWithFallback(
+            SpeedPhase.Upload, limits.maxUploadBytesPerStream, onProgress, budget, ::upload,
+        )
         return SpeedResult(pingMs, download, upload)
     }
 
@@ -73,18 +118,69 @@ internal class CloudflareSpeedTest(
         }
     }
 
-    private suspend fun measurePhase(
+    private fun phasePlans(maxBytes: Int): List<PhasePlan> {
+        val primaryStreams = limits.streams.coerceIn(1, 4)
+        val streamSteps = when {
+            primaryStreams >= 4 -> listOf(4, 2, 1)
+            primaryStreams >= 2 -> listOf(primaryStreams, 1)
+            else -> listOf(1)
+        }
+        return streamSteps.mapIndexed { index, streams ->
+            val divisor = 1 shl index
+            val minimum = (limits.minimumBytesPerStream / divisor).coerceAtLeast(1)
+            PhasePlan(
+                streams = streams,
+                sampleSeconds = (4 - index).coerceAtLeast(2),
+                probeBytes = (limits.probeBytes / divisor).coerceAtLeast(1),
+                minimumBytesPerStream = minimum,
+                maximumBytesPerStream = (maxBytes / divisor).coerceAtLeast(minimum),
+            )
+        }
+    }
+
+    private suspend fun measurePhaseWithFallback(
         phase: SpeedPhase,
         maxBytes: Int,
         onProgress: (SpeedProgress) -> Unit,
-        transfer: suspend (Int, AtomicLong) -> Unit,
+        budget: TransferBudget,
+        transfer: suspend (Int, AtomicLong, TransferBudget) -> Unit,
+    ): Double = coroutineScope {
+        var lastFailure: IOException? = null
+        phasePlans(maxBytes).forEachIndexed { index, plan ->
+            if (index > 0) delay(limits.retryBackoffMillis * index)
+            try {
+                val result = withTimeoutOrNull(limits.phaseTimeoutMillis) {
+                    measurePhase(phase, plan, onProgress, budget, transfer)
+                }
+                if (result != null) return@coroutineScope result
+                currentCoroutineContext().ensureActive()
+                lastFailure = IOException("Cloudflare $phase attempt timed out")
+            } catch (error: IOException) {
+                lastFailure = error
+            }
+        }
+        throw lastFailure ?: IOException("Cloudflare $phase failed")
+    }
+
+    private suspend fun measurePhase(
+        phase: SpeedPhase,
+        plan: PhasePlan,
+        onProgress: (SpeedProgress) -> Unit,
+        budget: TransferBudget,
+        transfer: suspend (Int, AtomicLong, TransferBudget) -> Unit,
     ): Double = coroutineScope {
         onProgress(SpeedProgress(phase))
         val probeStart = System.nanoTime()
-        transfer(limits.probeBytes, AtomicLong())
-        val probeRate = measurementMbps(limits.probeBytes.toLong(), System.nanoTime() - probeStart)
-        val size = recommendedStreamBytes(probeRate, limits.streams, limits.minimumBytesPerStream, maxBytes)
-        val totalBytes = size.toLong() * limits.streams
+        transfer(plan.probeBytes, AtomicLong(), budget)
+        val probeRate = measurementMbps(plan.probeBytes.toLong(), System.nanoTime() - probeStart)
+        val size = recommendedStreamBytes(
+            probeRate,
+            plan.streams,
+            plan.minimumBytesPerStream,
+            plan.maximumBytesPerStream,
+            plan.sampleSeconds,
+        )
+        val totalBytes = size.toLong() * plan.streams
         val moved = AtomicLong()
         val start = System.nanoTime()
         val ticker = launch {
@@ -96,7 +192,7 @@ internal class CloudflareSpeedTest(
             }
         }
         val result = try {
-            List(limits.streams) { async { transfer(size, moved) } }.awaitAll()
+            List(plan.streams) { async { transfer(size, moved, budget) } }.awaitAll()
             // All streams completed successfully; do not add per-stream rates or count the probe.
             measurementMbps(totalBytes, System.nanoTime() - start)
         } finally {
@@ -106,7 +202,7 @@ internal class CloudflareSpeedTest(
         result
     }
 
-    private suspend fun download(bytes: Int, moved: AtomicLong) = client.readResponse(downRequest(bytes)) { response ->
+    private suspend fun download(bytes: Int, moved: AtomicLong, budget: TransferBudget) = client.readResponse(downRequest(bytes)) { response ->
         val body = response.body ?: throw IOException("Missing Cloudflare download body")
         val length = body.contentLength()
         if (!response.isSuccessful || body.contentType()?.subtype != "octet-stream" ||
@@ -118,15 +214,26 @@ internal class CloudflareSpeedTest(
         val input = body.byteStream()
         var remaining = bytes
         while (remaining > 0) {
-            val count = input.read(buffer, 0, minOf(remaining, buffer.size))
-            if (count < 0) throw IOException("Incomplete Cloudflare download")
+            val requested = budget.reserve(minOf(remaining, buffer.size))
+            if (requested <= 0) throw IOException("Cloudflare speed test data cap reached")
+            val count = try {
+                input.read(buffer, 0, requested)
+            } catch (error: IOException) {
+                budget.refund(requested)
+                throw error
+            }
+            if (count < 0) {
+                budget.refund(requested)
+                throw IOException("Incomplete Cloudflare download")
+            }
+            budget.refund(requested - count)
             remaining -= count
             moved.addAndGet(count.toLong())
         }
         if (input.read() != -1) throw IOException("Unexpected Cloudflare download length")
     }
 
-    private suspend fun upload(bytes: Int, moved: AtomicLong) {
+    private suspend fun upload(bytes: Int, moved: AtomicLong, budget: TransferBudget) {
         val body = object : RequestBody() {
             override fun isOneShot() = true
             override fun contentType() = BINARY
@@ -135,7 +242,8 @@ internal class CloudflareSpeedTest(
             override fun writeTo(sink: BufferedSink) {
                 var remaining = bytes
                 while (remaining > 0) {
-                    val count = minOf(remaining, payload.size)
+                    val count = budget.reserve(minOf(remaining, payload.size))
+                    if (count <= 0) throw IOException("Cloudflare speed test data cap reached")
                     sink.write(payload, 0, count)
                     moved.addAndGet(count.toLong())
                     remaining -= count

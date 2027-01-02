@@ -17,6 +17,7 @@ import androidx.credentials.exceptions.NoCredentialException
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import com.qusay.netiscontroller.data.security.BiometricCredentialStore
+import com.qusay.netiscontroller.data.security.BiometricRouterHint
 import com.qusay.netiscontroller.ui.RouterPasswordSave
 import javax.crypto.Cipher
 import kotlin.coroutines.resume
@@ -102,6 +103,15 @@ internal suspend fun saveVerifiedRouterPassword(
     return withContext(Dispatchers.IO) {
         if (!sessionIsCurrent()) return@withContext PasswordSaveResult.DISMISSED
         val saved = request.consume { vault.save(request.id, authorized, it) }
+        if (saved == true) {
+            vault.saveLastBiometricRouter(
+                BiometricRouterHint(
+                    lastBiometricRouterKey = request.id,
+                    lastRouterAddress = request.session.host,
+                    lastRouterModel = request.session.router.model,
+                ),
+            )
+        }
         if (saved == true) PasswordSaveResult.SAVED else PasswordSaveResult.FAILED
     }
 }

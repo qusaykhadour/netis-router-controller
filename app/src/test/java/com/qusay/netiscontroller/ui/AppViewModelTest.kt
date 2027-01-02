@@ -27,6 +27,8 @@ import com.qusay.netiscontroller.data.router.NetisRouterApi
 import com.qusay.netiscontroller.data.router.RouterApi
 import com.qusay.netiscontroller.data.router.SessionManager
 import com.qusay.netiscontroller.data.router.TestOkHttp
+import com.qusay.netiscontroller.data.security.BiometricRouterHint
+import com.qusay.netiscontroller.data.security.BiometricRouterHintStore
 import com.qusay.netiscontroller.platform.AppLocaleSync
 import com.qusay.netiscontroller.platform.LiveWorkGate
 import com.qusay.netiscontroller.platform.PlatformLocaleController
@@ -67,6 +69,7 @@ abstract class AppViewModelFixture {
     protected lateinit var prefs: RouterPreferences
     protected lateinit var session: SessionManager
     protected val credentials = FakeCredentialStore()
+    protected val biometricRouterHints = FakeBiometricRouterHintStore()
     protected val workGate = LiveWorkGate()
     protected lateinit var repository: RouterRepository
     private lateinit var localeSync: AppLocaleSync
@@ -133,6 +136,7 @@ abstract class AppViewModelFixture {
                 repo = repository,
                 session = session,
                 prefs = prefs,
+                biometricRouterHints = biometricRouterHints,
                 localeSync = localeSync,
                 observeNetworkChanges = observeNetworkChanges,
                 isLocalNetworkAvailable = isLocalNetworkAvailable,
@@ -144,8 +148,39 @@ abstract class AppViewModelFixture {
     }
 }
 
+private class FakeBiometricRouterHintStore : BiometricRouterHintStore {
+    var hint: BiometricRouterHint? = null
+
+    override fun loadLastBiometricRouter(): BiometricRouterHint? = hint
+
+    override fun saveLastBiometricRouter(hint: BiometricRouterHint): Boolean {
+        this.hint = hint
+        return true
+    }
+
+    override fun clearLastBiometricRouter() {
+        hint = null
+    }
+}
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppViewModelTest : AppViewModelFixture() {
+
+    @Test
+    fun `cold start restores the last biometric router before discovery`() = runTest(testDispatcher) {
+        biometricRouterHints.hint = BiometricRouterHint(
+            lastBiometricRouterKey = "admin@192.168.1.1/abcdef012345",
+            lastRouterAddress = "192.168.1.1",
+            lastRouterModel = "WF2409E",
+        )
+
+        val vm = createViewModel(isLocalNetworkAvailable = { false })
+        testScheduler.runCurrent()
+
+        assertEquals("192.168.1.1", vm.uiState.value.detectedHost)
+        assertEquals("WF2409E", vm.uiState.value.detectedModel)
+        assertEquals("admin@192.168.1.1/abcdef012345", vm.uiState.value.passwordManagerId)
+    }
 
     @Test
     fun `unavailable settings cannot trigger a prompt and the same observer recovers`() = runTest(testDispatcher) {

@@ -13,15 +13,51 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /** Separate from the legacy session-renewal store: every operation needs a strong biometric. */
-internal class BiometricCredentialStore(context: Context) {
+internal data class BiometricRouterHint(
+    val lastBiometricRouterKey: String,
+    val lastRouterAddress: String,
+    val lastRouterModel: String?,
+)
+
+internal interface BiometricRouterHintStore {
+    fun loadLastBiometricRouter(): BiometricRouterHint?
+    fun saveLastBiometricRouter(hint: BiometricRouterHint): Boolean
+    fun clearLastBiometricRouter()
+}
+
+@Singleton
+internal class BiometricCredentialStore @Inject constructor(@ApplicationContext context: Context) : BiometricRouterHintStore {
     private val prefs = context.applicationContext.getSharedPreferences("biometric_router_vault", Context.MODE_PRIVATE)
     private val keys get() = KeyStore.getInstance(PROVIDER).apply { load(null) }
 
     class Read(val cipher: Cipher, val ciphertext: ByteArray)
 
     fun hasPassword(account: String): Boolean = prefs.contains(account)
+
+    override fun loadLastBiometricRouter(): BiometricRouterHint? {
+        val key = prefs.getString(LAST_ROUTER_KEY, null)?.takeIf { it.isNotBlank() } ?: return null
+        val address = prefs.getString(LAST_ROUTER_ADDRESS, null)?.takeIf { it.isNotBlank() } ?: return null
+        val model = prefs.getString(LAST_ROUTER_MODEL, null)?.takeIf { it.isNotBlank() }
+        return BiometricRouterHint(key, address, model)
+    }
+
+    override fun saveLastBiometricRouter(hint: BiometricRouterHint): Boolean = prefs.edit()
+        .putString(LAST_ROUTER_KEY, hint.lastBiometricRouterKey)
+        .putString(LAST_ROUTER_ADDRESS, hint.lastRouterAddress)
+        .apply {
+            if (hint.lastRouterModel.isNullOrBlank()) remove(LAST_ROUTER_MODEL)
+            else putString(LAST_ROUTER_MODEL, hint.lastRouterModel)
+        }
+        .commit()
+
+    override fun clearLastBiometricRouter() {
+        prefs.edit().remove(LAST_ROUTER_KEY).remove(LAST_ROUTER_ADDRESS).remove(LAST_ROUTER_MODEL).apply()
+    }
 
     fun prepareRead(account: String): Read? = try {
         val stored = prefs.getString(account, null)?.let(BiometricPasswordEnvelope::decode)
@@ -92,6 +128,7 @@ internal class BiometricCredentialStore(context: Context) {
 
     fun forgetAll() {
         prefs.edit().clear().apply()
+        clearLastBiometricRouter()
         try {
             val store = keys
             for (alias in store.aliases()) if (alias.startsWith(ALIAS_PREFIX)) store.deleteEntry(alias)
@@ -143,5 +180,8 @@ internal class BiometricCredentialStore(context: Context) {
         private const val PROVIDER = "AndroidKeyStore"
         private const val ALIAS_PREFIX = "netis_biometric_v1:"
         private const val TRANSFORMATION = "AES/GCM/NoPadding"
+        private const val LAST_ROUTER_KEY = "lastBiometricRouterKey"
+        private const val LAST_ROUTER_ADDRESS = "lastRouterAddress"
+        private const val LAST_ROUTER_MODEL = "lastRouterModel"
     }
 }

@@ -20,6 +20,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -63,6 +64,89 @@ class InternetMeasurementsTest {
             assertEquals(0L, uploads.count)
             assertTrue(progress.any { it.phase == SpeedPhase.Download })
             assertTrue(progress.any { it.phase == SpeedPhase.Upload })
+        }
+    }
+
+    @Test fun failedPlansFallBackFromFourToTwoToOneStreams() = runBlocking {
+        MockWebServer().use { server ->
+            val failedDownloadProbes = AtomicBoolean(false)
+            val failedUploadProbes = AtomicBoolean(false)
+            server.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    val downloadBytes = request.requestUrl?.queryParameter("bytes")?.toIntOrNull()
+                    if (downloadBytes != null) {
+                        if (downloadBytes in setOf(128, 64)) {
+                            failedDownloadProbes.set(true)
+                            return MockResponse().setResponseCode(503)
+                        }
+                        return MockResponse().setHeader("Content-Type", "application/octet-stream")
+                            .setBody(Buffer().write(ByteArray(downloadBytes)))
+                    }
+                    if (request.method == "POST") {
+                        if (request.bodySize in setOf(128L, 64L)) {
+                            failedUploadProbes.set(true)
+                            return MockResponse().setResponseCode(503)
+                        }
+                        return MockResponse().setHeader("Content-Type", "application/octet-stream").setBody("ok")
+                    }
+                    return MockResponse().setResponseCode(400)
+                }
+            }
+            server.start()
+
+            val result = CloudflareSpeedTest(
+                OkHttpClient(), server.url("/"),
+                SpeedTestLimits(4, 128, 64, 1024, 1024, retryBackoffMillis = 1L),
+            ).measure {}
+
+            assertTrue(result.downloadMbps > 0 && result.uploadMbps > 0)
+            assertTrue(failedDownloadProbes.get())
+            assertTrue(failedUploadProbes.get())
+            val requests = buildList {
+                repeat(server.requestCount) { add(server.takeRequest()) }
+            }
+            val downloadProbeSizes = requests.mapNotNull { it.requestUrl?.queryParameter("bytes")?.toIntOrNull() }
+            assertTrue(downloadProbeSizes.containsAll(listOf(128, 64, 32)))
+        }
+    }
+
+    @Test fun timedOutAttemptFallsBackToTheSmallerPlan() = runBlocking {
+        MockWebServer().use { server ->
+            val delayed = AtomicBoolean(false)
+            server.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    val bytes = request.requestUrl?.queryParameter("bytes")?.toIntOrNull()
+                    if (bytes != null) {
+                        val response = MockResponse().setHeader("Content-Type", "application/octet-stream")
+                            .setBody(Buffer().write(ByteArray(bytes)))
+                        return if (bytes == 128 && delayed.compareAndSet(false, true)) {
+                            response.setBodyDelay(1, TimeUnit.SECONDS)
+                        } else {
+                            response
+                        }
+                    }
+                    return MockResponse().setHeader("Content-Type", "application/octet-stream").setBody("ok")
+                }
+            }
+            server.start()
+
+            val client = OkHttpClient.Builder()
+                .readTimeout(100, TimeUnit.MILLISECONDS)
+                .writeTimeout(1, TimeUnit.SECONDS)
+                .retryOnConnectionFailure(false)
+                .build()
+            val result = CloudflareSpeedTest(
+                client, server.url("/"),
+                SpeedTestLimits(4, 128, 64, 1024, 1024, retryBackoffMillis = 1L),
+            ).measure {}
+
+            assertTrue(result.downloadMbps > 0 && result.uploadMbps > 0)
+            assertTrue(delayed.get())
+            val requests = buildList {
+                repeat(server.requestCount) { add(server.takeRequest()) }
+            }
+            val probeSizes = requests.mapNotNull { it.requestUrl?.queryParameter("bytes")?.toIntOrNull() }
+            assertTrue(probeSizes.contains(64))
         }
     }
 
