@@ -153,10 +153,15 @@ class InternetMeasurementsTest {
     @Test fun invalidTransferDoesNotReturnAResult() = runBlocking {
         MockWebServer().use { server ->
             repeat(4) { server.enqueue(MockResponse()) } // Warm-up and three ping calls.
-            server.enqueue(MockResponse().setHeader("Content-Type", "application/octet-stream").setBody("short"))
+            // Reject each probe (4, 2, then 1 stream) without waiting for an empty response queue.
+            repeat(3) {
+                server.enqueue(MockResponse().setHeader("Content-Type", "application/octet-stream").setBody("short"))
+            }
             server.start()
-            val result = runCatching { CloudflareSpeedTest(OkHttpClient(), server.url("/"), SpeedTestLimits()).measure {} }
+            val limits = SpeedTestLimits(retryBackoffMillis = 1L)
+            val result = runCatching { CloudflareSpeedTest(OkHttpClient(), server.url("/"), limits).measure {} }
             assertTrue(result.exceptionOrNull() is IOException)
+            assertEquals(7, server.requestCount)
         }
     }
 

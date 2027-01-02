@@ -92,7 +92,7 @@ class AppViewModel internal constructor(
 ) : ViewModel() {
 
     @Inject
-    constructor(
+    internal constructor(
         repo: RouterRepository,
         session: SessionManager,
         prefs: RouterPreferences,

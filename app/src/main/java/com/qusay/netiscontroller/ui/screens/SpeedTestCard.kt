@@ -33,7 +33,7 @@ import java.text.DateFormat
 import java.util.Date
 
 @Composable
-private fun SpeedTestCard(state: SpeedTestState, onToggle: () -> Unit) {
+internal fun SpeedTestCard(state: SpeedTestState, onToggle: () -> Unit) {
     val progress = state.progress
     val colors = MaterialTheme.colorScheme
     PulseHeroCard {

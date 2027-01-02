@@ -69,7 +69,7 @@ abstract class AppViewModelFixture {
     protected lateinit var prefs: RouterPreferences
     protected lateinit var session: SessionManager
     protected val credentials = FakeCredentialStore()
-    protected val biometricRouterHints = FakeBiometricRouterHintStore()
+    internal val biometricRouterHints = FakeBiometricRouterHintStore()
     protected val workGate = LiveWorkGate()
     protected lateinit var repository: RouterRepository
     private lateinit var localeSync: AppLocaleSync
@@ -148,7 +148,7 @@ abstract class AppViewModelFixture {
     }
 }
 
-private class FakeBiometricRouterHintStore : BiometricRouterHintStore {
+internal class FakeBiometricRouterHintStore : BiometricRouterHintStore {
     var hint: BiometricRouterHint? = null
 
     override fun loadLastBiometricRouter(): BiometricRouterHint? = hint
