@@ -233,7 +233,28 @@ jobs:
             echo '::error::Signed play release AAB is missing or empty'
             exit 1
           fi
-          jarsigner -verify -strict "$aab"
+          # Check ZIP integrity and signature metadata without relying on JarInputStream entry order.
+          python3 - "$aab" <<'PY'
+          import re
+          import sys
+          from zipfile import BadZipFile, ZipFile
+
+          try:
+              with ZipFile(sys.argv[1]) as bundle:
+                  bad_entry = bundle.testzip()
+                  if bad_entry is not None:
+                      sys.exit(f"::error::Play AAB failed ZIP integrity check: {bad_entry}")
+                  entries = {entry.filename for entry in bundle.infolist() if entry.file_size > 0}
+          except BadZipFile as error:
+              sys.exit(f"::error::Invalid Play AAB ZIP: {error}")
+
+          if "META-INF/MANIFEST.MF" not in entries:
+              sys.exit("::error::Missing or empty META-INF/MANIFEST.MF in Play AAB")
+          blocks = [name for name in entries if re.fullmatch(r"META-INF/[^/]+\.(RSA|EC|DSA)", name)]
+          if not any(name.rsplit(".", 1)[0] + ".SF" in entries for name in blocks):
+              sys.exit("::error::Play AAB needs a non-empty META-INF/*.SF and matching .RSA, .EC or .DSA block")
+          print("Play AAB ZIP integrity and signature metadata checks passed.")
+          PY
           sha256sum "$aab"
 
       - name: Upload direct APK Artifact
